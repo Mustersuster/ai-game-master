@@ -99,6 +99,10 @@
   .shopitem{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:8px}
   .shopitem .nm{flex:1;font-size:15px}
   .shopitem .pr{color:var(--accent);font-weight:700;white-space:nowrap}
+  .shopPanel{background:var(--panel2);border:1px solid var(--accent);border-radius:14px;padding:12px;margin:10px 0}
+  .shopPanelHead{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-weight:700}
+  .shopPanelHead .spGold{color:var(--accent);font-weight:700}
+  .shopPanelHead .spClose{margin-left:auto}
   .bigclick{width:100%;padding:26px 10px;font-size:19px;border-radius:16px;background:var(--panel2);border:1px solid var(--line);color:var(--text);cursor:pointer}
   .bigclick:active{transform:scale(.98)}
   .board{display:grid;gap:2px;margin:10px auto;width:min(92vw,420px)}
@@ -635,7 +639,7 @@ function buildSystem(save){
 - Не решай за игрока его обязательные выборы; дай ему действовать. Помни всё, что было в истории.
 - Необязательные поля (добавляй только когда уместно по сцене):
   "state":{"hp":число(новое HP после сцены),"gold":число(новое золото после сцены),"addItem":"предмет, который герой получил","removeItem":"предмет, который герой потратил/отдал","addGear":{"name":"название снаряжения с качеством, напр. Стальной меч","slot":"weapon|armor|accessory","bonus":число 1-7 — бонус к броскам d20}},
-  "shop":{"type":"grocery|weapon|magic|inn|market|smithy|tech"} — только если герой сейчас в магазине/на рынке (укажи тип магазина),
+  "shop":{"type":"grocery|weapon|magic|inn|market|smithy|tech"} — ТОЛЬКО если герой СЕЙЧАС физически находится в магазине/у прилавка в текущей сцене и может покупать (укажи тип); НЕ указывай, если магазин/лавка/таверна лишь упомянуты, герой проходит мимо, идёт туда или уже ушёл,
   "minigame":{"type":"clicks|reaction|sequence"} — иногда (не каждый ход), когда уместна маленькая интерактивная задача для игрока.`;
   const sh = ensureSheet(save);
   const bnsNow = sheetBonuses(save);
@@ -1350,6 +1354,23 @@ function shopTypeFromText(t){
   if(/рынок|лавк|магазин|торгов|прилавок|маркет|shop|store/.test(s)) return "market";
   return null;
 }
+// Строгий детект: магазин только если герой СЕЙЧАС в магазине по сцене.
+// Обычные упоминания (меч/таверна/торговец вдали, проход мимо) НЕ срабатывают.
+function shopSceneType(t){
+  const s = (t||"").toLowerCase();
+  const sentences = s.split(/[\n.!?;]+/).map(x=>x.trim()).filter(Boolean);
+  const arrival = /(входишь|входит|заходишь|заходит|подходишь|подходит|останавливаешься|останавливается|остановился|оказался|оказалась|находишься|находится|сидишь|сидит|стоишь|стоит|перед тобой|перед ним|перед вами|перед глазами|у прилавка|за прилавком|за стойкой|вывеск|открывает дверь|распахивает|толкает дверь|переступает порог)/;
+  const shopOpen = /(магазин|лавк|рынок|прилавок|кузниц|оружейн|продуктов|таверн|постоял|гостиниц)[^.!?\n]{0,40}(открыт|работает|торгует|продаёт|продает|встречает|ждёт|ждет|перед тобой|перед ним|перед вами|у прилавка|за прилавком|за стойкой)/;
+  const skip = /(мимо|не заходя|не зашёл|не зашла|проходишь мимо|проходит мимо|покидаешь|уходишь от)/;
+  for(const sent of sentences){
+    const tp = shopTypeFromText(sent);
+    if(!tp) continue;
+    if(skip.test(sent) && !arrival.test(sent)) continue;
+    if(arrival.test(sent)) return tp;
+    if(shopOpen.test(sent) && !skip.test(sent)) return tp;
+  }
+  return null;
+}
 function openShop(type){
   const save = curSave(); if(!save) return;
   ensureSheet(save);
@@ -1357,11 +1378,17 @@ function openShop(type){
   if(type && SHOP_TYPES[type]) key = type;
   else key = shopTypeFromText(type) || "market";
   const shop = SHOP_TYPES[key];
-  openOverlay("🛒 " + shop.title);
-  const body = $("ovBody");
-  const goldLine = document.createElement("p");
-  goldLine.textContent = `У тебя золота: ${save.sheet.gold}`;
-  body.appendChild(goldLine);
+  document.querySelectorAll(".shopPanel").forEach(el=>el.remove());
+  const panel = document.createElement("div"); panel.className = "shopPanel";
+  const head = document.createElement("div"); head.className = "shopPanelHead";
+  const tt = document.createElement("span"); tt.textContent = "🛒 " + shop.title;
+  const goldLine = document.createElement("span"); goldLine.className = "spGold";
+  goldLine.textContent = `💰 ${save.sheet.gold}`;
+  const closeBtn = document.createElement("button"); closeBtn.type = "button"; closeBtn.className = "spClose"; closeBtn.textContent = "✕";
+  closeBtn.title = "Закрыть магазин";
+  closeBtn.addEventListener("click", ()=>panel.remove());
+  head.appendChild(tt); head.appendChild(goldLine); head.appendChild(closeBtn);
+  panel.appendChild(head);
   for(const [name, price, icon] of shop.items){
     const row = document.createElement("div"); row.className = "shopitem";
     const lb = document.createElement("span"); lb.textContent = `${icon} ${name}`;
@@ -1369,17 +1396,19 @@ function openShop(type){
     btn.addEventListener("click", ()=>{
       const s2 = curSave(); if(!s2) return;
       const sh = ensureSheet(s2);
-      if(sh.gold < price){ appendSys(`Не хватает золота на «${name}» (нужно ${price}, у тебя ${sh.gold}).`); goldLine.textContent = `У тебя золота: ${sh.gold}`; return; }
+      if(sh.gold < price){ appendSys(`Не хватает золота на «${name}» (нужно ${price}, у тебя ${sh.gold}).`); goldLine.textContent = `💰 ${sh.gold}`; return; }
       sh.gold -= price; sh.inventory.push(name);
       s2.updatedAt = Date.now(); putSave(s2); renderSheet(s2);
       saveSysNote(`🛒 Куплено в магазине (${shop.title}): ${name} за ${price} золота.`);
-      goldLine.textContent = `У тебя золота: ${sh.gold}`;
+      goldLine.textContent = `💰 ${sh.gold}`;
     });
-    row.appendChild(lb); row.appendChild(btn); body.appendChild(row);
+    row.appendChild(lb); row.appendChild(btn); panel.appendChild(row);
   }
   const note = document.createElement("p"); note.className = "muted";
-  note.textContent = "Покупка сразу попадает в инвентарь героя. Закрой окно (✕) — ведущий узнает о покупке на следующем ходу.";
-  body.appendChild(note);
+  note.textContent = "Покупка сразу попадает в инвентарь героя. Ведущий узнает о покупке на следующем ходу.";
+  panel.appendChild(note);
+  $("log").appendChild(panel);
+  panel.scrollIntoView({behavior:"smooth", block:"nearest"});
 }
 
 // ---------- мини-игры ----------
@@ -1552,7 +1581,7 @@ function afterTurnHooks(save, parsed){
   if(parsed.shop && typeof parsed.shop==="object" && typeof parsed.shop.type==="string"){
     shopType = SHOP_TYPES[parsed.shop.type] ? parsed.shop.type : shopTypeFromText(parsed.shop.type);
   }
-  if(!shopType) shopType = shopTypeFromText(parsed.narration||"");
+  if(!shopType) shopType = shopSceneType(parsed.narration||""); // только если герой СЕЙЧАС в магазине по сцене
   if(shopType){
     setTimeout(()=>{ if(curSave() && curSave().id===save.id && !busy) openShop(shopType); }, 700);
   }
