@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#12241f"/>
+  <!-- book -->
+  <path d="M256 108c-38-30-88-40-140-32v300c52-8 102 2 140 32 38-30 88-40 140-32V76c-52-8-102 2-140 32z" fill="#1a3328" stroke="#e8b64c" stroke-width="14"/>
+  <path d="M256 108v300" stroke="#e8b64c" stroke-width="14"/>
+  <!-- quill / spark -->
+  <path d="M330 150l62-46c-4 44-22 84-58 108-26 18-52 22-74 20 6-24 16-48 34-66z" fill="#3fae7a"/>
+  <path d="M262 232c20-8 44-6 66 4" stroke="#12241f" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <!-- stars -->
+  <circle cx="150" cy="150" r="10" fill="#e8b64c"/>
+  <circle cx="356" cy="330" r="8" fill="#e8b64c"/>
+  <circle cx="156" cy="316" r="7" fill="#9db8a8"/>
+</svg>

@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12241f">
+<title>Мастер Историй — AI текстовая RPG</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root{
+    --bg:#0c1a16; --panel:#14281f; --panel2:#1a3328; --line:#2b4a3a;
+    --text:#e8f0e9; --muted:#9db8a8; --accent:#e8b64c; --accent2:#3fae7a;
+    --player:#1f4d3a; --gm:#22392e; --danger:#e06c5a; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+  .screen{min-height:100dvh;display:none;flex-direction:column}
+  .screen.active{display:flex}
+  .wrap{width:100%;max-width:780px;margin:0 auto;padding:16px}
+  h1.logo{font-size:30px;margin:14px 0 2px;text-align:center;letter-spacing:.5px}
+  h1.logo span{color:var(--accent)}
+  .subtitle{text-align:center;color:var(--muted);margin:0 0 18px;font-size:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+  .btn{display:inline-flex;align-items:center;gap:8px;justify-content:center;
+    background:var(--accent2);color:#06130d;border:0;border-radius:12px;
+    padding:12px 18px;font-size:16px;font-weight:600;cursor:pointer}
+  .btn:active{transform:scale(.98)}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .btn.warn{background:var(--accent);color:#1a1206}
+  .btn.small{padding:8px 12px;font-size:14px;border-radius:10px}
+  .btn.block{width:100%}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row .btn{flex:1}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+  input[type=text],input[type=password],input[type=number],input[type=url],select,textarea{
+    width:100%;background:#0e2018;color:var(--text);border:1px solid var(--line);
+    border-radius:10px;padding:11px 12px;font-size:16px;font-family:inherit}
+  textarea{resize:vertical;min-height:44px}
+  .hint{font-size:12.5px;color:var(--muted);line-height:1.45;margin-top:6px}
+  .hint.warn{color:var(--accent)}
+  .badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle}
+  .badge.free{background:#1f4d3a;color:#7fe0ae;border:1px solid #2f7a58}
+  .badge.paid{background:#3d2b12;color:#f2c96b;border:1px solid #7a5a22}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .chip{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
+  .chip:active{background:var(--accent2);color:#06130d}
+  .savecard{display:flex;gap:10px;align-items:center;background:var(--panel);
+    border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px}
+  .savecard .info{flex:1;min-width:0}
+  .savecard .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .savecard .meta{font-size:12.5px;color:var(--muted)}
+  .topbar{display:flex;align-items:center;gap:8px;padding:10px 12px;
+    background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .topbar .title{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .iconbtn{background:transparent;border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:7px 11px;font-size:14px;cursor:pointer}
+  #log{flex:1;overflow-y:auto;padding:14px 12px 8px;width:100%;max-width:780px;margin:0 auto}
+  .msg{max-width:88%;padding:10px 14px;border-radius:16px;margin:8px 0;font-size:15.5px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
+  .msg.user{background:var(--player);margin-left:auto;border-bottom-right-radius:5px}
+  .msg.gm{background:var(--gm);border:1px solid var(--line);margin-right:auto;border-bottom-left-radius:5px}
+  .msg.err{background:#3a1d17;border:1px solid #7a3a2b;margin-right:auto;color:#ffcdbf}
+  .msg.sys{background:transparent;border:1px dashed var(--line);color:var(--muted);margin:8px auto;font-size:13px;text-align:center}
+  .msg .usage{display:block;margin-top:6px;font-size:11.5px;color:var(--muted)}
+  .thinking{color:var(--muted);font-style:italic}
+  .thinking .dots::after{content:"";animation:dots 1.2s steps(4) infinite}
+  @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+  .gamebottom{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+  .gamebottom .inner{max-width:780px;margin:0 auto}
+  .inputrow{display:flex;gap:8px;align-items:flex-end}
+  .inputrow textarea{flex:1}
+  .actionsrow{display:flex;gap:8px;margin-top:8px}
+  .actionsrow .iconbtn{flex:1;font-size:13px}
+  .hidden{display:none!important}
+  .testok{color:#7fe0ae}.testbad{color:var(--danger)}
+  .presetrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .presetrow button{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer}
+  .checkrow{display:flex;align-items:center;gap:9px;margin-top:12px;font-size:14.5px;color:var(--text)}
+  .checkrow input{width:18px;height:18px}
+  /* --- Stage C --- */
+  .sheetbar{background:var(--panel2);border-bottom:1px solid var(--line);padding:8px 12px;position:sticky;top:49px;z-index:4}
+  .sheetbar .rowline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:780px;margin:0 auto}
+  .hpbar{flex:1;min-width:110px;height:14px;background:#0e2018;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .hpbar>i{display:block;height:100%;background:linear-gradient(90deg,#3fae7a,#7fe0ae);transition:width .3s}
+  .hpbar.low>i{background:linear-gradient(90deg,#c0392b,#e06c5a)}
+  .sheetnums{font-size:14px;white-space:nowrap}
+  .invchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  .invchip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12.5px;display:inline-flex;gap:6px;align-items:center}
+  .invchip button{background:none;border:0;color:var(--danger);cursor:pointer;font-size:13px;padding:0}
+  .sheetbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;max-width:780px;margin-left:auto;margin-right:auto}
+  .sheetbtns .iconbtn{flex:1;font-size:13px;padding:7px 6px}
+  #overlay{position:fixed;inset:0;background:rgba(4,10,8,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
+  .ovcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);width:100%;max-width:560px;max-height:88dvh;overflow-y:auto;padding:16px}
+  .ovhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .ovhead .t{flex:1;font-weight:700;font-size:18px}
+  .shopitem{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:8px}
+  .shopitem .nm{flex:1;font-size:15px}
+  .shopitem .pr{color:var(--accent);font-weight:700;white-space:nowrap}
+  .bigclick{width:100%;padding:26px 10px;font-size:19px;border-radius:16px;background:var(--panel2);border:1px solid var(--line);color:var(--text);cursor:pointer}
+  .bigclick:active{transform:scale(.98)}
+  .board{display:grid;gap:2px;margin:10px auto;width:min(92vw,420px)}
+  .board.chess{grid-template-columns:repeat(8,1fr)}
+  .board.checkers{grid-template-columns:repeat(8,1fr)}
+  .board.ttt{grid-template-columns:repeat(3,1fr);width:min(70vw,300px)}
+  .sq{aspect-ratio:1;border:0;border-radius:6px;font-size:clamp(18px,5.2vw,30px);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .sq.lt{background:#d8c9a3;color:#223}
+  .sq.dk{background:#5a4632;color:#fff}
+  .sq.sel{outline:3px solid var(--accent);outline-offset:-3px}
+  .sq.hintmv{box-shadow:inset 0 0 0 4px #3fae7a}
+  .sq:disabled{cursor:default}
+  .reacttarget{width:min(60vw,240px);aspect-ratio:1;border-radius:50%;margin:14px auto;border:3px solid var(--line);background:#54665c;color:#fff;font-size:20px;cursor:pointer}
+  .reacttarget.go{background:#2f9e63;border-color:#7fe0ae}
+  .seqbtns{display:flex;gap:10px;justify-content:center;margin:16px 0}
+  .seqbtn{width:64px;height:64px;font-size:30px;border-radius:16px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
+  .seqbtn.flash{background:var(--accent)}
+</style>
+</head>
+<body>
+
+<!-- ===== HOME ===== -->
+<section id="screen-home" class="screen active">
+  <div class="wrap">
+    <h1 class="logo">Мастер <span>Историй</span></h1>
+    <p class="subtitle">Текстовая RPG, где ведёт игру искусственный интеллект.<br>Модель и ключ — твои, выбираешь сам.</p>
+
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn warn" id="btnNew">⚔ Новая игра</button>
+      <button class="btn ghost" id="btnSettingsHome">⚙ Настройки ИИ</button>
+    </div>
+
+    <label for="importFile" class="btn ghost block" style="margin-bottom:16px">📥 Импорт сейва (JSON)</label>
+    <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+
+    <h3 style="margin:6px 0 10px">Твои приключения</h3>
+    <div id="savesList"></div>
+    <p class="hint" id="noSaves">Пока пусто. Нажми «Новая игра», придумай героя — и вперёд.</p>
+
+    <p class="hint" style="margin-top:18px">Ключ API и сейвы хранятся только в этом браузере на этом устройстве и никуда, кроме выбранного тобой провайдера ИИ, не отправляются.</p>
+  </div>
+</section>
+
+<!-- ===== CREATE ===== -->
+<section id="screen-create" class="screen">
+  <div class="topbar">
+    <button class="iconbtn" data-back="home">← Назад</button>
+    <div class="title">Создание героя</div>
+  </div>
+  <div class="wrap">
+    <label for="inName">Имя героя</label>
+    <input type="text" id="inName" placeholder="Например: Капитан Рейн" maxlength="40">
+
+    <label for="inRole">Роль / класс (свободный текст)</label>
+    <input type="text" id="inRole" placeholder="Следопыт, хакер, капитан звездолёта…" maxlength="80">
+    <div class="presetrow" id="rolePresets"></div>
+
+    <label for="inGenre">Жанр / мир</label>
+    <select id="inGenre">
+      <option value="fantasy">🏰 Фэнтези (подземелья, магия)</option>
+      <option value="cyberpunk">🌃 Киберпанк (неон, мегакорпорации)</option>
+      <option value="space">🚀 Космос (звездолёты, неизведанное)</option>
+      <option value="horror">🌑 Хоррор (мрачно и страшно)</option>
+      <option value="adventure">🧭 Приключения (современность)</option>
+      <option value="custom">✒ Свой мир</option>
+    </select>
+    <input type="text" id="inCustomWorld" placeholder="Опиши свой мир одной фразой" maxlength="120" style="margin-top:8px" class="hidden">
+
+    <label for="inTone">Тон повествования</label>
+    <select id="inTone">
+      <option value="light">Лёгкий и с юмором</option>
+      <option value="standard" selected>Обычный, живой</option>
+      <option value="dark">Мрачный и серьёзный</option>
+    </select>
+
+    <label for="inDifficulty">Сложность</label>
+    <select id="inDifficulty">
+      <option value="easy">Лёгкая — герой чаще побеждает</option>
+      <option value="standard" selected>Стандартная</option>
+      <option value="hard">Хардкор — ошибки могут быть смертельны</option>
+    </select>
+
+    <label for="inLang">Язык ответов ведущего</label>
+    <select id="inLang">
+      <option value="ru" selected>Русский</option>
+      <option value="en">English</option>
+    </select>
+
+    <button class="btn warn block" id="btnStartGame" style="margin-top:20px">Начать приключение →</button>
+    <p class="hint">Ведущий первым напишет вводную сцену. Дальше ты просто пишешь действия текстом или выбираешь подсказки.</p>
+  </div>
+</section>
+
+<!-- ===== GAME ===== -->
+<section id="screen-game" class="screen">
+  <div class="topbar">
+    <button class="iconbtn" id="btnGameBack">← К списку</button>
+    <div class="title" id="gameTitle">Приключение</div>
+    <button class="iconbtn" id="btnExportSave" title="Экспорт сейва JSON">⬇ JSON</button>
+    <button class="iconbtn" id="btnSettingsGame" title="Настройки ИИ">⚙</button>
+  </div>
+  <div class="sheetbar" id="sheetbar">
+    <div class="rowline">
+      <span class="sheetnums" id="sheetHpText">❤️ —</span>
+      <div class="hpbar" id="sheetHpBar"><i style="width:100%"></i></div>
+      <span class="sheetnums" id="sheetGold">🪙 —</span>
+    </div>
+    <div class="invchips" id="sheetInv"></div>
+    <div class="sheetnums" id="sheetBuffs"></div>
+    <div class="sheetbtns">
+      <button class="iconbtn" id="btnDiceManual" title="Честный бросок d20 (если кубик включён в настройках)">🎲 d20</button>
+      <button class="iconbtn" id="btnMusicToggle" title="Музыка вкл/выкл">🎵 Музыка</button>
+      <button class="iconbtn" id="btnBoardOpen" title="Шахматы, шашки, крестики-нолики">♟ Настольная игра</button>
+      <button class="iconbtn" id="btnMiniOpen" title="Мини-игра прямо сейчас">🎮 Мини-игра</button>
+    </div>
+  </div>
+  <div id="log"></div>
+  <div class="gamebottom">
+    <div class="inner">
+      <div id="choices" class="chips" style="margin:0 0 8px"></div>
+      <div class="inputrow">
+        <textarea id="inAction" rows="2" placeholder="Что делает твой герой?.." maxlength="2000"></textarea>
+        <button class="btn" id="btnSend">➤</button>
+      </div>
+      <div class="actionsrow">
+        <button class="iconbtn" id="btnUndo">↩ Отменить ход</button>
+        <button class="iconbtn" id="btnRegen">↻ Перегенерировать ответ</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SETTINGS ===== -->
+<section id="screen-settings" class="screen">
+  <div class="topbar">
+    <button class="iconbtn" id="btnSettingsBack">← Назад</button>
+    <div class="title">Настройки ИИ</div>
+  </div>
+  <div class="wrap">
+    <div class="panel">
+      <label for="setProvider">Провайдер</label>
+      <select id="setProvider">
+        <option value="openrouter">OpenRouter — рекомендуется (один ключ, сотни моделей, есть бесплатные)</option>
+        <option value="openai">OpenAI напрямую</option>
+        <option value="anthropic">Anthropic (Claude) напрямую</option>
+        <option value="gemini">Google Gemini напрямую</option>
+        <option value="custom">Свой OpenAI-совместимый эндпоинт</option>
+      </select>
+
+      <div id="customUrlRow" class="hidden">
+        <label for="setCustomUrl">Базовый URL эндпоинта (без /chat/completions)</label>
+        <input type="url" id="setCustomUrl" placeholder="https://api.example.com/v1">
+      </div>
+
+      <label for="setKey">API-ключ <span class="hint">(хранится только в этом браузере)</span></label>
+      <input type="password" id="setKey" placeholder="sk-… / sk-or-v1-…" autocomplete="off">
+      <div class="checkrow"><input type="checkbox" id="setShowKey"><label for="setShowKey" style="margin:0">Показать ключ</label></div>
+      <p class="hint warn">Не вводи ключ на чужом устройстве и не вставляй его в чаты/файлы — только сюда. Ключ уходит только выбранному провайдеру.</p>
+
+      <label for="setModel">Модель <span id="modelBadge"></span></label>
+      <input type="text" id="setModel" list="modelSuggestions" placeholder="Например: openai/gpt-4o-mini или …:free" autocomplete="off">
+      <datalist id="modelSuggestions"></datalist>
+
+      <div id="catalogRow">
+        <button class="btn ghost small" id="btnLoadCatalog" style="margin-top:10px">📚 Загрузить каталог OpenRouter (бесплатные/платные)</button>
+        <select id="catalogSelect" size="6" class="hidden" style="margin-top:8px"></select>
+        <p class="hint" id="catalogHint">Каталог подтягивается из публичного API OpenRouter, ключ для этого не нужен. Бесплатные отмечены FREE.</p>
+      </div>
+
+      <div class="row" style="margin-top:14px">
+        <button class="btn small" id="btnTestKey">🔑 Проверить ключ</button>
+        <button class="btn ghost small" id="btnSaveSettings">💾 Сохранить</button>
+      </div>
+      <p class="hint" id="testResult"></p>
+    </div>
+
+    <div class="panel">
+      <div class="checkrow"><input type="checkbox" id="setSummarize" checked><label for="setSummarize" style="margin:0">Авто-сжатие длинной истории (суммаризация)</label></div>
+      <label for="setSummThreshold">Сжимать, когда ходов больше чем</label>
+      <input type="number" id="setSummThreshold" value="30" min="8" max="200">
+      <p class="hint">Старые ходы модель свернёт в краткий пересказ отдельным вызовом — так приключение не упирается в лимит контекста. Последние ходы остаются как есть.</p>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 6px">🎲 Кубик, музыка и мини-игры</h3>
+      <label for="setDiceMode">Честный кубик d20 (бросок кодом, результат видит ведущий)</label>
+      <select id="setDiceMode">
+        <option value="always">Всегда — перед каждым действием</option>
+        <option value="important">Только в важных моментах (бой, опасность, проверка умения)</option>
+        <option value="off">Выключен</option>
+      </select>
+      <p class="hint">В режиме «только важные моменты» обычные шаги («я иду в таверну», «зажечь факел») кубик не тратят. Чтобы бросить в любом месте, начни действие с «!» — например: «!Открываю подозрительную дверь».</p>
+      <div class="checkrow"><input type="checkbox" id="setMusic" checked><label for="setMusic" style="margin:0">Генеративная музыка по настроению сцены (WebAudio, без файлов)</label></div>
+      <label for="setMusicVol">Громкость музыки: <span id="musicVolVal">40</span>%</label>
+      <input type="range" id="setMusicVol" min="0" max="100" value="40" style="width:100%">
+      <div class="checkrow"><input type="checkbox" id="setMiniGames" checked><label for="setMiniGames" style="margin:0">Случайные мини-игры во время приключения (клики, реакция, последовательность)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMiniRewards" checked><label for="setMiniRewards" style="margin:0">Награды за мини-игры (золото и предметы; настолки платят всегда)</label></div>
+      <p class="hint">Эти переключатели работают прямо во время игры: открой ⚙ из игры, поменяй, кнопка «← Назад» вернёт в приключение с новыми настройками. Кубик можно также бросить вручную кнопкой 🎲 на экране игры.</p>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 6px">✒ Свои промты и описание мира</h3>
+      <label for="setWorldExtra">Описание мира / правил (добавляется к любому приключению)</label>
+      <textarea id="setWorldExtra" rows="3" placeholder="Например: мир — пост-апокалипсис, магии нет, только технологии; деньги — крышки от бутылок…"></textarea>
+      <label for="setCustomPrompt">Свой системный промт ведущего (пусто = встроенный по умолчанию)</label>
+      <textarea id="setCustomPrompt" rows="4" placeholder="Полностью свой текст системного промта ГМа. Осторожно: если уберёшь JSON-формат, подсказки действий и протокол могут перестать работать."></textarea>
+      <div id="saveWorldRow">
+        <label for="setSaveWorldNote">Описание текущего приключения (только для открытой игры)</label>
+        <textarea id="setSaveWorldNote" rows="3" placeholder="Факты именно этого мира: кто герой, где он, что запрещено/разрешено в этом мире…"></textarea>
+      </div>
+      <p class="hint">Всё, что здесь написано, ведущий получит в системном промте — нейронка будет понимать твой кастомный сеттинг. Свои промты имеют приоритет над встроенными правилами тона/сложности.</p>
+    </div>
+
+    <div class="panel">
+      <p class="hint" style="margin:0">Где взять ключ:<br>
+      • <b>OpenRouter</b> — openrouter.ai → Settings → Keys. Есть бесплатные модели с суффиксом <b>:free</b>.<br>
+      • <b>OpenAI</b> — platform.openai.com → API keys (нужен баланс).<br>
+      • <b>Anthropic</b> — console.anthropic.com → API Keys (нужен баланс).<br>
+      • <b>Gemini</b> — aistudio.google.com → API keys (есть бесплатный тариф).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== STAGE C OVERLAY (shop / mini-games / board games) ===== -->
+<div id="overlay" class="hidden">
+  <div class="ovcard">
+    <div class="ovhead">
+      <div class="t" id="ovTitle">—</div>
+      <button class="iconbtn" id="ovClose">✕</button>
+    </div>
+    <div id="ovBody"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const SETTINGS_KEY = "aigm_settings_v1";
+const SAVES_KEY = "aigm_saves_v1";
+
+const PROVIDERS = {
+  openrouter:{name:"OpenRouter", type:"openai", base:"https://openrouter.ai/api/v1",
+    suggestions:["openai/gpt-4o-mini","google/gemini-2.0-flash-001","anthropic/claude-sonnet-4","meta-llama/llama-3.3-70b-instruct:free","deepseek/deepseek-chat-v3-0324:free"]},
+  openai:{name:"OpenAI", type:"openai", base:"https://api.openai.com/v1",
+    suggestions:["gpt-4o-mini","gpt-4o","gpt-4.1-mini","o4-mini"]},
+  anthropic:{name:"Anthropic", type:"anthropic",
+    suggestions:["claude-3-5-sonnet-20241022","claude-3-5-haiku-20241022","claude-3-opus-20240229"]},
+  gemini:{name:"Google Gemini", type:"gemini",
+    suggestions:["gemini-2.0-flash","gemini-2.0-flash-lite","gemini-2.5-flash","gemini-2.5-pro"]},
+  custom:{name:"Свой эндпоинт", type:"openai", base:""}
+};
+
+let settings = loadSettings();
+let currentSaveId = null;
+let busy = false;
+let catalogCache = null; // id -> {name, free, price}
+
+function loadSettings(){
+  const defaults = {provider:"openrouter", apiKey:"", model:"", customUrl:"",
+    summarize:true, summThreshold:30,
+    diceEnabled:true, diceMode:"always", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true,
+    customPrompt:"", worldExtra:""};
+  try{
+    const s = Object.assign({}, defaults, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
+    if(!["always","important","off"].includes(s.diceMode)) s.diceMode = s.diceEnabled===false ? "off" : "always";
+    s.diceEnabled = s.diceMode !== "off";
+    if(s.miniRewards === undefined) s.miniRewards = true;
+    return s;
+  }catch(e){ return Object.assign({}, defaults); }
+}
+function persistSettings(){
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+function loadAllSaves(){
+  try{ return JSON.parse(localStorage.getItem(SAVES_KEY) || "{}"); }catch(e){ return {}; }
+}
+function persistSaves(saves){ localStorage.setItem(SAVES_KEY, JSON.stringify(saves)); }
+function getSave(id){ return loadAllSaves()[id] || null; }
+function putSave(save){
+  const saves = loadAllSaves(); saves[save.id] = save; persistSaves(saves);
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function esc(s){ const d=document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+function fmtDate(ts){ return new Date(ts).toLocaleString("ru-RU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}); }
+
+// ---------- navigation ----------
+function showScreen(name){
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  $("screen-"+name).classList.add("active");
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click", () => showScreen(b.dataset.back)));
+
+// ---------- home ----------
+function renderHome(){
+  const saves = Object.values(loadAllSaves()).sort((a,b)=>b.updatedAt-a.updatedAt);
+  const list = $("savesList"); list.innerHTML = "";
+  $("noSaves").style.display = saves.length ? "none" : "block";
+  for(const s of saves){
+    const div = document.createElement("div"); div.className = "savecard";
+    const turns = Math.floor(s.messages.length/2);
+    div.innerHTML = `<div class="info"><div class="name">${esc(s.char.name||"Герой")}</div>
+      <div class="meta">${esc(s.char.role||"")} · ${esc(genreLabel(s.char.genre))} · ходов: ${turns} · ${fmtDate(s.updatedAt)}</div></div>`;
+    const open = document.createElement("button"); open.className="btn small"; open.textContent="Играть";
+    open.addEventListener("click", ()=>openSave(s.id));
+    const del = document.createElement("button"); del.className="iconbtn"; del.textContent="🗑";
+    del.title = "Удалить сейв";
+    del.addEventListener("click", ()=>{
+      if(confirm("Удалить это приключение навсегда?")){
+        const all = loadAllSaves(); delete all[s.id]; persistSaves(all); renderHome();
+      }
+    });
+    div.appendChild(open); div.appendChild(del);
+    list.appendChild(div);
+  }
+}
+function genreLabel(g){
+  return {fantasy:"Фэнтези",cyberpunk:"Киберпанк",space:"Космос",horror:"Хоррор",adventure:"Приключения",custom:"Свой мир"}[g] || g;
+}
+$("btnNew").addEventListener("click", ()=>{ fillRolePresets(); showScreen("create"); });
+$("btnSettingsHome").addEventListener("click", ()=>{ openSettings("home"); });
+
+$("importFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if(!f) return;
+  try{
+    const data = JSON.parse(await f.text());
+    if(!data || !data.char || !Array.isArray(data.messages)) throw new Error("не похож на сейв");
+    data.id = uid(); data.updatedAt = Date.now();
+    putSave(data); renderHome(); alert("Сейв импортирован.");
+  }catch(err){ alert("Не удалось импортировать: " + err.message); }
+});
+
+// ---------- create ----------
+const ROLE_PRESETS = ["Рыцарь","Маг","Следопыт","Хакер","Капитан звездолёта","Детектив","Пират","Учёный","Вор","Паладин","Механик","Медик на фронте"];
+function fillRolePresets(){
+  const row = $("rolePresets"); row.innerHTML = "";
+  for(const r of ROLE_PRESETS){
+    const b = document.createElement("button"); b.type="button"; b.textContent=r;
+    b.addEventListener("click", ()=>{ $("inRole").value = r; });
+    row.appendChild(b);
+  }
+}
+$("inGenre").addEventListener("change", e => {
+  $("inCustomWorld").classList.toggle("hidden", e.target.value !== "custom");
+});
+
+$("btnStartGame").addEventListener("click", async () => {
+  const char = {
+    name: $("inName").value.trim(),
+    role: $("inRole").value.trim(),
+    genre: $("inGenre").value,
+    customWorld: $("inCustomWorld").value.trim(),
+    tone: $("inTone").value,
+    difficulty: $("inDifficulty").value,
+    lang: $("inLang").value
+  };
+  if(!char.name && !char.role){ alert("Дай герою хотя бы имя или роль."); return; }
+  if(!char.name) char.name = char.role;
+  char.worldNote = "";
+  const save = {id:uid(), char, messages:[], summary:"", sheet:{hp:20,maxHp:20,gold:50,inventory:[]}, sinceMinigame:0, createdAt:Date.now(), updatedAt:Date.now()};
+  putSave(save);
+  openSave(save.id);
+  if(busy) return;
+  appendSys("Ведущий готовит первое описание мира…");
+  await callGM(save, "Начни приключение: опиши начальную сцену с места, где находится мой герой, и предложи варианты следующих действий.", {storeUser:false});
+});
+
+// ---------- game screen ----------
+function openSave(id){
+  currentSaveId = id;
+  const s = getSave(id); if(!s) return;
+  ensureSheet(s);
+  $("gameTitle").textContent = `${s.char.name} · ${genreLabel(s.char.genre)}`;
+  renderLog(s);
+  renderSheet(s);
+  showScreen("game");
+  startMusicIfEnabled();
+}
+$("btnGameBack").addEventListener("click", ()=>{ renderHome(); showScreen("home"); });
+$("btnSettingsGame").addEventListener("click", ()=>openSettings("game"));
+
+function renderLog(save){
+  const log = $("log"); log.innerHTML = "";
+  if(save.summary){
+    appendSys("Ранее: " + save.summary);
+  }
+  let lastChoices = [];
+  for(const m of save.messages){
+    if(m.r === "u") appendMsg("user", (m.t||"") + (m.roll!=null ? `  🎲 ${m.roll}` + (m.bonus>0 ? `+${m.bonus}=${m.roll+m.bonus}` : "") : ""));
+    else if(m.r === "s") appendSys(m.t);
+    else { appendMsg("gm", m.t, m); lastChoices = m.c || []; }
+  }
+  renderChoices(lastChoices);
+  log.scrollTop = log.scrollHeight;
+}
+function appendMsg(kind, text, meta){
+  const log = $("log");
+  const div = document.createElement("div");
+  div.className = "msg " + kind;
+  div.textContent = text;
+  if(meta && meta.usage && (meta.usage.input!=null || meta.usage.output!=null)){
+    const u = document.createElement("span"); u.className="usage";
+    u.textContent = `токены: вход ${meta.usage.input??"—"} · выход ${meta.usage.output??"—"}` + (meta.mood?` · настроение: ${meta.mood}`:"");
+    div.appendChild(u);
+  } else if(kind==="gm" && meta && meta.mood){
+    const u = document.createElement("span"); u.className="usage"; u.textContent = "настроение: "+meta.mood; div.appendChild(u);
+  }
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+function appendSys(text){
+  const log = $("log");
+  const div = document.createElement("div");
+  div.className = "msg sys"; div.textContent = text;
+  log.appendChild(div); log.scrollTop = log.scrollHeight;
+  return div;
+}
+function renderChoices(choices){
+  const box = $("choices"); box.innerHTML = "";
+  if(busy || !choices || !choices.length) return;
+  for(const c of choices){
+    const b = document.createElement("button"); b.className="chip"; b.textContent=c;
+    b.addEventListener("click", ()=>sendAction(c));
+    box.appendChild(b);
+  }
+}
+
+$("btnSend").addEventListener("click", ()=>{
+  const t = $("inAction").value.trim();
+  if(t) sendAction(t);
+});
+$("inAction").addEventListener("keydown", e=>{
+  if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); $("btnSend").click(); }
+});
+
+const IMPORTANT_STEMS = ["атак","удар","сраж","битв","бой","дракон","монстр","враг","противник","чудовищ","побег","убега","прыг","взлом","вскрыва","отмыч","красть","подкрад","пряч","спряч","убеди","уговори","обман","ловушк","опасн","упасть","спасти","защит","лечи","зель","заклина","стрел","выстрел","дуэл","схват","напад","убить","приконч","добить","ранить","выжив","карабк","удерж","плава","взрыв","отрав","пробить","проскольз","перелез","перепрыг","пропаст","обрыв","завал","поджог","шантаж","риск","скрытно","незаметно","кувырк","уворот","блокир","контратак","подж","дверь с замком","подозрительн","тайн","секретн проход","колодц","лестниц вниз","прыгаю","прыгнуть","бегу к","rush"];
+function isImportantAction(text){
+  const t = String(text||"").toLowerCase();
+  return IMPORTANT_STEMS.some(w => t.includes(w));
+}
+function diceModeNow(){ return ["always","important","off"].includes(settings.diceMode) ? settings.diceMode : (settings.diceEnabled===false ? "off" : "always"); }
+
+async function sendAction(rawText){
+  if(busy || !currentSaveId) return;
+  const save = getSave(currentSaveId); if(!save) return;
+  ensureSheet(save);
+  $("inAction").value = "";
+  let text = String(rawText||"").trim();
+  let forceRoll = false;
+  if(text.startsWith("!")){ forceRoll = true; text = text.slice(1).trim(); }
+  if(!text) return;
+  save.sheetBefore = JSON.parse(JSON.stringify(save.sheet));
+  const msg = {r:"u", t:text};
+  const mode = diceModeNow();
+  const needRoll = mode !== "off" && (mode === "always" || forceRoll || isImportantAction(text));
+  if(needRoll){
+    msg.roll = rollD20();
+    msg.bonus = rollBonusFor(save, text);
+    if(msg.bonus>0) msg.rollTotal = msg.roll + msg.bonus;
+    appendSys(`🎲 Честный бросок d20: ${msg.roll}` + (msg.bonus>0 ? ` + бонус снаряжения +${msg.bonus} = ${msg.rollTotal}` : "") + (msg.roll===20 ? " — крит! 💥" : msg.roll===1 ? " — провал! ☠" : ""));
+  }
+  save.messages.push(msg);
+  save.updatedAt = Date.now(); putSave(save);
+  appendMsg("user", text + (msg.roll!=null ? `  🎲 ${msg.roll}` + (msg.bonus>0 ? `+${msg.bonus}=${msg.rollTotal}` : "") : ""));
+  renderChoices([]);
+  await callGM(save, text, {storeUser:true});
+}
+
+$("btnUndo").addEventListener("click", ()=>{
+  if(busy || !currentSaveId) return;
+  const save = getSave(currentSaveId); if(!save) return;
+  let lastChoices = [];
+  if(save.messages.at(-1)?.r === "g") save.messages.pop();
+  if(save.messages.at(-1)?.r === "u") save.messages.pop();
+  if(save.sheetBefore) save.sheet = save.sheetBefore;
+  for(let i=save.messages.length-1;i>=0;i--){ if(save.messages[i].r==="g"){ lastChoices = save.messages[i].c||[]; break; } }
+  save.updatedAt = Date.now(); putSave(save);
+  renderSheet(save);
+  renderLog(save);
+});
+
+$("btnRegen").addEventListener("click", async ()=>{
+  if(busy || !currentSaveId) return;
+  let save = getSave(currentSaveId); if(!save) return;
+  if(save.messages.at(-1)?.r !== "g") { appendSys("Нечего перегенерировать: сначала сделай ход."); return; }
+  save.messages.pop();
+  if(save.sheetBefore) save.sheet = save.sheetBefore;
+  const lastUser = [...save.messages].reverse().find(m=>m.r==="u");
+  save.updatedAt = Date.now(); putSave(save);
+  renderSheet(save);
+  renderLog(save);
+  if(lastUser) await callGM(save, lastUser.t, {storeUser:false});
+});
+
+$("btnExportSave").addEventListener("click", ()=>{
+  const save = getSave(currentSaveId); if(!save) return;
+  const blob = new Blob([JSON.stringify(save,null,2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `master-istoriy-${(save.char.name||"save").replace(/[^\wа-яё-]+/gi,"_")}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+});
+
+// ---------- GM prompt ----------
+const GENRE_TEXT = {
+  fantasy:"Классическое фэнтези: средневековье, магия, монстры, подземелья, древние руины.",
+  cyberpunk:"Киберпанк: неоновый мегаполис, хакеры, корпорации, импланты, уличная жизнь.",
+  space:"Космическая опера: звездолёты, чужие миры, неизвестные сигналы, экипаж.",
+  horror:"Хоррор: гнетущая атмосфера, неизвестность, цена ошибок высока.",
+  adventure:"Приключения в современном мире: путешествия, находки, тайны."
+};
+const TONE_TEXT = {light:"Лёгкий тон, уместный юмор, не мрачно.", standard:"Живой сбалансированный тон.", dark:"Мрачный, серьёзный, без шуток о смерти и опасности."};
+const DIFF_TEXT = {easy:"Герой чаще выигрывает; опасности решаемы, смерть маловероятна.", standard:"Честная сложность: риск есть, но выпутаться можно.", hard:"Жёстко: ошибки наказываются, герой может погибнуть навсегда."};
+
+function buildSystem(save){
+  const c = save.char;
+  const world = c.genre==="custom" ? ("Свой мир игрока: " + (c.customWorld||"придуманный мир")) : GENRE_TEXT[c.genre];
+  const langName = c.lang==="en" ? "English" : "русском языке";
+  let sys =
+`Ты — ведущий текстовой RPG «Мастер Историй». Ты рассказчик, мир и судья одновременно.
+Персонаж игрока: имя «${c.name}», роль: ${c.role||"—"}.
+Мир: ${world}
+Тон: ${TONE_TEXT[c.tone]||TONE_TEXT.standard}
+Сложность: ${DIFF_TEXT[c.difficulty]||DIFF_TEXT.standard}
+
+Правила:
+- Пиши продолжение истории на ${langName}. Отвечай СТРОГО валидным JSON и ничем больше (без markdown, без пояснений вокруг):
+{"narration":"текст сцены и последствий действий игрока","choices":["короткий вариант действия 1","вариант 2"],"mood":"одно слово-тег настроения"}
+- narration: 1-3 абзаца, живо, от второго лица («ты…») или третьего — последовательно.
+- choices: 2-4 коротких разных варианта следующего действия игрока (повелительное наклонение), которые вытекают из сцены.
+- mood: одно слово из списка: calm, explore, tense, battle, mystery, horror, humor, triumph, danger.
+- Не решай за игрока его обязательные выборы; дай ему действовать. Помни всё, что было в истории.
+- Необязательные поля (добавляй только когда уместно по сцене):
+  "state":{"hp":число(новое HP после сцены),"gold":число(новое золото после сцены),"addItem":"предмет, который герой получил","removeItem":"предмет, который герой потратил/отдал","addGear":{"name":"название снаряжения с качеством, напр. Стальной меч","slot":"weapon|armor|accessory","bonus":число 1-7 — бонус к броскам d20}},
+  "shop":{"type":"grocery|weapon|magic|inn|market|smithy|tech"} — только если герой сейчас в магазине/на рынке (укажи тип магазина),
+  "minigame":{"type":"clicks|reaction|sequence"} — иногда (не каждый ход), когда уместна маленькая интерактивная задача для игрока.`;
+  const sh = ensureSheet(save);
+  const bnsNow = sheetBonuses(save);
+  const gearListNow = (sh.gear||[]).map(g => `${g.name} (+${g.bonus})`).join(", ");
+  sys += `\n\nЛист персонажа (текущее состояние, учитывай его): HP ${sh.hp}/${sh.maxHp}, золото: ${sh.gold}, инвентарь: ${sh.inventory.length ? sh.inventory.join(", ") : "пусто"}${gearListNow ? `, снаряжение с бонусами: ${gearListNow}` : ""}. Суммарные бафы снаряжения: оружие +${bnsNow.weapon||0}, броня +${bnsNow.armor||0}, удача +${bnsNow.luck||0}. Код клиента САМ прибавляет эти бонусы к броскам d20 (оружие — к атакам, броня — к защите и опасным действиям, удача — к любым важным проверкам), поэтому силу снаряжения учитывай в narration качественно. Иногда, когда уместно по сюжету (победа над врагом, находка, покупка у мастера), выдавай герою новое снаряжение: через state.addItem называй его по-русски с типом и качеством ('Стальной меч', 'Зачарованные доспехи', 'Амулет удачи') — код сам определит бонус по названию, — или напрямую через state.addGear {"name":"...","slot":"weapon|armor|accessory","bonus":1-7}. Если в сцене герой получает или тратит предметы, золото или здоровье — обязательно укажи это в поле state.`;
+  if(settings.worldExtra && settings.worldExtra.trim()) sys += `\n\nДополнительное описание мира и правила от игрока (приоритетно):\n${settings.worldExtra.trim()}`;
+  if(c.worldNote && c.worldNote.trim()) sys += `\n\nОписание именно этого приключения от игрока:\n${c.worldNote.trim()}`;
+  if(settings.customPrompt && settings.customPrompt.trim()) sys += `\n\nОсобые инструкции игрока к тебе (выполняй их поверх обычных, но JSON-формат ответа сохраняй):\n${settings.customPrompt.trim()}`;
+  if(save.summary){
+    sys += `\n\nКраткое содержание уже пройденной части приключения (самое раннее): ${save.summary}`;
+  }
+  return sys;
+}
+
+// ---------- providers ----------
+function apiMessages(save){
+  const msgs = [{role:"system", content: buildSystem(save)}];
+  for(const m of save.messages){
+    if(m.r==="u"){
+      let content = m.t;
+      if(m.roll!=null) content += `\n[Честный бросок кубика d20, выполнен кодом клиента: ${m.roll} из 20` + (m.bonus>0 ? ` плюс бонус снаряжения +${m.bonus} (итог ${m.roll+m.bonus}). Учитывай итог буквально при разрешении действия; крит — только при натуральной 20, провал — только при натуральной 1.` : `. Учитывай это число буквально при разрешении действия.]`);
+      msgs.push({role:"user", content});
+    }
+    else if(m.r==="s") msgs.push({role:"user", content:"[Событие в интерфейсе игры: " + m.t + "]"});
+    else msgs.push({role:"assistant", content: m.raw || m.t});
+  }
+  return msgs;
+}
+
+async function callGM(save, kickoffText, opts){
+  if(busy) return;
+  // validation
+  if(!settings.apiKey || !settings.model){
+    const e = appendSys("Не настроен ключ или модель ИИ. Нажми ⚙ Настройки ИИ и укажи провайдера, ключ и модель (для бесплатного старта подойдёт OpenRouter с моделью :free).");
+    e.style.cursor="pointer"; e.title="Открыть настройки";
+    e.addEventListener("click", ()=>openSettings("game"));
+    return;
+  }
+  busy = true; setBusyUI(true); renderChoices([]);
+  const log = $("log");
+  const think = document.createElement("div");
+  think.className = "msg gm thinking";
+  think.innerHTML = 'Ведущий думает<span class="dots"></span>';
+  const preview = document.createElement("div");
+  preview.style.cssText = "font-size:13px;color:var(--muted);margin-top:6px;white-space:pre-wrap";
+  think.appendChild(preview);
+  log.appendChild(think); log.scrollTop = log.scrollHeight;
+
+  try{
+    const msgs = apiMessages(save);
+    if(!opts.storeUser) msgs.push({role:"user", content:kickoffText});
+    const {text, usage} = await callProvider({
+      system: msgs[0].content,
+      history: msgs.slice(1),
+      onDelta: partial => { preview.textContent = extractNarrationPreview(partial); }
+    });
+    think.remove();
+    const parsed = parseGM(text);
+    const gmMsg = {r:"g", t:parsed.narration, c:parsed.choices, mood:parsed.mood, raw:text, usage};
+    save.messages.push(gmMsg);
+    save.updatedAt = Date.now(); putSave(save);
+    appendMsg("gm", parsed.narration, gmMsg);
+    applyGMState(save, parsed.state);
+    setMusicMood(parsed.mood);
+    afterTurnHooks(save, parsed);
+    await maybeSummarize(save);
+  }catch(err){
+    think.remove();
+    const div = appendMsg("err", "⚠ " + humanizeError(err));
+    div.style.cursor = "pointer"; div.title = "Открыть настройки";
+    div.addEventListener("click", ()=>openSettings("game"));
+  }finally{
+    busy = false; setBusyUI(false);
+    const s2 = getSave(currentSaveId);
+    if(s2) renderChoices(s2.messages.at(-1)?.r==="g" ? (s2.messages.at(-1).c||[]) : []);
+  }
+}
+function setBusyUI(on){
+  $("btnSend").disabled = on; $("btnUndo").disabled = on; $("btnRegen").disabled = on;
+  $("inAction").disabled = on;
+  ["btnDiceManual","btnBoardOpen","btnMiniOpen"].forEach(id=>{ const el=$(id); if(el) el.disabled = on; });
+}
+
+function extractNarrationPreview(partial){
+  const m = partial.match(/"narration"\s*:\s*"/);
+  if(!m) return "";
+  let s = partial.slice(partial.indexOf(m[0]) + m[0].length);
+  s = s.replace(/",?\s*"(choices|mood)":[\s\S]*$/, "");
+  try{ return JSON.parse('"' + s.replace(/\\$/,"") + '"'); }catch(e){ return s; }
+}
+
+function parseGM(text){
+  const start = text.indexOf("{"), end = text.lastIndexOf("}");
+  if(start>=0 && end>start){
+    try{
+      const obj = JSON.parse(text.slice(start,end+1));
+      if(obj && typeof obj.narration === "string" && obj.narration.trim()){
+        const choices = Array.isArray(obj.choices) ? obj.choices.filter(x=>typeof x==="string"&&x.trim()).slice(0,4) : [];
+        return {narration:obj.narration.trim(), choices, mood: typeof obj.mood==="string"?obj.mood.trim():"", state:obj.state||null, shop:obj.shop||null, minigame:obj.minigame||null};
+      }
+    }catch(e){ /* fallthrough to plain text */ }
+  }
+  return {narration:text.trim(), choices:[], mood:""};
+}
+
+async function callProvider({system, history, onDelta}){
+  const prov = PROVIDERS[settings.provider] || PROVIDERS.openrouter;
+  if(prov.type === "openai") return callOpenAICompat(prov, system, history, onDelta);
+  if(prov.type === "anthropic") return callAnthropic(system, history, onDelta);
+  if(prov.type === "gemini") return callGemini(system, history, onDelta);
+  throw new Error("Неизвестный провайдер");
+}
+
+async function readSSE(res, onJson){
+  const ct = res.headers.get("content-type") || "";
+  if(!res.body || ct.includes("application/json")){
+    const j = await res.json().catch(()=>null);
+    if(j) onJson(j);
+    return;
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  while(true){
+    const {done, value} = await reader.read();
+    if(done) break;
+    buf += dec.decode(value, {stream:true});
+    let idx;
+    while((idx = buf.indexOf("\n")) >= 0){
+      const line = buf.slice(0, idx).trim(); buf = buf.slice(idx+1);
+      if(!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if(data === "[DONE]") continue;
+      try{ onJson(JSON.parse(data)); }catch(e){ /* partial line */ }
+    }
+  }
+}
+
+async function fetchOrThrow(url, opts){
+  let res;
+  try{ res = await fetch(url, opts); }
+  catch(e){ const er = new Error("Сеть недоступна или браузер заблокировал запрос (CORS). Проверь интернет; для своего эндпоинта нужен разрешённый CORS."); er.status = 0; throw er; }
+  if(!res.ok){
+    let msg = "";
+    try{ const j = await res.json(); msg = j?.error?.message || j?.error?.status || JSON.stringify(j).slice(0,300); }catch(e){}
+    const er = new Error(msg || ("HTTP " + res.status));
+    er.status = res.status; throw er;
+  }
+  return res;
+}
+
+async function callOpenAICompat(prov, system, history, onDelta){
+  const base = settings.provider==="custom" ? (settings.customUrl||"").replace(/\/$/,"") : prov.base;
+  if(!base) throw new Error("Укажи базовый URL своего эндпоинта в настройках.");
+  const headers = {"Content-Type":"application/json", "Authorization":"Bearer " + settings.apiKey};
+  if(settings.provider==="openrouter"){
+    headers["HTTP-Referer"] = location.href;
+    headers["X-Title"] = "Master Istoriy";
+  }
+  const body = {model:settings.model, stream:true, stream_options:{include_usage:true},
+    messages:[{role:"system",content:system}, ...history]};
+  const res = await fetchOrThrow(base + "/chat/completions", {method:"POST", headers, body:JSON.stringify(body)});
+  let text = "", usage = {};
+  await readSSE(res, j => {
+    const delta = j.choices?.[0]?.delta?.content || j.choices?.[0]?.message?.content || "";
+    if(delta){ text += delta; onDelta && onDelta(text); }
+    if(j.usage) usage = {input:j.usage.prompt_tokens, output:j.usage.completion_tokens};
+  });
+  if(!text) throw new Error("Провайдер вернул пустой ответ. Попробуй другую модель.");
+  return {text, usage};
+}
+
+async function callAnthropic(system, history, onDelta){
+  const headers = {"Content-Type":"application/json", "x-api-key":settings.apiKey,
+    "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true"};
+  const body = {model:settings.model, max_tokens:1500, system, stream:true,
+    messages: history.map(m=>({role:m.role==="assistant"?"assistant":"user", content:m.content}))};
+  const res = await fetchOrThrow("https://api.anthropic.com/v1/messages", {method:"POST", headers, body:JSON.stringify(body)});
+  let text = "", usage = {};
+  await readSSE(res, j => {
+    if(j.type === "message_start" && j.message?.usage) usage.input = j.message.usage.input_tokens;
+    if(j.type === "content_block_delta" && j.delta?.text){ text += j.delta.text; onDelta && onDelta(text); }
+    if(j.type === "message_delta" && j.usage) usage.output = j.usage.output_tokens;
+  });
+  if(!text) throw new Error("Провайдер вернул пустой ответ. Попробуй другую модель.");
+  return {text, usage};
+}
+
+async function callGemini(system, history, onDelta){
+  const model = encodeURIComponent(settings.model).replace(/%2F/g,"/");
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`;
+  const headers = {"Content-Type":"application/json", "x-goog-api-key":settings.apiKey};
+  const contents = history.map(m=>({role: m.role==="assistant" ? "model" : "user", parts:[{text:m.content}]}));
+  const mkBody = jsonMode => ({systemInstruction:{parts:[{text:system}]}, contents,
+    generationConfig:{maxOutputTokens:1500, ...(jsonMode?{responseMimeType:"application/json"}:{})}});
+  let res = await fetchOrThrow(url, {method:"POST", headers, body:JSON.stringify(mkBody(true))});
+  let text = "", usage = {};
+  const absorb = j => {
+    const parts = j.candidates?.[0]?.content?.parts || [];
+    for(const p of parts){ if(p.text){ text += p.text; onDelta && onDelta(text); } }
+    if(j.usageMetadata) usage = {input:j.usageMetadata.promptTokenCount, output:j.usageMetadata.candidatesTokenCount};
+  };
+  await readSSE(res, absorb);
+  if(!text) throw new Error("Провайдер вернул пустой ответ. Попробуй другую модель.");
+  return {text, usage};
+}
+
+function humanizeError(err){
+  const st = err.status;
+  const raw = err.message || String(err);
+  if(st === 401 || st === 403 && /key|auth|unauth/i.test(raw)) return "Ключ не принят (401). Проверь, что ключ скопирован целиком и не отозван. (" + raw.slice(0,160) + ")";
+  if(st === 402) return "Недостаточно баланса у провайдера (402). Пополни баланс или выбери бесплатную модель. (" + raw.slice(0,160) + ")";
+  if(st === 403) return "Доступ запрещён (403): ключ ограничен или модель недоступна этому ключу. (" + raw.slice(0,160) + ")";
+  if(st === 404) return "Модель не найдена (404). Проверь точный ID модели в настройках (для OpenRouter — из каталога). (" + raw.slice(0,160) + ")";
+  if(st === 429) return "Слишком много запросов / лимит бесплатного тарифа (429). Подожди минуту и попробуй ещё раз — на бесплатных моделях это обычное дело.";
+  if(st === 0) return raw;
+  return `Ошибка провайдера (${st || "?"}): ${raw.slice(0,220)}`;
+}
+
+// ---------- summarization ----------
+async function maybeSummarize(save){
+  if(!settings.summarize) return;
+  const threshold = Math.max(8, parseInt(settings.summThreshold,10) || 30);
+  const turns = Math.floor(save.messages.length/2);
+  if(turns <= threshold) return;
+  const keepLast = 10; // пар ходов
+  const cut = save.messages.length - keepLast*2;
+  if(cut <= 0) return;
+  const old = save.messages.slice(0, cut);
+  const transcript = (save.summary ? "РАНЕЕ: " + save.summary + "\n\n" : "") +
+    old.map(m => (m.r==="u" ? "Игрок: " : "Ведущий: ") + m.t).join("\n");
+  const sys = "Ты — архивариус текстовой RPG. Составь краткий пересказ событий (до 250 слов) на русском: герои, принятые решения игроков, ключевые места, предметы, обещания и открытые линии. Без markdown-заголовков, одним связным текстом.";
+  try{
+    const {text} = await callProvider({system:sys, history:[{role:"user", content:transcript}], onDelta:null});
+    if(text && text.trim()){
+      save.summary = text.trim();
+      save.messages = save.messages.slice(cut);
+      save.updatedAt = Date.now(); putSave(save);
+      if(getSave(currentSaveId)) renderLog(save);
+      appendSys("Старая история свёрнута в краткий пересказ (настройки → авто-сжатие).");
+    }
+  }catch(e){
+    appendSys("Не удалось сжать историю автоматически — продолжаем с полной историей.");
+  }
+}
+
+// ---------- settings ----------
+let settingsReturn = "home";
+function openSettings(from){
+  settingsReturn = from || "home";
+  syncSettingsUI();
+  showScreen("settings");
+}
+$("btnSettingsBack").addEventListener("click", ()=>{
+  readSettingsUI(); persistSettings();
+  showScreen(settingsReturn === "game" && currentSaveId ? "game" : "home");
+});
+
+function syncSettingsUI(){
+  $("setProvider").value = settings.provider;
+  $("setKey").value = settings.apiKey || "";
+  $("setShowKey").checked = false; $("setKey").type = "password";
+  $("setCustomUrl").value = settings.customUrl || "";
+  $("setModel").value = settings.model || "";
+  $("setSummarize").checked = !!settings.summarize;
+  $("setSummThreshold").value = settings.summThreshold || 30;
+  $("setDiceMode").value = diceModeNow();
+  $("setMusic").checked = settings.musicEnabled !== false;
+  $("setMusicVol").value = Math.round((settings.musicVolume ?? 0.4)*100);
+  $("musicVolVal").textContent = $("setMusicVol").value + "%";
+  $("setMiniGames").checked = settings.miniGames !== false;
+  $("setMiniRewards").checked = settings.miniRewards !== false;
+  $("setWorldExtra").value = settings.worldExtra || "";
+  $("setCustomPrompt").value = settings.customPrompt || "";
+  const sv = getSave(currentSaveId);
+  $("saveWorldRow").classList.toggle("hidden", !sv);
+  $("setSaveWorldNote").value = sv ? (sv.char.worldNote || "") : "";
+  $("testResult").textContent = "";
+  onProviderChange();
+  updateModelBadge();
+}
+function readSettingsUI(){
+  settings.provider = $("setProvider").value;
+  settings.apiKey = $("setKey").value.trim();
+  settings.customUrl = $("setCustomUrl").value.trim();
+  settings.model = $("setModel").value.trim();
+  settings.summarize = $("setSummarize").checked;
+  settings.summThreshold = parseInt($("setSummThreshold").value,10) || 30;
+  settings.diceMode = $("setDiceMode").value;
+  settings.diceEnabled = settings.diceMode !== "off";
+  settings.musicEnabled = $("setMusic").checked;
+  settings.musicVolume = (parseInt($("setMusicVol").value,10)||40)/100;
+  settings.miniGames = $("setMiniGames").checked;
+  settings.miniRewards = $("setMiniRewards").checked;
+  settings.worldExtra = $("setWorldExtra").value;
+  settings.customPrompt = $("setCustomPrompt").value;
+  const sv = getSave(currentSaveId);
+  if(sv){ sv.char.worldNote = $("setSaveWorldNote").value; sv.updatedAt = Date.now(); putSave(sv); }
+  applyMusicSettings();
+}
+function onProviderChange(){
+  const p = $("setProvider").value;
+  $("customUrlRow").classList.toggle("hidden", p !== "custom");
+  $("catalogRow").classList.toggle("hidden", p !== "openrouter");
+  const dl = $("modelSuggestions"); dl.innerHTML = "";
+  for(const s of (PROVIDERS[p]?.suggestions || [])){
+    const o = document.createElement("option"); o.value = s; dl.appendChild(o);
+  }
+  updateModelBadge();
+}
+$("setProvider").addEventListener("change", ()=>{ readSettingsUI(); onProviderChange(); });
+$("setShowKey").addEventListener("change", e=>{ $("setKey").type = e.target.checked ? "text" : "password"; });
+$("setModel").addEventListener("input", updateModelBadge);
+$("btnSaveSettings").addEventListener("click", ()=>{
+  readSettingsUI(); persistSettings();
+  $("testResult").innerHTML = '<span class="testok">Сохранено.</span>';
+});
+
+function updateModelBadge(){
+  const badge = $("modelBadge");
+  const id = $("setModel").value.trim();
+  const info = catalogCache && catalogCache[id];
+  let free = null;
+  if(info) free = info.free;
+  else if(id.endsWith(":free")) free = true;
+  if(!id){ badge.innerHTML=""; return; }
+  badge.className = "badge " + (free ? "free" : "paid");
+  badge.textContent = free ? "FREE · бесплатно" : "PAID · платная/неизвестно";
+}
+
+$("btnLoadCatalog").addEventListener("click", async ()=>{
+  const btn = $("btnLoadCatalog"); btn.disabled = true; btn.textContent = "Загружаем каталог…";
+  try{
+    const res = await fetch("https://openrouter.ai/api/v1/models");
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const j = await res.json();
+    catalogCache = {};
+    const freeList = [], paidList = [];
+    for(const m of (j.data||[])){
+      const p = m.pricing || {};
+      const isFree = (p.prompt === "0" || p.prompt === 0) && (p.completion === "0" || p.completion === 0);
+      catalogCache[m.id] = {name:m.name||m.id, free:isFree};
+      const per1M = v => { const n = parseFloat(v||"0")*1e6; return n===0 ? "0" : n.toFixed(2); };
+      const label = `${m.name||m.id} — $ ${per1M(p.prompt)}/$ ${per1M(p.completion)} за 1M`;
+      (isFree ? freeList : paidList).push({id:m.id, label});
+    }
+    const sel = $("catalogSelect"); sel.innerHTML = "";
+    const mk = (title, items) => {
+      const g = document.createElement("optgroup"); g.label = title;
+      for(const it of items){ const o=document.createElement("option"); o.value=it.id; o.textContent=it.label; g.appendChild(o); }
+      sel.appendChild(g);
+    };
+    mk(`Бесплатные (${freeList.length})`, freeList);
+    mk(`Платные (${paidList.length})`, paidList);
+    sel.classList.remove("hidden");
+    $("catalogHint").textContent = `Загружено моделей: ${freeList.length+paidList.length} (бесплатных ${freeList.length}). Клик по строке — выбрать; можно также вписать ID вручную.`;
+    updateModelBadge();
+  }catch(e){
+    $("catalogHint").textContent = "Каталог не загрузился (" + e.message + "). Можно вписать ID модели вручную.";
+  }finally{
+    btn.disabled = false; btn.textContent = "📚 Загрузить каталог OpenRouter (бесплатные/платные)";
+  }
+});
+$("catalogSelect").addEventListener("change", e=>{
+  if(e.target.value){ $("setModel").value = e.target.value; updateModelBadge(); }
+});
+
+function withTimeout(ms){ const c = new AbortController(); setTimeout(()=>c.abort(), ms); return c.signal; }
+$("btnTestKey").addEventListener("click", async ()=>{
+  readSettingsUI(); persistSettings();
+  const out = $("testResult");
+  out.textContent = "Проверяем…";
+  const prov = PROVIDERS[settings.provider];
+  try{
+    if(settings.provider === "openrouter"){
+      const res = await fetchOrThrow("https://openrouter.ai/api/v1/auth/key", {headers:{"Authorization":"Bearer "+settings.apiKey}, signal:withTimeout(15000)});
+      const j = await res.json().catch(()=>null);
+      const d = j?.data || {};
+      out.innerHTML = '<span class="testok">Ключ работает.</span> ' + esc(`Лимит баланса: ${d.limit ?? "—"}; использовано: ${d.usage ? "$"+Number(d.usage).toFixed(4) : "—"}`);
+    } else if(settings.provider === "openai" || settings.provider === "custom"){
+      const base = settings.provider==="custom" ? (settings.customUrl||"").replace(/\/$/,"") : prov.base;
+      if(!base) throw new Error("Укажи базовый URL.");
+      const res = await fetchOrThrow(base + "/models", {headers:{"Authorization":"Bearer "+settings.apiKey}, signal:withTimeout(15000)});
+      const j = await res.json().catch(()=>null);
+      out.innerHTML = '<span class="testok">Ключ работает</span> (моделей доступно: ' + esc(String(j?.data?.length ?? "?")) + ").";
+    } else if(settings.provider === "anthropic"){
+      const res = await fetchOrThrow("https://api.anthropic.com/v1/messages", {method:"POST",
+        headers:{"Content-Type":"application/json","x-api-key":settings.apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+        body:JSON.stringify({model:settings.model||"claude-3-5-haiku-20241022", max_tokens:1, messages:[{role:"user",content:"ping"}]}), signal:withTimeout(15000)});
+      await res.json().catch(()=>null);
+      out.innerHTML = '<span class="testok">Ключ работает.</span>';
+    } else if(settings.provider === "gemini"){
+      const res = await fetchOrThrow("https://generativelanguage.googleapis.com/v1beta/models", {headers:{"x-goog-api-key":settings.apiKey}, signal:withTimeout(15000)});
+      const j = await res.json().catch(()=>null);
+      out.innerHTML = '<span class="testok">Ключ работает</span> (моделей: ' + esc(String(j?.models?.length ?? "?")) + ").";
+    }
+  }catch(err){
+    out.innerHTML = '<span class="testbad">' + esc(humanizeError(err)) + "</span>";
+  }
+});
+
+// ---------- Stage C: лист персонажа, кубик, музыка, магазин, мини-игры, настолки ----------
+let boardCleanup = null;
+function stopBoardLoops(){ if(boardCleanup){ try{ boardCleanup(); }catch(e){} boardCleanup = null; } }
+function ensureSheet(save){
+  if(!save.sheet || typeof save.sheet!=="object") save.sheet = {hp:20,maxHp:20,gold:50,inventory:[]};
+  if(!Array.isArray(save.sheet.inventory)) save.sheet.inventory = [];
+  if(!Array.isArray(save.sheet.gear)) save.sheet.gear = [];
+  if(typeof save.sheet.hp!=="number") save.sheet.hp = 20;
+  if(typeof save.sheet.maxHp!=="number" || save.sheet.maxHp<=0) save.sheet.maxHp = 20;
+  if(typeof save.sheet.gold!=="number") save.sheet.gold = 50;
+  save.sheet.hp = Math.max(0, Math.min(save.sheet.maxHp, save.sheet.hp));
+  save.sheet.gold = Math.max(0, Math.floor(save.sheet.gold));
+  if(typeof save.sinceMinigame!=="number") save.sinceMinigame = 0;
+  return save.sheet;
+}
+function curSave(){ return currentSaveId ? getSave(currentSaveId) : null; }
+function saveSysNote(text){
+  const save = curSave(); if(!save) return;
+  ensureSheet(save);
+  save.messages.push({r:"s", t:text});
+  save.updatedAt = Date.now(); putSave(save);
+  appendSys(text); renderSheet(save);
+}
+function renderSheet(save){
+  save = save || curSave(); if(!save) return;
+  const sh = ensureSheet(save);
+  $("sheetHpText").textContent = `❤ HP ${sh.hp}/${sh.maxHp}`;
+  const bar = $("sheetHpBar");
+  if(bar){ const i = bar.querySelector("i"); if(i) i.style.width = Math.max(0, sh.hp/sh.maxHp*100)+"%"; bar.classList.toggle("low", sh.maxHp>0 && sh.hp/sh.maxHp<=0.3); }
+  $("sheetGold").textContent = `💰 ${sh.gold}`;
+  const inv = $("sheetInv"); inv.innerHTML = "";
+  if(!sh.inventory.length && !(sh.gear||[]).length){
+    const sp = document.createElement("span"); sp.className = "invchip"; sp.textContent = "🎒 пусто"; inv.appendChild(sp);
+  }
+  sh.inventory.forEach(it=>{
+    const ch = document.createElement("span"); ch.className = "invchip";
+    const lb = document.createElement("span"); lb.textContent = it;
+    const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = "Убрать предмет";
+    x.addEventListener("click", ()=>removeItem(it));
+    ch.appendChild(lb); ch.appendChild(x); inv.appendChild(ch);
+  });
+  (sh.gear||[]).forEach((g, idx)=>{
+    const ch = document.createElement("span"); ch.className = "invchip";
+    const lb = document.createElement("span"); lb.textContent = (g.slot==="weapon" ? "⚔ " : g.slot==="armor" ? "🛡 " : "🍀 ") + g.name + " +" + g.bonus;
+    const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = "Снять снаряжение";
+    x.addEventListener("click", ()=>{ const s2 = curSave(); if(s2){ const s3 = ensureSheet(s2); s3.gear.splice(idx,1); sheetChanged(s3);} });
+    ch.appendChild(lb); ch.appendChild(x); inv.appendChild(ch);
+  });
+  const bns = sheetBonuses(save);
+  const bparts = [];
+  if(bns.weapon>0) bparts.push("⚔ оружие +" + bns.weapon);
+  if(bns.armor>0) bparts.push("🛡 броня +" + bns.armor);
+  if(bns.luck>0) bparts.push("🍀 удача +" + bns.luck);
+  $("sheetBuffs").textContent = bparts.length ? "Бафы снаряжения: " + bparts.join(" · ") : "";
+  const inp = document.createElement("input");
+  inp.type = "text"; inp.placeholder = "Добавить предмет…";
+  inp.style.cssText = "width:130px;padding:4px 8px;border-radius:999px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:12px";
+  const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.textContent = "＋"; addBtn.title = "Добавить в инвентарь";
+  const doAdd = ()=>{ const v = inp.value.trim(); if(v) addItem(v); };
+  inp.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); doAdd(); } });
+  addBtn.addEventListener("click", doAdd);
+  inv.appendChild(inp); inv.appendChild(addBtn);
+}
+function sheetChanged(theSave){ const s = theSave || curSave(); if(!s) return; s.updatedAt = Date.now(); putSave(s); renderSheet(s); }
+function addItem(name){
+  const save = curSave(); if(!save || !name) return;
+  const sh = ensureSheet(save);
+  name = String(name).trim().slice(0,60); if(!name) return;
+  sh.inventory.push(name); sheetChanged(save);
+}
+function removeItem(name){
+  const save = curSave(); if(!save) return;
+  const sh = ensureSheet(save);
+  const i = sh.inventory.indexOf(name);
+  if(i>=0){ sh.inventory.splice(i,1); sheetChanged(save); }
+}
+function addGold(delta){
+  const save = curSave(); if(!save) return false;
+  const sh = ensureSheet(save);
+  const before = sh.gold;
+  sh.gold = Math.max(0, sh.gold + Math.floor(delta||0));
+  sheetChanged(save);
+  return sh.gold !== before;
+}
+function heal(delta){
+  const save = curSave(); if(!save) return;
+  const sh = ensureSheet(save);
+  sh.hp = Math.max(0, Math.min(sh.maxHp, sh.hp + Math.floor(delta||0)));
+  sheetChanged(save);
+}
+function applyGMState(save, st){
+  if(!st || typeof st!=="object") return;
+  const sh = ensureSheet(save);
+  if(typeof st.hp==="number" && isFinite(st.hp)) sh.hp = Math.max(0, Math.min(sh.maxHp, Math.round(st.hp)));
+  if(typeof st.gold==="number" && isFinite(st.gold)) sh.gold = Math.max(0, Math.floor(st.gold));
+  if(typeof st.addItem==="string" && st.addItem.trim()) sh.inventory.push(st.addItem.trim().slice(0,60));
+  if(typeof st.removeItem==="string" && st.removeItem.trim()){
+    const i = sh.inventory.indexOf(st.removeItem.trim());
+    if(i>=0) sh.inventory.splice(i,1);
+  }
+  if(st.addGear && typeof st.addGear==="object"){
+    const gname = String(st.addGear.name||"").trim().slice(0,60);
+    if(gname){
+      const parsed = gearBonusForName(gname);
+      const gslot = ["weapon","armor","accessory"].includes(st.addGear.slot) ? st.addGear.slot : (parsed ? parsed.slot : "accessory");
+      const bv = Number(st.addGear.bonus);
+      const gbonus = isFinite(bv) ? Math.max(0, Math.min(7, Math.round(bv))) : (parsed ? parsed.bonus : 1);
+      sh.gear.push({name:gname, slot:gslot, bonus:gbonus});
+    }
+  }
+  save.updatedAt = Date.now(); putSave(save); renderSheet(save);
+}
+
+// ---------- бафы снаряжения: оружие -> атака, броня -> защита, амулеты -> удача ----------
+function gearBonusForName(name){
+  const t = String(name||"").toLowerCase();
+  let slot = null;
+  if(/доспех|броня|кольчуг|латн|панцир|нагрудник|шлем|щит|бронежилет/.test(t)) slot = "armor";
+  else if(/меч|кинжал|лук|стрел|топор|посох|арбалет|копь|секир|катан|шпаг|клинок|булав|молот|пистолет|винтовк|автомат|бластер|нож/.test(t)) slot = "weapon";
+  else if(/амулет|кольцо|талисман|сапог|перчатк|обод|артефакт|ожерел|браслет/.test(t)) slot = "accessory";
+  if(!slot) return null;
+  let b = slot==="accessory" ? 1 : 2;
+  if(/легендар|мифич|божествен/.test(t)) b += 3;
+  else if(/зачаров|волшебн|магическ/.test(t)) b += 2;
+  else if(/стальн|превосходн|отличн|крепк/.test(t)) b += 1;
+  else if(/ржав|сломан|старый|деревянн|обычн/.test(t)) b -= 1;
+  b = Math.max(0, Math.min(7, b));
+  return b>0 ? {slot, bonus:b} : null;
+}
+function sheetBonuses(save){
+  const sh = ensureSheet(save);
+  let weapon = 0, armor = 0, luck = 0;
+  const consider = (slot, bonus)=>{
+    bonus = Math.max(0, Math.min(7, Math.floor(Number(bonus)||0)));
+    if(slot==="weapon") weapon = Math.max(weapon, bonus);
+    else if(slot==="armor") armor = Math.max(armor, bonus);
+    else if(slot==="accessory") luck = Math.max(luck, bonus);
+  };
+  for(const it of sh.inventory){ const g = gearBonusForName(it); if(g) consider(g.slot, g.bonus); }
+  for(const g of (sh.gear||[])){ if(g && g.slot) consider(g.slot, g.bonus); }
+  return {weapon, armor, luck};
+}
+const ATTACK_STEMS = ["атак","удар","сраж","битв","бой","стрел","выстрел","напад","убить","приконч","добить","дуэл","схват","контратак","ранить","всади","руб","колющ","машу меч","машу клинком","атакую","бью"];
+const DEFENSE_STEMS = ["защит","уворот","блокир","убега","побег","пряч","спряч","выжив","прикры","отступа","отхожу","бегу от","скрытно","незаметно"];
+function actionKindOf(text){
+  const t = String(text||"").toLowerCase();
+  if(ATTACK_STEMS.some(w=>t.includes(w))) return "attack";
+  if(DEFENSE_STEMS.some(w=>t.includes(w))) return "defense";
+  return "skill";
+}
+function rollBonusFor(save, text){
+  const b = sheetBonuses(save);
+  const kind = actionKindOf(text);
+  let total = b.luck;
+  if(kind==="attack") total += b.weapon;
+  else if(kind==="defense") total += b.armor;
+  return Math.min(8, total);
+}
+
+// честный кубик: криптографические случайные числа, отсев смещения
+function rollD20(){
+  const arr = new Uint32Array(1);
+  const limit = Math.floor(4294967296/20)*20;
+  let x;
+  do{ crypto.getRandomValues(arr); x = arr[0]; }while(x>=limit);
+  return (x%20)+1;
+}
+$("btnDiceManual").addEventListener("click", ()=>{
+  const save = curSave(); if(!save || busy) return;
+  if(diceModeNow() === "off"){ appendSys("Кубик выключен (режим в ⚙). Поставь режим «Всегда» или «Только важные моменты», если нужен бросок."); return; }
+  const n = rollD20();
+  saveSysNote(`🎲 Бросок d20 вручную: ${n} из 20` + (n===20 ? " — крит! 💥" : n===1 ? " — провал! ☠" : ""));
+});
+
+// ---------- генеративная музыка (WebAudio, без файлов) ----------
+const MOOD_RU = {"спокойствие":"calm","спокойный":"calm","мир":"calm","исследование":"explore","путешествие":"explore","напряжение":"tense","бой":"battle","сражение":"battle","опасность":"danger","опасно":"danger","тайна":"mystery","загадка":"mystery","мистика":"mystery","ужас":"horror","страх":"horror","юмор":"humor","веселье":"humor","радость":"humor","победа":"triumph","триумф":"triumph","романтика":"calm","ночь":"mystery","подземелье":"explore","город":"explore"};
+const MOODCFG = {
+  calm:{root:220,scale:[0,2,4,7,9],tempo:76,density:0.35,cutoff:900,wave:"sine",bass:0.5},
+  explore:{root:196,scale:[0,2,4,7,9,11],tempo:88,density:0.5,cutoff:1400,wave:"triangle",bass:0.6},
+  tense:{root:164.81,scale:[0,1,5,7,8],tempo:104,density:0.38,cutoff:700,wave:"sawtooth",bass:0.8},
+  battle:{root:146.83,scale:[0,2,3,7,8],tempo:128,density:0.72,cutoff:2200,wave:"sawtooth",bass:1},
+  mystery:{root:174.61,scale:[0,3,5,6,10],tempo:68,density:0.28,cutoff:650,wave:"sine",bass:0.45},
+  horror:{root:130.81,scale:[0,1,4,6,7],tempo:62,density:0.3,cutoff:450,wave:"triangle",bass:0.7},
+  humor:{root:261.63,scale:[0,2,4,7,9],tempo:112,density:0.62,cutoff:2400,wave:"triangle",bass:0.55},
+  triumph:{root:196,scale:[0,4,7,11],tempo:116,density:0.66,cutoff:2600,wave:"triangle",bass:0.8},
+  danger:{root:155.56,scale:[0,1,6,7],tempo:120,density:0.55,cutoff:800,wave:"sawtooth",bass:1}
+};
+let audioCtx = null, masterGain = null, musicTimer = null, curMood = "calm", mStep = 0, mNextTime = 0, mDeg = 2;
+function normMood(m){
+  if(!m) return "calm";
+  const k = String(m).trim().toLowerCase();
+  if(MOODCFG[k]) return k;
+  return MOOD_RU[k] || "calm";
+}
+function ensureAudio(){
+  if(audioCtx) return true;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return false;
+  audioCtx = new AC();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = (settings.musicVolume ?? 0.4)*0.32;
+  const filt = audioCtx.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 1600;
+  audioCtx._filt = filt;
+  filt.connect(masterGain); masterGain.connect(audioCtx.destination);
+  return true;
+}
+function noteFreq(root, semitones){ return root*Math.pow(2, semitones/12); }
+function playTone(freq, t, dur, type, vol){
+  if(!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), t+0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(audioCtx._filt);
+  o.start(t); o.stop(t+dur+0.05);
+}
+function musicTick(){
+  if(!audioCtx || settings.musicEnabled===false) return;
+  const cfg = MOODCFG[normMood(curMood)] || MOODCFG.calm;
+  if(audioCtx._filt) audioCtx._filt.frequency.value = cfg.cutoff;
+  const stepDur = 60/cfg.tempo/2;
+  while(mNextTime < audioCtx.currentTime + 0.35){
+    const beat = mStep % 8;
+    if(beat===0){
+      [0, cfg.scale[2]||4, cfg.scale[4]||7].forEach(st=>playTone(noteFreq(cfg.root, st), mNextTime, stepDur*6, "sine", 0.05*cfg.bass));
+    }
+    if(beat===0 || beat===4) playTone(noteFreq(cfg.root/2, 0), mNextTime, stepDur*2.2, "triangle", 0.12*cfg.bass);
+    if(Math.random() < cfg.density){
+      mDeg += Math.floor(Math.random()*3)-1;
+      mDeg = Math.max(0, Math.min(cfg.scale.length*2-1, mDeg));
+      const oct = mDeg>=cfg.scale.length ? 12 : 0;
+      const st = cfg.scale[mDeg % cfg.scale.length] + oct;
+      playTone(noteFreq(cfg.root*2, st), mNextTime, stepDur*1.4, cfg.wave, 0.055);
+    }
+    mStep++; mNextTime += stepDur;
+  }
+}
+function startMusicIfEnabled(){
+  if(settings.musicEnabled===false){ updateMusicBtn(); return; }
+  if(!ensureAudio()) return;
+  if(audioCtx.state==="suspended") audioCtx.resume().catch(()=>{});
+  if(!musicTimer){ mNextTime = audioCtx.currentTime + 0.06; musicTimer = setInterval(musicTick, 160); }
+  updateMusicBtn();
+}
+function applyMusicSettings(){
+  if(masterGain && audioCtx) masterGain.gain.setTargetAtTime((settings.musicVolume ?? 0.4)*0.32, audioCtx.currentTime, 0.08);
+  updateMusicBtn();
+  if(settings.musicEnabled!==false) startMusicIfEnabled();
+}
+function setMusicMood(m){
+  const n = normMood(m);
+  if(n!==curMood){ curMood = n; mDeg = 2; }
+  if(settings.musicEnabled!==false) startMusicIfEnabled();
+}
+function updateMusicBtn(){
+  const b = $("btnMusicToggle"); if(!b) return;
+  b.textContent = settings.musicEnabled!==false ? "🔊 Музыка" : "🔇 Музыка";
+}
+$("btnMusicToggle").addEventListener("click", ()=>{
+  settings.musicEnabled = settings.musicEnabled===false ? true : false;
+  persistSettings(); applyMusicSettings();
+  appendSys(settings.musicEnabled ? "🎵 Музыка включена." : "🔇 Музыка выключена.");
+});
+const volEl = $("setMusicVol");
+if(volEl) volEl.addEventListener("input", e=>{
+  $("musicVolVal").textContent = e.target.value + "%";
+  settings.musicVolume = (parseInt(e.target.value,10)||0)/100;
+  applyMusicSettings();
+});
+const diceSel = $("setDiceMode");
+if(diceSel) diceSel.addEventListener("change", e=>{
+  settings.diceMode = e.target.value; settings.diceEnabled = settings.diceMode !== "off"; persistSettings();
+  const labels = {always:"перед каждым действием", important:"только в важных моментах (бой, опасность, проверки); «!» в начале действия — принудительный бросок", off:"выключен — бросков не будет"};
+  appendSys(`🎲 Кубик d20: ${labels[settings.diceMode] || settings.diceMode}.`);
+});
+
+// ---------- оверлей (магазин / мини-игры / настолки) ----------
+function openOverlay(title){
+  stopBoardLoops();
+  $("ovTitle").textContent = title;
+  $("ovBody").innerHTML = "";
+  $("overlay").classList.remove("hidden");
+}
+function closeOverlay(){
+  stopBoardLoops();
+  $("overlay").classList.add("hidden");
+  const b = $("ovBody"); if(b) b.innerHTML = "";
+}
+$("ovClose").addEventListener("click", closeOverlay);
+$("overlay").addEventListener("click", e=>{ if(e.target.id==="overlay") closeOverlay(); });
+
+// ---------- магазины ----------
+const SHOP_TYPES = {
+  grocery:{title:"Продуктовый магазин", items:[["Хлеб",3,"🍞"],["Молоко",4,"🥛"],["Сыр",6,"🧀"],["Яблоки",3,"🍎"],["Мясо вяленое",12,"🥩"],["Вино",15,"🍷"],["Мёд",8,"🍯"],["Яйца (дюжина)",5,"🥚"]]},
+  weapon:{title:"Оружейная лавка", items:[["Кинжал",25,"🗡"],["Меч",60,"⚔"],["Лук",40,"🏹"],["Стрелы (20 шт)",10,"➶"],["Щит",45,"🛡"],["Топор",35,"🪓"]]},
+  magic:{title:"Лавка чародея", items:[["Зелье лечения",20,"🧪"],["Свиток огня",30,"📜"],["Амулет удачи",50,"🔮"],["Руна силы",35,"🪬"],["Мана-зелье",18,"🔵"]]},
+  inn:{title:"Постоялый двор", items:[["Комната на ночь",15,"🛏"],["Горячий ужин",8,"🍲"],["Ванна и прачечная",6,"🛁"],["Кружка эля",4,"🍺"]]},
+  market:{title:"Рыночный прилавок", items:[["Верёвка",7,"🪢"],["Факел",5,"🔥"],["Фонарь",22,"🏮"],["Карта местности",18,"🗺"],["Сухпаёк",9,"🍖"],["Отмычки",14,"🗝"]]},
+  smithy:{title:"Кузница", items:[["Подковать коня",12,"🐴"],["Заточить клинок",10,"⚒"],["Цепь железная",16,"⛓"],["Инструменты",28,"🔨"]]},
+  tech:{title:"Технолавка", items:[["Энергоячейка",20,"🔋"],["Нейрочип",85,"🧠"],["Платёжный чип",12,"💳"],["Стимулятор",25,"💉"],["Ремкомплект дрона",40,"🛠"]]}
+};
+function shopTypeFromText(t){
+  const s = (t||"").toLowerCase();
+  if(/продукт|бакале|съест|харч/.test(s)) return "grocery";
+  if(/кузн/.test(s)) return "smithy";
+  if(/оруж|меч|лук|щит/.test(s)) return "weapon";
+  if(/маги|чар|зель|алхим/.test(s)) return "magic";
+  if(/постоял|таверн|гостиниц|ночлег|inn/.test(s)) return "inn";
+  if(/техн|кибер|электрон|чип|неон/.test(s)) return "tech";
+  if(/рынок|лавк|магазин|торгов|прилавок|маркет|shop|store/.test(s)) return "market";
+  return null;
+}
+function openShop(type){
+  const save = curSave(); if(!save) return;
+  ensureSheet(save);
+  let key = null;
+  if(type && SHOP_TYPES[type]) key = type;
+  else key = shopTypeFromText(type) || "market";
+  const shop = SHOP_TYPES[key];
+  openOverlay("🛒 " + shop.title);
+  const body = $("ovBody");
+  const goldLine = document.createElement("p");
+  goldLine.textContent = `У тебя золота: ${save.sheet.gold}`;
+  body.appendChild(goldLine);
+  for(const [name, price, icon] of shop.items){
+    const row = document.createElement("div"); row.className = "shopitem";
+    const lb = document.createElement("span"); lb.textContent = `${icon} ${name}`;
+    const btn = document.createElement("button"); btn.type = "button"; btn.textContent = `Купить · ${price} 💰`;
+    btn.addEventListener("click", ()=>{
+      const s2 = curSave(); if(!s2) return;
+      const sh = ensureSheet(s2);
+      if(sh.gold < price){ appendSys(`Не хватает золота на «${name}» (нужно ${price}, у тебя ${sh.gold}).`); goldLine.textContent = `У тебя золота: ${sh.gold}`; return; }
+      sh.gold -= price; sh.inventory.push(name);
+      s2.updatedAt = Date.now(); putSave(s2); renderSheet(s2);
+      saveSysNote(`🛒 Куплено в магазине (${shop.title}): ${name} за ${price} золота.`);
+      goldLine.textContent = `У тебя золота: ${sh.gold}`;
+    });
+    row.appendChild(lb); row.appendChild(btn); body.appendChild(row);
+  }
+  const note = document.createElement("p"); note.className = "muted";
+  note.textContent = "Покупка сразу попадает в инвентарь героя. Закрой окно (✕) — ведущий узнает о покупке на следующем ходу.";
+  body.appendChild(note);
+}
+
+// ---------- мини-игры ----------
+$("btnMiniOpen").addEventListener("click", ()=>{ if(!busy && curSave()) openMiniGame(); });
+function openMiniGame(preset){
+  const kinds = ["clicks","reaction","sequence"];
+  let kind = preset && kinds.includes(preset.type) ? preset.type : kinds[Math.floor(Math.random()*kinds.length)];
+  if(kind==="clicks") miniClicks();
+  else if(kind==="reaction") miniReaction();
+  else miniSequence();
+}
+function miniClicks(){
+  const tasks = [
+    {target:"☂️", label:"Зонтик", clicks:3},
+    {target:"🔑", label:"Ключ", clicks:3},
+    {target:"🚪", label:"Дверь", clicks:4},
+    {target:"🎁", label:"Ящик", clicks:5},
+    {target:"🪟", label:"Окно", clicks:3}
+  ];
+  const task = tasks[Math.floor(Math.random()*tasks.length)];
+  openOverlay("🎮 Мини-игра: открой!");
+  const body = $("ovBody");
+  const p = document.createElement("p"); p.textContent = `Нажми на ${task.label.toLowerCase()} ${task.clicks} раза подряд:`; body.appendChild(p);
+  const b = document.createElement("button"); b.type = "button"; b.className = "bigclick"; b.textContent = task.target;
+  const prog = document.createElement("p"); prog.className = "muted"; prog.textContent = `Нажато: 0/${task.clicks}`;
+  let n = 0;
+  b.addEventListener("click", ()=>{
+    n++; prog.textContent = `Нажато: ${n}/${task.clicks}`;
+    if(n>=task.clicks){
+      if(settings.miniRewards !== false){
+        addGold(15); addItem(task.label);
+        saveSysNote(`🎮 Мини-игра (${task.label}): кликами открыто! Награда: +15 золота и предмет «${task.label}» в инвентарь.`);
+      } else {
+        saveSysNote(`🎮 Мини-игра (${task.label}): кликами открыто! Награды за мини-игры выключены в настройках — золота и предметов нет.`);
+      }
+      closeOverlay();
+    }
+  });
+  body.appendChild(b); body.appendChild(prog);
+}
+function miniReaction(){
+  openOverlay("🎮 Мини-игра: реакция");
+  const body = $("ovBody");
+  const p = document.createElement("p"); p.textContent = "Дождись, пока цель станет зелёной, и кликни как можно быстрее!"; body.appendChild(p);
+  const t = document.createElement("button"); t.type = "button"; t.className = "reacttarget"; t.textContent = "Жди…";
+  let state = "wait", t0 = 0, timer = null;
+  function schedule(){
+    timer = setTimeout(()=>{ state = "go"; t.classList.add("go"); t.textContent = "КЛИК!"; t0 = performance.now(); }, 1200 + Math.random()*2500);
+  }
+  boardCleanup = ()=>{ if(timer) clearTimeout(timer); };
+  t.addEventListener("click", ()=>{
+    if(state==="wait"){ clearTimeout(timer); state = "early"; t.textContent = "Рано! Кликни, чтобы попробовать ещё раз."; return; }
+    if(state==="early"){ state = "wait"; t.classList.remove("go"); t.textContent = "Жди…"; schedule(); return; }
+    if(state==="go"){
+      const ms = Math.round(performance.now() - t0);
+      const rewardsOff = settings.miniRewards === false;
+      if(ms<350){ if(rewardsOff){ saveSysNote(`🎮 Мини-игра (реакция ${ms} мс — отлично!): награды за мини-игры выключены в настройках.`); } else { addGold(30); addItem("Удачный талисман"); saveSysNote(`🎮 Мини-игра (реакция ${ms} мс — отлично!): +30 золота и «Удачный талисман».`); } }
+      else if(ms<650){ if(rewardsOff){ saveSysNote(`🎮 Мини-игра (реакция ${ms} мс): награды за мини-игры выключены в настройках.`); } else { addGold(10); saveSysNote(`🎮 Мини-игра (реакция ${ms} мс): +10 золота.`); } }
+      else { if(rewardsOff){ saveSysNote(`🎮 Мини-игра (реакция ${ms} мс): награды за мини-игры выключены в настройках.`); } else { addGold(5); saveSysNote(`🎮 Мини-игра (реакция ${ms} мс — маловато): утешительный приз +5 золота.`); } }
+      closeOverlay();
+    }
+  });
+  body.appendChild(t); schedule();
+}
+function miniSequence(){
+  openOverlay("🎮 Мини-игра: повтори последовательность");
+  const body = $("ovBody");
+  const p = document.createElement("p"); p.textContent = "Запомни порядок вспышек и повтори его кликами."; body.appendChild(p);
+  const wrap = document.createElement("div"); wrap.className = "seqbtns";
+  const emojis = ["🔴","🔵","🟢","🟡"];
+  const btns = [];
+  emojis.forEach((e,i)=>{
+    const b = document.createElement("button"); b.type = "button"; b.className = "seqbtn"; b.textContent = e;
+    b.addEventListener("click", ()=>press(i));
+    wrap.appendChild(b); btns.push(b);
+  });
+  body.appendChild(wrap);
+  const prog = document.createElement("p"); prog.className = "muted"; prog.textContent = "Смотри…";
+  body.appendChild(prog);
+  const seq = []; for(let i=0;i<3;i++) seq.push(Math.floor(Math.random()*4));
+  let idx = 0, accepting = false, timers = [];
+  boardCleanup = ()=>{ timers.forEach(clearTimeout); timers = []; };
+  function flash(i){ const b = btns[i]; b.classList.add("flash"); timers.push(setTimeout(()=>b.classList.remove("flash"), 380)); }
+  function press(i){
+    if(!accepting) return;
+    flash(i);
+    if(i!==seq[idx]){
+      saveSysNote("🎮 Мини-игра (последовательность): неверная кнопка. Попытка не засчитана.");
+      closeOverlay(); return;
+    }
+    idx++; prog.textContent = `Твой ход: ${idx}/${seq.length}`;
+    if(idx>=seq.length){
+      if(settings.miniRewards !== false){
+        addGold(20); addItem("Памятный амулет");
+        saveSysNote("🎮 Мини-игра (последовательность): точное повторение! +20 золота и «Памятный амулет».");
+      } else {
+        saveSysNote("🎮 Мини-игра (последовательность): точное повторение! Награды за мини-игры выключены в настройках.");
+      }
+      closeOverlay();
+    }
+  }
+  seq.forEach((v,k)=>{ timers.push(setTimeout(()=>flash(v), 550*(k+1))); });
+  timers.push(setTimeout(()=>{ accepting = true; idx = 0; prog.textContent = `Твой ход: 0/${seq.length}`; }, 550*(seq.length+1)));
+}
+
+// ---------- настолки: меню и крестики-нолики ----------
+$("btnBoardOpen").addEventListener("click", ()=>{ if(!busy && curSave()) openBoardMenu(); });
+function openBoardMenu(){
+  openOverlay("♟ Настольные игры");
+  const body = $("ovBody");
+  const p = document.createElement("p"); p.textContent = "Выбери игру против компьютера. Выигрыш — золото в инвентарь героя."; body.appendChild(p);
+  const mk = (label, fn)=>{
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = label;
+    b.addEventListener("click", fn); body.appendChild(b);
+  };
+  mk("⭕ Крестики-нолики · выигрыш 10 💰", playTTT);
+  mk("⚫ Шашки · выигрыш 25 💰", playCheckers);
+  mk("♞ Шахматы · выигрыш 30 💰", playChess);
+}
+function boardResult(txt){ saveSysNote(txt); closeOverlay(); }
+function playTTT(){
+  openOverlay("⭕ Крестики-нолики");
+  const body = $("ovBody");
+  const st = document.createElement("p"); st.textContent = "Твой ход — кликай по клеткам (X)."; body.appendChild(st);
+  const grid = document.createElement("div"); grid.className = "board grid ttt"; body.appendChild(grid);
+  const cells = Array(9).fill("");
+  const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const win = (b,pl)=>lines.some(l=>l.every(i=>b[i]===pl));
+  function minimax(b, turn){
+    if(win(b,"O")) return 10;
+    if(win(b,"X")) return -10;
+    if(b.every(c=>c)) return 0;
+    if(turn==="O"){
+      let best = -Infinity;
+      b.forEach((c,i)=>{ if(!c){ b[i] = "O"; best = Math.max(best, minimax(b,"X")); b[i] = ""; } });
+      return best;
+    }
+    let best = Infinity;
+    b.forEach((c,i)=>{ if(!c){ b[i] = "X"; best = Math.min(best, minimax(b,"O")); b[i] = ""; } });
+    return best;
+  }
+  function aiMove(){
+    let best = -Infinity, move = -1;
+    cells.forEach((c,i)=>{ if(!c){ cells[i] = "O"; const v = minimax(cells,"X"); cells[i] = ""; if(v>best){ best = v; move = i; } } });
+    if(move>=0) cells[move] = "O";
+  }
+  function draw(){
+    grid.innerHTML = "";
+    cells.forEach((c,i)=>{
+      const b = document.createElement("button"); b.type = "button"; b.className = "sq"; b.textContent = c;
+      b.addEventListener("click", ()=>{
+        if(cells[i] || win(cells,"X") || win(cells,"O") || cells.every(x=>x)) return;
+        cells[i] = "X";
+        if(win(cells,"X")){ draw(); addGold(10); boardResult("♟ Крестики-нолики: ты выиграл! +10 золота."); return; }
+        if(cells.every(x=>x)){ draw(); boardResult("♟ Крестики-нолики: ничья. Золото не начислено."); return; }
+        aiMove(); draw();
+        if(win(cells,"O")) boardResult("♟ Крестики-нолики: выиграл компьютер. В следующий раз повезёт.");
+        else if(cells.every(x=>x)) boardResult("♟ Крестики-нолики: ничья.");
+        else st.textContent = "Твой ход.";
+      });
+      grid.appendChild(b);
+    });
+  }
+  draw();
+}
+
+// ---------- пост-хуки после хода ГМа ----------
+function afterTurnHooks(save, parsed){
+  let shopType = null;
+  if(parsed.shop && typeof parsed.shop==="object" && typeof parsed.shop.type==="string"){
+    shopType = SHOP_TYPES[parsed.shop.type] ? parsed.shop.type : shopTypeFromText(parsed.shop.type);
+  }
+  if(!shopType) shopType = shopTypeFromText(parsed.narration||"");
+  if(shopType){
+    setTimeout(()=>{ if(curSave() && curSave().id===save.id && !busy) openShop(shopType); }, 700);
+  }
+  if(settings.miniGames===false) return;
+  save.sinceMinigame = (save.sinceMinigame||0) + 1;
+  let mg = null;
+  if(parsed.minigame && typeof parsed.minigame==="object" && typeof parsed.minigame.type==="string") mg = parsed.minigame;
+  const scheduleMg = (preset)=>{
+    setTimeout(()=>{
+      if(curSave() && curSave().id===save.id && !busy && $("overlay").classList.contains("hidden")) openMiniGame(preset||undefined);
+    }, preset ? 1600 : 1600);
+  };
+  if(mg){ save.sinceMinigame = 0; putSave(save); scheduleMg(mg); }
+  else if(save.sinceMinigame>=4){ save.sinceMinigame = 0; putSave(save); scheduleMg(null); }
+}
+
+// ---------- Настольная игра: шашки ----------
+function playCheckers(){
+  openOverlay('⛀ Шашки — победа: +25 🪙');
+  const B=ovBody;
+  const st={bd:[],turn:'w',sel:null,must:null,over:false};
+  for(let r=0;r<8;r++){st.bd.push([]);for(let c=0;c<8;c++){let p=null;if((r+c)%2===1){if(r<3)p={c:'b',k:false};else if(r>4)p={c:'w',k:false};}st.bd[r].push(p);}}
+  const inside=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+  const dirsOf=p=>p.k?[[-1,-1],[-1,1],[1,-1],[1,1]]:(p.c==='w'?[[-1,-1],[-1,1]]:[[1,-1],[1,1]]);
+  function steps(bd,r,c){const p=bd[r][c];const q=[],caps=[];if(!p)return{q,caps};for(const[dr,dc]of dirsOf(p)){const r1=r+dr,c1=c+dc;if(!inside(r1,c1))continue;const mid=bd[r1][c1];if(!mid)q.push({tr:r1,tc:c1});else if(mid.c!==p.c){const r2=r+2*dr,c2=c+2*dc;if(inside(r2,c2)&&!bd[r2][c2])caps.push({tr:r2,tc:c2,cr:r1,cc:c1});}}return{q,caps};}
+  const cloneBd=bd=>bd.map(row=>row.map(p=>p?{...p}:null));
+  function hasCap(bd,color,only){for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(p&&p.c===color&&(!only||(only[0]===r&&only[1]===c))&&steps(bd,r,c).caps.length)return true;}return false;}
+  function allowedSteps(bd,r,c){const s=steps(bd,r,c);if(s.caps.length)return s.caps;if(hasCap(bd,'w',null))return[];return s.q;}
+  function applyStep(bd,fr,fc,mv){const b2=cloneBd(bd);const p=b2[fr][fc];b2[fr][fc]=null;if(mv.cr!==undefined)b2[mv.cr][mv.cc]=null;let promo=false;if(!p.k&&((p.c==='w'&&mv.tr===0)||(p.c==='b'&&mv.tr===7))){p.k=true;promo=true;}b2[mv.tr][mv.tc]=p;return{bd:b2,promo};}
+  function seqMoves(bd,color){
+    const out=[];let anyCap=false;
+    function dfs(b,r,c,path,caps){const s=steps(b,r,c);if(!s.caps.length){if(caps.length)out.push({path:path.slice(),caps:caps.slice()});return;}for(const m of s.caps){const res=applyStep(b,r,c,m);const np=path.concat([[m.tr,m.tc]]);const nc=caps.concat([[m.cr,m.cc]]);if(res.promo)out.push({path:np,caps:nc});else dfs(res.bd,m.tr,m.tc,np,nc);}}
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(p&&p.c===color){if(steps(bd,r,c).caps.length)anyCap=true;dfs(bd,r,c,[[r,c]],[]);}}
+    if(anyCap)return out;
+    const eq=[];for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(p&&p.c===color)for(const m of steps(bd,r,c).q)eq.push({path:[[r,c],[m.tr,m.tc]],caps:[]});}return eq;
+  }
+  function applySeq(bd,seq){const b=cloneBd(bd);const[sr,sc]=seq.path[0];const p=b[sr][sc];b[sr][sc]=null;for(const[cr,cc]of seq.caps)b[cr][cc]=null;const[er,ec]=seq.path[seq.path.length-1];if(!p.k&&((p.c==='w'&&er===0)||(p.c==='b'&&er===7)))p.k=true;b[er][ec]=p;return b;}
+  function evalBd(bd){let s=0;for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(!p)continue;let v=p.k?185:100;v+=p.c==='w'?(7-r)*3:r*3;s+=p.c==='w'?v:-v;}return s;}
+  function mm(bd,d,a,b,blackTurn){
+    const moves=seqMoves(bd,blackTurn?'b':'w');
+    if(!moves.length)return blackTurn?-99999:99999;
+    if(d===0)return evalBd(bd);
+    if(blackTurn){let v=Infinity;for(const m of moves){v=Math.min(v,mm(applySeq(bd,m),d-1,a,b,false));b=Math.min(b,v);if(b<=a)break;}return v;}
+    let v=-Infinity;for(const m of moves){v=Math.max(v,mm(applySeq(bd,m),d-1,a,b,true));a=Math.max(a,v);if(a>=b)break;}return v;
+  }
+  function aiPick(bd){const moves=seqMoves(bd,'b');let best=Infinity,bm=null;for(const m of moves){const v=mm(applySeq(bd,m),2,-Infinity,Infinity,false);if(v<best){best=v;bm=m;}}return bm;}
+  function render(){
+    B.innerHTML='';
+    const grid=document.createElement('div');grid.className='board grid';
+    let dests=[];
+    if(st.sel&&st.turn==='w'){const mvList=allowedSteps(st.bd,st.sel[0],st.sel[1]);dests=mvList.map(m=>[m.tr,m.tc]);}
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+      const btn=document.createElement('button');btn.type='button';
+      let cls='sq '+(((r+c)%2===1)?'dk':'lt');
+      if(st.sel&&st.sel[0]===r&&st.sel[1]===c)cls+=' sel';
+      if(dests.some(d=>d[0]===r&&d[1]===c))cls+=' hintmv';
+      btn.className=cls;
+      const p=st.bd[r][c];
+      btn.textContent=p?(p.k?(p.c==='w'?'♔':'♚'):(p.c==='w'?'○':'●')):'';
+      if(p)btn.style.color=p.c==='w'?'#fff':'#141414';
+      btn.addEventListener('click',()=>cell(r,c));
+      grid.appendChild(btn);
+    }
+    B.appendChild(grid);
+    const st2=document.createElement('div');st2.className='turn-note';
+    st2.textContent=st.over?'Партия окончена':(st.turn==='w'?(st.must?'Ваш ход: шашка обязана продолжить взятие':'Ваш ход (белые)'):'Ход противника…');
+    B.appendChild(st2);
+  }
+  function cell(r,c){
+    if(st.over||st.turn!=='w')return;
+    if(st.sel){
+      const mv=allowedSteps(st.bd,st.sel[0],st.sel[1]).find(m=>m.tr===r&&m.tc===c);
+      if(mv){humanStep(mv);return;}
+    }
+    const p=st.bd[r][c];
+    if(p&&p.c==='w'){
+      if(st.must&&!(st.must[0]===r&&st.must[1]===c))return;
+      if(allowedSteps(st.bd,r,c).length)st.sel=[r,c];
+    }
+    render();
+  }
+  function humanStep(mv){
+    const[fr,fc]=st.sel;
+    const res=applyStep(st.bd,fr,fc,mv);st.bd=res.bd;st.sel=null;
+    if(mv.cr!==undefined&&!res.promo&&hasCap(st.bd,'w',[mv.tr,mv.tc])){
+      st.must=[mv.tr,mv.tc];st.sel=[mv.tr,mv.tc];render();return;
+    }
+    st.must=null;endTurn();
+  }
+  function endTurn(){
+    if(!seqMoves(st.bd,'b').length){st.over=true;render();boardResult('🏆 Победа в шашках! +25 🪙',25);return;}
+    st.turn='b';render();
+    const t=setTimeout(aiTurn,450);boardCleanup=()=>clearTimeout(t);
+  }
+  function aiTurn(){
+    if(overlay.classList.contains('hidden'))return;
+    const mv=aiPick(st.bd);if(mv)st.bd=applySeq(st.bd,mv);
+    st.turn='w';
+    if(!seqMoves(st.bd,'w').length){st.over=true;render();boardResult('Поражение в шашках. Попробуйте ещё раз!',0);return;}
+    render();
+  }
+  render();
+}
+
+// ---------- Настольная игра: шахматы ----------
+function playChess(){
+  openOverlay('♟ Шахматы — победа: +30 🪙');
+  const B=ovBody;
+  const GLY={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
+  const VAL={p:100,n:320,b:330,r:500,q:900,k:20000};
+  function startBd(){const back=['r','n','b','q','k','b','n','r'];const bd=[];for(let r=0;r<8;r++)bd.push(Array(8).fill(null));back.forEach((t,c)=>{bd[0][c]={t,c:'b'};bd[7][c]={t,c:'w'};});for(let c=0;c<8;c++){bd[1][c]={t:'p',c:'b'};bd[6][c]={t:'p',c:'w'};}return bd;}
+  const st={bd:startBd(),turn:'w',sel:null,over:false,cast:{wk:true,wq:true,bk:true,bq:true},ep:null};
+  const inside=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+  const cloneBd=bd=>bd.map(row=>row.map(p=>p?{...p}:null));
+  function findKing(bd,color){for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(p&&p.t==='k'&&p.c===color)return[r,c];}return null;}
+  function attacked(bd,r,c,by){
+    const pr=by==='w'?r+1:r-1;
+    for(const dc of[-1,1]){if(inside(pr,c+dc)){const p=bd[pr][c+dc];if(p&&p.c===by&&p.t==='p')return true;}}
+    for(const[dr,dc]of[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]){const rr=r+dr,cc=c+dc;if(inside(rr,cc)){const p=bd[rr][cc];if(p&&p.c===by&&p.t==='n')return true;}}
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const rr=r+dr,cc=c+dc;if(inside(rr,cc)){const p=bd[rr][cc];if(p&&p.c===by&&p.t==='k')return true;}}
+    for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]]){let rr=r+dr,cc=c+dc;while(inside(rr,cc)){const p=bd[rr][cc];if(p){if(p.c===by&&(p.t==='r'||p.t==='q'))return true;break;}rr+=dr;cc+=dc;}}
+    for(const[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1]]){let rr=r+dr,cc=c+dc;while(inside(rr,cc)){const p=bd[rr][cc];if(p){if(p.c===by&&(p.t==='b'||p.t==='q'))return true;break;}rr+=dr;cc+=dc;}}
+    return false;
+  }
+  function pseudo(bd,r,c,s){
+    const p=bd[r][c];if(!p)return[];
+    const M=[];const push=(tr,tc,extra)=>M.push({fr:r,fc:c,tr,tc,...(extra||{})});
+    const slide=drs=>{for(const[dr,dc]of drs){let rr=r+dr,cc=c+dc;while(inside(rr,cc)){const q=bd[rr][cc];if(!q)push(rr,cc);else{if(q.c!==p.c)push(rr,cc);break;}rr+=dr;cc+=dc;}}};
+    const jumps=offs=>{for(const[dr,dc]of offs){const rr=r+dr,cc=c+dc;if(inside(rr,cc)&&(!bd[rr][cc]||bd[rr][cc].c!==p.c))push(rr,cc);}};
+    if(p.t==='p'){
+      const dir=p.c==='w'?-1:1,startRow=p.c==='w'?6:1;
+      if(inside(r+dir,c)&&!bd[r+dir][c]){
+        push(r+dir,c,(r+dir===0||r+dir===7)?{promo:true}:{});
+        if(r===startRow&&!bd[r+2*dir][c])push(r+2*dir,c,{dbl:true});
+      }
+      for(const dc of[-1,1]){
+        const rr=r+dir,cc=c+dc;if(!inside(rr,cc))continue;
+        const q=bd[rr][cc];
+        if(q&&q.c!==p.c)push(rr,cc,(rr===0||rr===7)?{promo:true}:{});
+        else if(s.ep&&s.ep[0]===rr&&s.ep[1]===cc)push(rr,cc,{epCap:true});
+      }
+    }else if(p.t==='n'){jumps([[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]);}
+    else if(p.t==='b'){slide([[-1,-1],[-1,1],[1,-1],[1,1]]);}
+    else if(p.t==='r'){slide([[-1,0],[1,0],[0,-1],[0,1]]);}
+    else if(p.t==='q'){slide([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);}
+    else if(p.t==='k'){
+      jumps([[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]);
+      const home=p.c==='w'?7:0,opp=p.c==='w'?'b':'w';
+      if(r===home&&c===4){
+        const kRight=p.c==='w'?s.cast.wk:s.cast.bk,qRight=p.c==='w'?s.cast.wq:s.cast.bq;
+        const rookAt=(cc)=>bd[home][cc]&&bd[home][cc].t==='r'&&bd[home][cc].c===p.c;
+        if(kRight&&rookAt(7)&&!bd[home][5]&&!bd[home][6]&&!attacked(bd,home,4,opp)&&!attacked(bd,home,5,opp)&&!attacked(bd,home,6,opp))push(home,6,{castle:'K'});
+        if(qRight&&rookAt(0)&&!bd[home][3]&&!bd[home][2]&&!bd[home][1]&&!attacked(bd,home,4,opp)&&!attacked(bd,home,3,opp)&&!attacked(bd,home,2,opp))push(home,2,{castle:'Q'});
+      }
+    }
+    return M;
+  }
+  function apply(bd,mv,s){
+    const b2=cloneBd(bd);const s2={cast:{...s.cast},ep:null};
+    const p=b2[mv.fr][mv.fc];b2[mv.fr][mv.fc]=null;
+    if(mv.epCap)b2[mv.fr][mv.tc]=null;
+    if(mv.promo)p.t='q';
+    b2[mv.tr][mv.tc]=p;
+    if(mv.castle==='K'){b2[mv.tr][5]=b2[mv.tr][7];b2[mv.tr][7]=null;}
+    if(mv.castle==='Q'){b2[mv.tr][3]=b2[mv.tr][0];b2[mv.tr][0]=null;}
+    if(p.t==='k'){if(p.c==='w'){s2.cast.wk=false;s2.cast.wq=false;}else{s2.cast.bk=false;s2.cast.bq=false;}}
+    if(mv.fr===7&&mv.fc===0)s2.cast.wq=false;if(mv.fr===7&&mv.fc===7)s2.cast.wk=false;
+    if(mv.fr===0&&mv.fc===0)s2.cast.bq=false;if(mv.fr===0&&mv.fc===7)s2.cast.bk=false;
+    if(mv.tr===7&&mv.tc===0)s2.cast.wq=false;if(mv.tr===7&&mv.tc===7)s2.cast.wk=false;
+    if(mv.tr===0&&mv.tc===0)s2.cast.bq=false;if(mv.tr===0&&mv.tc===7)s2.cast.bk=false;
+    if(mv.dbl)s2.ep=[(mv.fr+mv.tr)/2,mv.fc];
+    return{bd:b2,st:s2};
+  }
+  function legal(bd,r,c,s){
+    const p=bd[r][c];if(!p)return[];
+    return pseudo(bd,r,c,s).filter(mv=>{const res=apply(bd,mv,s);const k=findKing(res.bd,p.c);return k&&!attacked(res.bd,k[0],k[1],p.c==='w'?'b':'w');});
+  }
+  function allLegal(bd,color,s){const out=[];for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(p&&p.c===color)out.push(...legal(bd,r,c,s));}return out;}
+  function curSt(){return{cast:st.cast,ep:st.ep};}
+  function evalBd(bd){let s=0;for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(!p)continue;let v=VAL[p.t];if(r>=2&&r<=5&&c>=2&&c<=5)v+=12;s+=p.c==='w'?v:-v;}return s;}
+  function mm(bd,s,d,a,b,blackTurn){
+    const moves=allLegal(bd,blackTurn?'b':'w',s);
+    if(!moves.length){const k=findKing(bd,blackTurn?'b':'w');const mate=k&&attacked(bd,k[0],k[1],blackTurn?'w':'b');return mate?(blackTurn?99999:-99999):0;}
+    if(d===0)return evalBd(bd);
+    if(blackTurn){let v=Infinity;for(const m of moves){const res=apply(bd,m,s);v=Math.min(v,mm(res.bd,res.st,d-1,a,b,false));b=Math.min(b,v);if(b<=a)break;}return v;}
+    let v=-Infinity;for(const m of moves){const res=apply(bd,m,s);v=Math.max(v,mm(res.bd,res.st,d-1,a,b,true));a=Math.max(a,v);if(a>=b)break;}return v;
+  }
+  function aiPick(bd,s){const moves=allLegal(bd,'b',s);let best=Infinity,bm=null;for(const m of moves){const res=apply(bd,m,s);const v=mm(res.bd,res.st,1,-Infinity,Infinity,false);if(v<best){best=v;bm=m;}}return bm;}
+  function mateStatus(color){const moves=allLegal(st.bd,color,curSt());if(moves.length)return null;const k=findKing(st.bd,color);const mate=k&&attacked(st.bd,k[0],k[1],color==='w'?'b':'w');return mate?'mate':'stalemate';}
+  function finish(status,side){
+    st.over=true;render();
+    if(status==='mate'&&side==='b')boardResult('🏆 Победа в шахматах! +30 🪙',30);
+    else if(status==='mate')boardResult('Поражение в шахматах. Попробуйте ещё раз!',0);
+    else boardResult('🤝 Ничья (пат)',0);
+  }
+  function render(){
+    B.innerHTML='';
+    const grid=document.createElement('div');grid.className='board grid';
+    let dests=[];
+    if(st.sel&&st.turn==='w')dests=legal(st.bd,st.sel[0],st.sel[1],curSt()).map(m=>[m.tr,m.tc]);
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+      const btn=document.createElement('button');btn.type='button';
+      let cls='sq '+(((r+c)%2===0)?'lt':'dk');
+      if(st.sel&&st.sel[0]===r&&st.sel[1]===c)cls+=' sel';
+      if(dests.some(d=>d[0]===r&&d[1]===c))cls+=' hintmv';
+      btn.className=cls;
+      const p=st.bd[r][c];
+      btn.textContent=p?GLY[p.c+p.t]:'';
+      if(p)btn.style.color=p.c==='w'?'#fff':'#141414';
+      btn.addEventListener('click',()=>cell(r,c));
+      grid.appendChild(btn);
+    }
+    B.appendChild(grid);
+    const st2=document.createElement('div');st2.className='turn-note';
+    st2.textContent=st.over?'Партия окончена':(st.turn==='w'?'Ваш ход (белые)':'Ход противника…');
+    B.appendChild(st2);
+  }
+  function doMove(mv){
+    const res=apply(st.bd,mv,curSt());
+    st.bd=res.bd;st.cast=res.st.cast;st.ep=res.st.ep;st.sel=null;
+    st.turn=st.turn==='w'?'b':'w';
+    const status=mateStatus(st.turn);
+    if(status){const side=st.turn;render();finish(status,side);return;}
+    render();
+    if(st.turn==='b'){const t=setTimeout(aiTurn,400);boardCleanup=()=>clearTimeout(t);}
+  }
+  function aiTurn(){
+    if(overlay.classList.contains('hidden'))return;
+    const mv=aiPick(st.bd,curSt());
+    if(mv)doMove(mv);
+  }
+  function cell(r,c){
+    if(st.over||st.turn!=='w')return;
+    if(st.sel){
+      const mv=legal(st.bd,st.sel[0],st.sel[1],curSt()).find(m=>m.tr===r&&m.tc===c);
+      if(mv){doMove(mv);return;}
+    }
+    const p=st.bd[r][c];
+    if(p&&p.c==='w')st.sel=[r,c];
+    render();
+  }
+  render();
+}
+
+// ---------- init ----------
+renderHome();
+persistSettings();
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
