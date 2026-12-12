@@ -105,11 +105,12 @@
   .shopPanelHead .spClose{margin-left:auto}
   .bigclick{width:100%;padding:26px 10px;font-size:19px;border-radius:16px;background:var(--panel2);border:1px solid var(--line);color:var(--text);cursor:pointer}
   .bigclick:active{transform:scale(.98)}
-  .board{display:grid;gap:2px;margin:10px auto;width:min(92vw,420px)}
+  .board{display:grid;gap:2px;margin:10px auto;width:min(92vw,420px,62dvh);aspect-ratio:1}
+.board.grid{grid-template-columns:repeat(8,1fr)}
   .board.chess{grid-template-columns:repeat(8,1fr)}
   .board.checkers{grid-template-columns:repeat(8,1fr)}
   .board.ttt{grid-template-columns:repeat(3,1fr);width:min(70vw,300px)}
-  .sq{aspect-ratio:1;border:0;border-radius:6px;font-size:clamp(18px,5.2vw,30px);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .sq{aspect-ratio:1;min-width:0;min-height:0;border:0;border-radius:6px;font-size:clamp(14px,4.8vw,26px);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
   .sq.lt{background:#d8c9a3;color:#223}
   .sq.dk{background:#5a4632;color:#fff}
   .sq.sel{outline:3px solid var(--accent);outline-offset:-3px}
@@ -1851,7 +1852,7 @@ function playCheckers(){
   function aiPick(bd){const moves=seqMoves(bd,'b');let best=Infinity,bm=null;for(const m of moves){const v=mm(applySeq(bd,m),2,-Infinity,Infinity,false);if(v<best){best=v;bm=m;}}return bm;}
   function render(){
     B.innerHTML='';
-    const grid=document.createElement('div');grid.className='board grid';
+    const grid=document.createElement('div');grid.className='board grid checkers';
     let dests=[];
     if(st.sel&&st.turn==='w'){const mvList=allowedSteps(st.bd,st.sel[0],st.sel[1]);dests=mvList.map(m=>[m.tr,m.tc]);}
     for(let r=0;r<8;r++)for(let c=0;c<8;c++){
@@ -2000,7 +2001,7 @@ function playChess(){
   }
   function render(){
     B.innerHTML='';
-    const grid=document.createElement('div');grid.className='board grid';
+    const grid=document.createElement('div');grid.className='board grid chess';
     let dests=[];
     if(st.sel&&st.turn==='w')dests=legal(st.bd,st.sel[0],st.sel[1],curSt()).map(m=>[m.tr,m.tc]);
     for(let r=0;r<8;r++)for(let c=0;c<8;c++){
