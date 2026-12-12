@@ -120,6 +120,24 @@
   .seqbtns{display:flex;gap:10px;justify-content:center;margin:16px 0}
   .seqbtn{width:64px;height:64px;font-size:30px;border-radius:16px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
   .seqbtn.flash{background:var(--accent)}
+#sheetInv{display:none;}
+@media(max-width:640px){
+  .topbar{padding:6px 8px}
+  .topbar .title{font-size:14px}
+  .sheetbar{padding:5px 8px}
+  .sheetbar .rowline{gap:6px;flex-wrap:nowrap}
+  .hpbar{min-width:60px;height:10px}
+  .sheetnums{font-size:12px}
+  .sheetbtns{margin-top:5px}
+  .sheetbtns .iconbtn{font-size:12px;padding:5px 3px}
+  #log{padding:8px 6px 4px}
+  .msg{max-width:94%;padding:7px 10px;font-size:14px;margin:5px 0}
+  .gamebottom{padding:7px 8px calc(7px + env(safe-area-inset-bottom))}
+  .actionsrow .iconbtn{font-size:12.5px;padding:6px 4px}
+  .ovcard{padding:12px}
+  .shopitem{padding:7px 9px}
+  .shopitem .nm{font-size:14px}
+}
 </style>
 </head>
 <body>
@@ -218,6 +236,7 @@
       <button class="iconbtn" id="btnMusicToggle" title="Музыка вкл/выкл">🎵 Музыка</button>
       <button class="iconbtn" id="btnBoardOpen" title="Шахматы, шашки, крестики-нолики">♟ Настольная игра</button>
       <button class="iconbtn" id="btnMiniOpen" title="Мини-игра прямо сейчас">🎮 Мини-игра</button>
+      <button class="iconbtn" id="btnInvTab" title="Инвентарь: все предметы">🎒 Инвентарь (0)</button>
     </div>
   </div>
   <div id="log"></div>
@@ -677,7 +696,7 @@ function buildSystem(save){
 - Не решай за игрока его обязательные выборы; дай ему действовать. Помни всё, что было в истории.
 - Необязательные поля (добавляй только когда уместно по сцене):
   "state":{"hp":число(новое HP после сцены),"gold":число(новое золото после сцены),"addItem":"предмет, который герой получил","removeItem":"предмет, который герой потратил/отдал","addGear":{"name":"название снаряжения с качеством, напр. Стальной меч","slot":"weapon|armor|accessory","bonus":число 1-7 — бонус к броскам d20}},
-  "shop":{"type":"grocery|weapon|magic|inn|market|smithy|tech"} — ТОЛЬКО если герой СЕЙЧАС физически находится в магазине/у прилавка в текущей сцене и может покупать (укажи тип); НЕ указывай, если магазин/лавка/таверна лишь упомянуты, герой проходит мимо, идёт туда или уже ушёл,
+  "shop":{"type":"grocery|weapon|magic|inn|market|smithy|tech|clothes|jewelry"} — ТОЛЬКО если герой СЕЙЧАС физически находится в магазине/у прилавка в текущей сцене и может покупать (укажи тип); НЕ указывай, если магазин/лавка/таверна лишь упомянуты, герой проходит мимо, идёт туда или уже ушёл,
   "minigame":{"type":"clicks|reaction|sequence"} — иногда (не каждый ход), когда уместна маленькая интерактивная задача для игрока.`;
   const sh = ensureSheet(save);
   const bnsNow = sheetBonuses(save);
@@ -758,7 +777,7 @@ async function callGM(save, kickoffText, opts){
 function setBusyUI(on){
   $("btnSend").disabled = on; $("btnUndo").disabled = on; $("btnRegen").disabled = on;
   $("inAction").disabled = on;
-  ["btnDiceManual","btnBoardOpen","btnMiniOpen"].forEach(id=>{ const el=$(id); if(el) el.disabled = on; });
+  ["btnDiceManual","btnBoardOpen","btnMiniOpen","btnInvTab"].forEach(id=>{ const el=$(id); if(el) el.disabled = on; });
 }
 
 function extractNarrationPreview(partial){
@@ -1194,6 +1213,7 @@ function renderSheet(save){
   const bar = $("sheetHpBar");
   if(bar){ const i = bar.querySelector("i"); if(i) i.style.width = Math.max(0, sh.hp/sh.maxHp*100)+"%"; bar.classList.toggle("low", sh.maxHp>0 && sh.hp/sh.maxHp<=0.3); }
   $("sheetGold").textContent = `💰 ${sh.gold}`;
+  const _bit = $("btnInvTab"); if(_bit) _bit.textContent = "🎒 Инвентарь (" + (sh.inventory.length + (sh.gear||[]).length) + ")";
   const inv = $("sheetInv"); inv.innerHTML = "";
   if(!sh.inventory.length && !(sh.gear||[]).length){
     const sp = document.createElement("span"); sp.className = "invchip"; sp.textContent = "🎒 пусто"; inv.appendChild(sp);
@@ -1292,9 +1312,9 @@ function applyGMState(save, st){
 function gearBonusForName(name){
   const t = String(name||"").toLowerCase();
   let slot = null;
-  if(/доспех|броня|кольчуг|латн|панцир|нагрудник|шлем|щит|бронежилет/.test(t)) slot = "armor";
+  if(/доспех|броня|кольчуг|латн|панцир|нагрудник|шлем|щит|бронежилет|куртк|плащ|джинс|кроссовк|шапк|футболк|одежд/.test(t)) slot = "armor";
   else if(/меч|кинжал|лук|стрел|топор|посох|арбалет|копь|секир|катан|шпаг|клинок|булав|молот|пистолет|винтовк|автомат|бластер|нож/.test(t)) slot = "weapon";
-  else if(/амулет|кольцо|талисман|сапог|перчатк|обод|артефакт|ожерел|браслет/.test(t)) slot = "accessory";
+  else if(/амулет|кольцо|талисман|сапог|перчатк|обод|артефакт|ожерел|браслет|цепочк|серьг|час/.test(t)) slot = "accessory";
   if(!slot) return null;
   let b = slot==="accessory" ? 1 : 2;
   if(/легендар|мифич|божествен/.test(t)) b += 3;
@@ -1343,6 +1363,56 @@ function rollD20(){
   do{ crypto.getRandomValues(arr); x = arr[0]; }while(x>=limit);
   return (x%20)+1;
 }
+function openInventory(){ openOverlay("🎒 Инвентарь"); buildInvPanel(); }
+function buildInvPanel(){
+  const body = $("ovBody"); body.innerHTML = "";
+  const s = curSave();
+  if(!s){ body.textContent = "Нет открытого героя."; return; }
+  const sh = ensureSheet(s);
+  const hint = document.createElement("div"); hint.className = "hint";
+  hint.textContent = "Нажми на предмет, чтобы использовать. Расходники (еда, питьё, алкоголь) исчезнут, снаряжение и инструменты (телефон и др.) останутся с тобой.";
+  body.appendChild(hint);
+  const row = document.createElement("div"); row.className = "shopitem";
+  const inp = document.createElement("input"); inp.type = "text"; inp.id = "invAddInput"; inp.placeholder = "Добавить предмет…";
+  inp.style.cssText = "flex:1;padding:7px 9px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:14px";
+  const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.className = "iconbtn"; addBtn.textContent = "＋ Добавить";
+  const doAdd = ()=>{ const v = inp.value.trim(); if(v){ addItem(v); buildInvPanel(); const ni = $("invAddInput"); if(ni) ni.focus(); } };
+  addBtn.addEventListener("click", doAdd);
+  inp.addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); doAdd(); } });
+  row.appendChild(inp); row.appendChild(addBtn); body.appendChild(row);
+  if(!sh.inventory.length && !(sh.gear||[]).length){
+    const e = document.createElement("div"); e.textContent = "🎒 Пусто"; body.appendChild(e); return;
+  }
+  sh.inventory.forEach(name=>{
+    const cons = consumableFor(name);
+    const r = document.createElement("div"); r.className = "shopitem";
+    const main = document.createElement("button"); main.type = "button"; main.className = "nm";
+    main.style.cssText = "background:none;border:none;color:var(--text);text-align:left;cursor:pointer;font-size:15px";
+    main.textContent = (cons ? cons.icon + " " : "") + name;
+    main.title = "Использовать: " + name;
+    main.addEventListener("click", ()=>{
+      const c = consumableFor(name);
+      if(c) useConsumable(name);
+      else saveSysNote(`🔧 Использовано: ${name} (остаётся в инвентаре).`);
+      buildInvPanel();
+    });
+    const x = document.createElement("button"); x.type = "button"; x.className = "iconbtn"; x.textContent = "×"; x.title = "Убрать предмет";
+    x.addEventListener("click", ()=>{ removeItem(name); buildInvPanel(); });
+    r.appendChild(main); r.appendChild(x); body.appendChild(r);
+  });
+  (sh.gear||[]).forEach((g, idx)=>{
+    const r = document.createElement("div"); r.className = "shopitem";
+    const main = document.createElement("button"); main.type = "button"; main.className = "nm";
+    main.style.cssText = "background:none;border:none;color:var(--text);text-align:left;cursor:pointer;font-size:15px";
+    main.textContent = (g.slot === "weapon" ? "⚔ " : g.slot === "armor" ? "🛡 " : "🍀 ") + g.name + " +" + g.bonus;
+    main.title = "Использовать: " + g.name;
+    main.addEventListener("click", ()=>{ saveSysNote(`🔧 Использовано снаряжение: ${g.name} (остаётся с тобой).`); buildInvPanel(); });
+    const x = document.createElement("button"); x.type = "button"; x.className = "iconbtn"; x.textContent = "×"; x.title = "Снять снаряжение";
+    x.addEventListener("click", ()=>{ const s2 = curSave(); if(s2){ const s3 = ensureSheet(s2); s3.gear.splice(idx,1); sheetChanged(s3);} buildInvPanel(); });
+    r.appendChild(main); r.appendChild(x); body.appendChild(r);
+  });
+}
+$("btnInvTab").addEventListener("click", ()=>{ if(busy) return; openInventory(); });
 $("btnDiceManual").addEventListener("click", ()=>{
   const save = curSave(); if(!save || busy) return;
   if(diceModeNow() === "off"){ appendSys("Кубик выключен (режим в ⚙). Поставь режим «Всегда» или «Только важные моменты», если нужен бросок."); return; }
@@ -1488,7 +1558,9 @@ const SHOP_TYPES = {
   inn:{title:"Постоялый двор", items:[["Комната на ночь",15,"🛏"],["Горячий ужин",8,"🍲"],["Ванна и прачечная",6,"🛁"],["Кружка эля",4,"🍺"]]},
   market:{title:"Рыночный прилавок", items:[["Верёвка",7,"🪢"],["Факел",5,"🔥"],["Фонарь",22,"🏮"],["Карта местности",18,"🗺"],["Сухпаёк",9,"🍖"],["Отмычки",14,"🗝"],["Вода в бурдюке",2,"💧"]]},
   smithy:{title:"Кузница", items:[["Подковать коня",12,"🐴"],["Заточить клинок",10,"⚒"],["Цепь железная",16,"⛓"],["Инструменты",28,"🔨"]]},
-  tech:{title:"Технолавка", items:[["Энергоячейка",20,"🔋"],["Нейрочип",85,"🧠"],["Платёжный чип",12,"💳"],["Стимулятор",25,"💉"],["Ремкомплект дрона",40,"🛠"]]}
+  clothes:{title:"Магазин одежды", items:[["Куртка",80,"🧥"],["Джинсы",60,"👖"],["Кроссовки",55,"👟"],["Шапка",25,"🧢"],["Футболка",30,"👕"]]},
+  jewelry:{title:"Ювелирный магазин", items:[["Кольцо",120,"💍"],["Цепочка",150,"📿"],["Серьги",90,"💎"],["Браслет",70,"📿"],["Часы",180,"⌚"]]},
+  tech:{title:"Технолавка", items:[["Энергоячейка",20,"🔋"],["Нейрочип",85,"🧠"],["Платёжный чип",12,"💳"],["Стимулятор",25,"💉"],["Ремкомплект дрона",40,"🛠"],["Телефон",300,"📱"],["Наушники",45,"🎧"],["Фонарик",25,"🔦"],["Powerbank",35,"🔋"],["Ноутбук",800,"💻"]]}
 };
 function shopTypeFromText(t){
   const s = (t||"").toLowerCase();
@@ -1497,7 +1569,9 @@ function shopTypeFromText(t){
   if(/оруж|меч|лук|щит/.test(s)) return "weapon";
   if(/маги|чар|зель|алхим/.test(s)) return "magic";
   if(/постоял|таверн|гостиниц|ночлег|inn/.test(s)) return "inn";
-  if(/техн|кибер|электрон|чип|неон/.test(s)) return "tech";
+  if(/одежд|куртк|джинс|кроссовк|шапк|футболк|плащ/.test(s)) return "clothes";
+  if(/ювелир|кольцо|цепочк|серьг|браслет|украшен/.test(s)) return "jewelry";
+  if(/техн|кибер|электрон|чип|неон|телефон|ноутбук|наушник|гаджет|фонар|powerbank/.test(s)) return "tech";
   if(/рынок|лавк|магазин|торгов|прилавок|маркет|shop|store/.test(s)) return "market";
   return null;
 }
