@@ -212,6 +212,7 @@
     </div>
     <div class="invchips" id="sheetInv"></div>
     <div class="sheetnums" id="sheetBuffs"></div>
+      <div class="sheetnums" id="sheetSurvival"></div>
     <div class="sheetbtns">
       <button class="iconbtn" id="btnDiceManual" title="Честный бросок d20 (если кубик включён в настройках)">🎲 d20</button>
       <button class="iconbtn" id="btnMusicToggle" title="Музыка вкл/выкл">🎵 Музыка</button>
@@ -304,6 +305,26 @@
     </div>
 
     <div class="panel">
+      <h3 style="margin:0 0 6px">🍞 Выживание: сытость, жажда, алкоголь</h3>
+      <div class="checkrow"><input type="checkbox" id="setMechSatiety" checked><label for="setMechSatiety" style="margin:0">Сытость: еда восстанавливает, тратится каждый ход (без еды герой слабеет)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechThirst" checked><label for="setMechThirst" style="margin:0">Жажда: питьё восстанавливает, тратится каждый ход</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechDrunk" checked><label for="setMechDrunk" style="margin:0">Алкоголь: опьянение по стадиям (навеселе → пьян → сильно пьян → смерть при 100)</label></div>
+      <label>Стартовый бюджет новых героев
+        <select id="setStartGoldMode">
+          <option value="poor">Бедняк — 10 💰</option>
+          <option value="normal">Обычный — 50 💰</option>
+          <option value="rich">Зажиточный — 150 💰</option>
+          <option value="tycoon">Богатый — 500 💰</option>
+          <option value="custom">Своё число…</option>
+        </select>
+      </label>
+      <label id="startGoldCustomRow">Своя сумма, 💰
+        <input type="number" id="setStartGoldCustom" min="0" step="1" value="50">
+      </label>
+      <div class="hint">Переключатели работают прямо во время игры (⚙). Стартовый бюджет применяется только к новым героям.</div>
+    </div>
+
+    <div class="panel">
       <h3 style="margin:0 0 6px">✒ Свои промты и описание мира</h3>
       <label for="setWorldExtra">Описание мира / правил (добавляется к любому приключению)</label>
       <textarea id="setWorldExtra" rows="3" placeholder="Например: мир — пост-апокалипсис, магии нет, только технологии; деньги — крышки от бутылок…"></textarea>
@@ -363,15 +384,31 @@ let catalogCache = null; // id -> {name, free, price}
 function loadSettings(){
   const defaults = {provider:"openrouter", apiKey:"", model:"", customUrl:"",
     summarize:true, summThreshold:30,
-    diceEnabled:true, diceMode:"always", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true,
+    diceEnabled:true, diceMode:"always", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true, mechSatiety:true, mechThirst:true, mechDrunk:true, startGoldMode:"normal", startGoldCustom:50,
     customPrompt:"", worldExtra:""};
   try{
     const s = Object.assign({}, defaults, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
     if(!["always","important","off"].includes(s.diceMode)) s.diceMode = s.diceEnabled===false ? "off" : "always";
     s.diceEnabled = s.diceMode !== "off";
     if(s.miniRewards === undefined) s.miniRewards = true;
+    if(s.mechSatiety === undefined) s.mechSatiety = true;
+    if(s.mechThirst === undefined) s.mechThirst = true;
+    if(s.mechDrunk === undefined) s.mechDrunk = true;
+    if(!["poor","normal","rich","tycoon","custom"].includes(s.startGoldMode)) s.startGoldMode = "normal";
+    const sgNum = Number(s.startGoldCustom);
+    s.startGoldCustom = (isFinite(sgNum) && sgNum >= 0) ? Math.floor(sgNum) : 50;
     return s;
   }catch(e){ return Object.assign({}, defaults); }
+}
+function resolvedStartGold(){
+  if(settings.startGoldMode === "poor") return 10;
+  if(settings.startGoldMode === "rich") return 150;
+  if(settings.startGoldMode === "tycoon") return 500;
+  if(settings.startGoldMode === "custom"){
+    const n = Number(settings.startGoldCustom);
+    return (isFinite(n) && n >= 0) ? Math.floor(n) : 50;
+  }
+  return 50;
 }
 function persistSettings(){
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -463,7 +500,7 @@ $("btnStartGame").addEventListener("click", async () => {
   if(!char.name && !char.role){ alert("Дай герою хотя бы имя или роль."); return; }
   if(!char.name) char.name = char.role;
   char.worldNote = "";
-  const save = {id:uid(), char, messages:[], summary:"", sheet:{hp:20,maxHp:20,gold:50,inventory:[]}, sinceMinigame:0, createdAt:Date.now(), updatedAt:Date.now()};
+  const save = {id:uid(), char, messages:[], summary:"", sheet:{hp:20,maxHp:20,gold:resolvedStartGold(settings),inventory:[],satiety:75,thirst:75,drunk:0}, sinceMinigame:0, createdAt:Date.now(), updatedAt:Date.now()};
   putSave(save);
   openSave(save.id);
   if(busy) return;
@@ -492,7 +529,7 @@ function renderLog(save){
   }
   let lastChoices = [];
   for(const m of save.messages){
-    if(m.r === "u") appendMsg("user", (m.t||"") + (m.roll!=null ? `  🎲 ${m.roll}` + (m.bonus>0 ? `+${m.bonus}=${m.roll+m.bonus}` : "") : ""));
+    if(m.r === "u") appendMsg("user", (m.t||"") + (m.roll!=null ? `  🎲 ${m.roll}` + (m.bonus>0 ? `+${m.bonus}=${m.roll+m.bonus}` : m.bonus<0 ? `${m.bonus}=${m.roll+m.bonus}` : "") : ""));
     else if(m.r === "s") appendSys(m.t);
     else { appendMsg("gm", m.t, m); lastChoices = m.c || []; }
   }
@@ -557,18 +594,19 @@ async function sendAction(rawText){
   if(text.startsWith("!")){ forceRoll = true; text = text.slice(1).trim(); }
   if(!text) return;
   save.sheetBefore = JSON.parse(JSON.stringify(save.sheet));
+  applySurvivalDecay(save);
   const msg = {r:"u", t:text};
   const mode = diceModeNow();
   const needRoll = mode !== "off" && (mode === "always" || forceRoll || isImportantAction(text));
   if(needRoll){
     msg.roll = rollD20();
     msg.bonus = rollBonusFor(save, text);
-    if(msg.bonus>0) msg.rollTotal = msg.roll + msg.bonus;
-    appendSys(`🎲 Честный бросок d20: ${msg.roll}` + (msg.bonus>0 ? ` + бонус снаряжения +${msg.bonus} = ${msg.rollTotal}` : "") + (msg.roll===20 ? " — крит! 💥" : msg.roll===1 ? " — провал! ☠" : ""));
+    if(msg.bonus!==0) msg.rollTotal = msg.roll + msg.bonus;
+    appendSys(`🎲 Честный бросок d20: ${msg.roll}` + (msg.bonus>0 ? ` + бонус снаряжения +${msg.bonus} = ${msg.rollTotal}` : msg.bonus<0 ? ` + штраф опьянения ${msg.bonus} = ${msg.rollTotal}` : "") + (msg.roll===20 ? " — крит! 💥" : msg.roll===1 ? " — провал! ☠" : ""));
   }
   save.messages.push(msg);
   save.updatedAt = Date.now(); putSave(save);
-  appendMsg("user", text + (msg.roll!=null ? `  🎲 ${msg.roll}` + (msg.bonus>0 ? `+${msg.bonus}=${msg.rollTotal}` : "") : ""));
+  appendMsg("user", text + (msg.roll!=null ? `  🎲 ${msg.roll}` + (msg.bonus>0 ? `+${msg.bonus}=${msg.rollTotal}` : msg.bonus<0 ? `${msg.bonus}=${msg.rollTotal}` : "") : ""));
   renderChoices([]);
   await callGM(save, text, {storeUser:true});
 }
@@ -644,7 +682,7 @@ function buildSystem(save){
   const sh = ensureSheet(save);
   const bnsNow = sheetBonuses(save);
   const gearListNow = (sh.gear||[]).map(g => `${g.name} (+${g.bonus})`).join(", ");
-  sys += `\n\nЛист персонажа (текущее состояние, учитывай его): HP ${sh.hp}/${sh.maxHp}, золото: ${sh.gold}, инвентарь: ${sh.inventory.length ? sh.inventory.join(", ") : "пусто"}${gearListNow ? `, снаряжение с бонусами: ${gearListNow}` : ""}. Суммарные бафы снаряжения: оружие +${bnsNow.weapon||0}, броня +${bnsNow.armor||0}, удача +${bnsNow.luck||0}. Код клиента САМ прибавляет эти бонусы к броскам d20 (оружие — к атакам, броня — к защите и опасным действиям, удача — к любым важным проверкам), поэтому силу снаряжения учитывай в narration качественно. Иногда, когда уместно по сюжету (победа над врагом, находка, покупка у мастера), выдавай герою новое снаряжение: через state.addItem называй его по-русски с типом и качеством ('Стальной меч', 'Зачарованные доспехи', 'Амулет удачи') — код сам определит бонус по названию, — или напрямую через state.addGear {"name":"...","slot":"weapon|armor|accessory","bonus":1-7}. Если в сцене герой получает или тратит предметы, золото или здоровье — обязательно укажи это в поле state.`;
+  sys += `\n\nЛист персонажа (текущее состояние, учитывай его): HP ${sh.hp}/${sh.maxHp}, золото: ${sh.gold}, инвентарь: ${sh.inventory.length ? sh.inventory.join(", ") : "пусто"}${gearListNow ? `, снаряжение с бонусами: ${gearListNow}` : ""}. Суммарные бафы снаряжения: оружие +${bnsNow.weapon||0}, броня +${bnsNow.armor||0}, удача +${bnsNow.luck||0}. Код клиента САМ прибавляет эти бонусы к броскам d20 (оружие — к атакам, броня — к защите и опасным действиям, удача — к любым важным проверкам), поэтому силу снаряжения учитывай в narration качественно. Иногда, когда уместно по сюжету (победа над врагом, находка, покупка у мастера), выдавай герою новое снаряжение: через state.addItem называй его по-русски с типом и качеством ('Стальной меч', 'Зачарованные доспехи', 'Амулет удачи') — код сам определит бонус по названию, — или напрямую через state.addGear {"name":"...","slot":"weapon|armor|accessory","bonus":1-7}. Сытость: ${sh.satiety}/100, жажда (вода в организме): ${sh.thirst}/100, опьянение: ${sh.drunk}/100 — ${drunkStageName(sh.drunk)}. Учитывай в narration: при сытости или воде 0 герой голодает/сохнет и слабеет вплоть до смерти; опьянение 100 — смерть от алкогольного отравления. Если в сцене герой получает или тратит предметы, золото или здоровье — обязательно укажи это в поле state.`;
   if(settings.worldExtra && settings.worldExtra.trim()) sys += `\n\nДополнительное описание мира и правила от игрока (приоритетно):\n${settings.worldExtra.trim()}`;
   if(c.worldNote && c.worldNote.trim()) sys += `\n\nОписание именно этого приключения от игрока:\n${c.worldNote.trim()}`;
   if(settings.customPrompt && settings.customPrompt.trim()) sys += `\n\nОсобые инструкции игрока к тебе (выполняй их поверх обычных, но JSON-формат ответа сохраняй):\n${settings.customPrompt.trim()}`;
@@ -660,7 +698,7 @@ function apiMessages(save){
   for(const m of save.messages){
     if(m.r==="u"){
       let content = m.t;
-      if(m.roll!=null) content += `\n[Честный бросок кубика d20, выполнен кодом клиента: ${m.roll} из 20` + (m.bonus>0 ? ` плюс бонус снаряжения +${m.bonus} (итог ${m.roll+m.bonus}). Учитывай итог буквально при разрешении действия; крит — только при натуральной 20, провал — только при натуральной 1.` : `. Учитывай это число буквально при разрешении действия.]`);
+      if(m.roll!=null) content += `\n[Честный бросок кубика d20, выполнен кодом клиента: ${m.roll} из 20` + (m.bonus>0 ? ` плюс бонус снаряжения +${m.bonus} (итог ${m.roll+m.bonus}). Учитывай итог буквально при разрешении действия; крит — только при натуральной 20, провал — только при натуральной 1.` : m.bonus<0 ? ` плюс штраф опьянения ${m.bonus} (итог ${m.roll+m.bonus}). Учитывай итог буквально при разрешении действия; крит — только при натуральной 20, провал — только при натуральной 1.` : `. Учитывай это число буквально при разрешении действия.]`);
       msgs.push({role:"user", content});
     }
     else if(m.r==="s") msgs.push({role:"user", content:"[Событие в интерфейсе игры: " + m.t + "]"});
@@ -912,6 +950,12 @@ function syncSettingsUI(){
   $("musicVolVal").textContent = $("setMusicVol").value + "%";
   $("setMiniGames").checked = settings.miniGames !== false;
   $("setMiniRewards").checked = settings.miniRewards !== false;
+  $("setMechSatiety").checked = settings.mechSatiety !== false;
+  $("setMechThirst").checked = settings.mechThirst !== false;
+  $("setMechDrunk").checked = settings.mechDrunk !== false;
+  $("setStartGoldMode").value = settings.startGoldMode || "normal";
+  $("setStartGoldCustom").value = settings.startGoldCustom ?? 50;
+  $("setStartGoldCustom").disabled = (settings.startGoldMode !== "custom");
   $("setWorldExtra").value = settings.worldExtra || "";
   $("setCustomPrompt").value = settings.customPrompt || "";
   const sv = getSave(currentSaveId);
@@ -934,6 +978,12 @@ function readSettingsUI(){
   settings.musicVolume = (parseInt($("setMusicVol").value,10)||40)/100;
   settings.miniGames = $("setMiniGames").checked;
   settings.miniRewards = $("setMiniRewards").checked;
+  settings.mechSatiety = $("setMechSatiety").checked;
+  settings.mechThirst = $("setMechThirst").checked;
+  settings.mechDrunk = $("setMechDrunk").checked;
+  settings.startGoldMode = $("setStartGoldMode").value;
+  const scg2 = parseInt($("setStartGoldCustom").value, 10);
+  settings.startGoldCustom = (isFinite(scg2) && scg2>=0) ? scg2 : 50;
   settings.worldExtra = $("setWorldExtra").value;
   settings.customPrompt = $("setCustomPrompt").value;
   const sv = getSave(currentSaveId);
@@ -1053,8 +1103,81 @@ function ensureSheet(save){
   if(typeof save.sheet.gold!=="number") save.sheet.gold = 50;
   save.sheet.hp = Math.max(0, Math.min(save.sheet.maxHp, save.sheet.hp));
   save.sheet.gold = Math.max(0, Math.floor(save.sheet.gold));
+  if(typeof save.sheet.satiety!=="number") save.sheet.satiety = 75;
+  if(typeof save.sheet.thirst!=="number") save.sheet.thirst = 75;
+  if(typeof save.sheet.drunk!=="number") save.sheet.drunk = 0;
+  save.sheet.satiety = Math.max(0, Math.min(100, save.sheet.satiety));
+  save.sheet.thirst = Math.max(0, Math.min(100, save.sheet.thirst));
+  save.sheet.drunk = Math.max(0, Math.min(100, save.sheet.drunk));
   if(typeof save.sinceMinigame!=="number") save.sinceMinigame = 0;
   return save.sheet;
+}
+function drunkStageName(d){
+  d = Number(d) || 0;
+  if(d >= 100) return "отравление";
+  if(d >= 60) return "сильно пьян";
+  if(d >= 30) return "пьян";
+  if(d >= 1) return "навеселе";
+  return "трезв";
+}
+function consumableFor(name){
+  const n = String(name || "").toLowerCase();
+  if(/(эль|эля|элю|элем|пиво|пива|вино|вина|водка|водки|бренди|ром|виски|текил|джин)/.test(n)) return {kind:"alcohol", icon:"🍺", sat:2, thirst:10, drunk:25, hp:0};
+  if(/молоко/.test(n)) return {kind:"drink", icon:"🥤", sat:10, thirst:25, drunk:0, hp:0};
+  if(/(вода|квас|сок)/.test(n)) return {kind:"drink", icon:"🥤", sat:0, thirst:30, drunk:0, hp:0};
+  if(/хлеб/.test(n)) return {kind:"food", icon:"🍞", sat:15, hp:1, thirst:0, drunk:0};
+  if(/сыр/.test(n)) return {kind:"food", icon:"🍞", sat:12, hp:1, thirst:0, drunk:0};
+  if(/яблок/.test(n)) return {kind:"food", icon:"🍞", sat:8, hp:1, thirst:0, drunk:0};
+  if(/(мяс|вялен)/.test(n)) return {kind:"food", icon:"🍞", sat:30, hp:3, thirst:0, drunk:0};
+  if(/яйц/.test(n)) return {kind:"food", icon:"🍞", sat:10, hp:1, thirst:0, drunk:0};
+  if(/ужин/.test(n)) return {kind:"food", icon:"🍞", sat:45, hp:4, thirst:0, drunk:0};
+  if(/(мёд|мед)/.test(n)) return {kind:"food", icon:"🍞", sat:8, hp:1, thirst:0, drunk:0};
+  if(/(еда|суп|каша|пирог|колбас|окорок|рыб|творог|сметана|масло|сухпаёк|бутерброд|пирожок|лепешк|орех|сухар)/.test(n)) return {kind:"food", icon:"🍞", sat:12, hp:1, thirst:0, drunk:0};
+  return null;
+}
+function applySurvivalDecay(save){
+  const sh = ensureSheet(save);
+  if(settings.mechSatiety !== false){
+    sh.satiety = Math.max(0, sh.satiety - 3);
+    if(sh.satiety === 0){ sh.hp = Math.max(0, sh.hp - 1); appendSys("🍞 Голод! Герой слабеет (-1 HP). Съешь что-нибудь."); }
+  }
+  if(settings.mechThirst !== false){
+    sh.thirst = Math.max(0, sh.thirst - 5);
+    if(sh.thirst === 0){ sh.hp = Math.max(0, sh.hp - 1); appendSys("💧 Жажда! Герой слабеет (-1 HP). Попей воды."); }
+  }
+  if(settings.mechDrunk !== false){
+    sh.drunk = Math.max(0, sh.drunk - 4);
+  }
+}
+function useConsumable(name){
+  const s = curSave(); if(!s) return;
+  const sh = ensureSheet(s);
+  const idx = sh.inventory.indexOf(name);
+  if(idx < 0) return;
+  const c = consumableFor(name);
+  if(!c) return;
+  sh.inventory.splice(idx, 1);
+  const parts = [];
+  if((c.kind === "food" || c.kind === "alcohol") && settings.mechSatiety !== false && c.sat){
+    sh.satiety = Math.min(100, sh.satiety + c.sat); parts.push(`сытость +${c.sat}`);
+  }
+  if(c.hp && settings.mechSatiety !== false){
+    const before = sh.hp; sh.hp = Math.min(sh.maxHp, sh.hp + c.hp);
+    if(sh.hp > before) parts.push(`HP +${sh.hp - before}`);
+  }
+  if(c.thirst && settings.mechThirst !== false){
+    sh.thirst = Math.min(100, sh.thirst + c.thirst); parts.push(`вода +${c.thirst}`);
+  }
+  if(c.drunk && settings.mechDrunk !== false){
+    sh.drunk = Math.min(100, sh.drunk + c.drunk); parts.push(`опьянение +${c.drunk}`);
+  }
+  const death = settings.mechDrunk !== false && sh.drunk >= 100;
+  if(death) sh.hp = 0;
+  let note = `${c.icon} Использовано: ${name}.` + (parts.length ? ` ${parts.join(", ")}.` : "");
+  if(death) note += " ☠ Герой умер от алкогольного отравления!";
+  else if(c.drunk && settings.mechDrunk !== false) note += ` Стадия: ${drunkStageName(sh.drunk)}.`;
+  putSave(s);
+  saveSysNote(note);
 }
 function curSave(){ return currentSaveId ? getSave(currentSaveId) : null; }
 function saveSysNote(text){
@@ -1078,9 +1201,15 @@ function renderSheet(save){
   sh.inventory.forEach(it=>{
     const ch = document.createElement("span"); ch.className = "invchip";
     const lb = document.createElement("span"); lb.textContent = it;
+    const cons = consumableFor(it);
+    let uBtn = null;
+    if(cons){
+      uBtn = document.createElement("button"); uBtn.type = "button"; uBtn.textContent = cons.icon; uBtn.title = "Использовать: " + it;
+      uBtn.addEventListener("click", ()=>useConsumable(it));
+    }
     const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = "Убрать предмет";
     x.addEventListener("click", ()=>removeItem(it));
-    ch.appendChild(lb); ch.appendChild(x); inv.appendChild(ch);
+    ch.appendChild(lb); if(uBtn) ch.appendChild(uBtn); ch.appendChild(x); inv.appendChild(ch);
   });
   (sh.gear||[]).forEach((g, idx)=>{
     const ch = document.createElement("span"); ch.className = "invchip";
@@ -1095,6 +1224,11 @@ function renderSheet(save){
   if(bns.armor>0) bparts.push("🛡 броня +" + bns.armor);
   if(bns.luck>0) bparts.push("🍀 удача +" + bns.luck);
   $("sheetBuffs").textContent = bparts.length ? "Бафы снаряжения: " + bparts.join(" · ") : "";
+  const sparts = [];
+  if(settings.mechSatiety!==false) sparts.push(`🍞 Сытость ${sh.satiety}`);
+  if(settings.mechThirst!==false) sparts.push(`💧 Вода ${sh.thirst}`);
+  if(settings.mechDrunk!==false) sparts.push(`🍺 ${drunkStageName(sh.drunk)} (${sh.drunk})`);
+  $("sheetSurvival").textContent = sparts.join(" · ");
   const inp = document.createElement("input");
   inp.type = "text"; inp.placeholder = "Добавить предмет…";
   inp.style.cssText = "width:130px;padding:4px 8px;border-radius:999px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:12px";
@@ -1197,7 +1331,8 @@ function rollBonusFor(save, text){
   let total = b.luck;
   if(kind==="attack") total += b.weapon;
   else if(kind==="defense") total += b.armor;
-  return Math.min(8, total);
+  if(settings.mechDrunk!==false){ const dd = ensureSheet(save).drunk || 0; if(dd>=60) total -= 4; else if(dd>=30) total -= 2; }
+  return Math.max(-4, Math.min(8, total));
 }
 
 // честный кубик: криптографические случайные числа, отсев смещения
@@ -1317,6 +1452,18 @@ if(diceSel) diceSel.addEventListener("change", e=>{
   const labels = {always:"перед каждым действием", important:"только в важных моментах (бой, опасность, проверки); «!» в начале действия — принудительный бросок", off:"выключен — бросков не будет"};
   appendSys(`🎲 Кубик d20: ${labels[settings.diceMode] || settings.diceMode}.`);
 });
+[["setMechSatiety","mechSatiety","🍞 Сытость"],["setMechThirst","mechThirst","💧 Жажда"],["setMechDrunk","mechDrunk","🍺 Алкоголь"]].forEach(([id,key,label])=>{
+  const el = $(id);
+  if(el) el.addEventListener("change", e=>{
+    settings[key] = e.target.checked; persistSettings();
+    if(currentSaveId) appendSys(`${label}: ${e.target.checked ? "включено" : "выключено"}.`);
+  });
+});
+const goldModeSel = $("setStartGoldMode");
+if(goldModeSel) goldModeSel.addEventListener("change", e=>{
+  const inp = $("setStartGoldCustom");
+  if(inp) inp.disabled = e.target.value !== "custom";
+});
 
 // ---------- оверлей (магазин / мини-игры / настолки) ----------
 function openOverlay(title){
@@ -1335,11 +1482,11 @@ $("overlay").addEventListener("click", e=>{ if(e.target.id==="overlay") closeOve
 
 // ---------- магазины ----------
 const SHOP_TYPES = {
-  grocery:{title:"Продуктовый магазин", items:[["Хлеб",3,"🍞"],["Молоко",4,"🥛"],["Сыр",6,"🧀"],["Яблоки",3,"🍎"],["Мясо вяленое",12,"🥩"],["Вино",15,"🍷"],["Мёд",8,"🍯"],["Яйца (дюжина)",5,"🥚"]]},
+  grocery:{title:"Продуктовый магазин", items:[["Хлеб",3,"🍞"],["Молоко",4,"🥛"],["Сыр",6,"🧀"],["Яблоки",3,"🍎"],["Мясо вяленое",12,"🥩"],["Вино",15,"🍷"],["Мёд",8,"🍯"],["Яйца (дюжина)",5,"🥚"],["Вода из ключа",1,"💧"],["Квас",3,"🥤"]]},
   weapon:{title:"Оружейная лавка", items:[["Кинжал",25,"🗡"],["Меч",60,"⚔"],["Лук",40,"🏹"],["Стрелы (20 шт)",10,"➶"],["Щит",45,"🛡"],["Топор",35,"🪓"]]},
   magic:{title:"Лавка чародея", items:[["Зелье лечения",20,"🧪"],["Свиток огня",30,"📜"],["Амулет удачи",50,"🔮"],["Руна силы",35,"🪬"],["Мана-зелье",18,"🔵"]]},
   inn:{title:"Постоялый двор", items:[["Комната на ночь",15,"🛏"],["Горячий ужин",8,"🍲"],["Ванна и прачечная",6,"🛁"],["Кружка эля",4,"🍺"]]},
-  market:{title:"Рыночный прилавок", items:[["Верёвка",7,"🪢"],["Факел",5,"🔥"],["Фонарь",22,"🏮"],["Карта местности",18,"🗺"],["Сухпаёк",9,"🍖"],["Отмычки",14,"🗝"]]},
+  market:{title:"Рыночный прилавок", items:[["Верёвка",7,"🪢"],["Факел",5,"🔥"],["Фонарь",22,"🏮"],["Карта местности",18,"🗺"],["Сухпаёк",9,"🍖"],["Отмычки",14,"🗝"],["Вода в бурдюке",2,"💧"]]},
   smithy:{title:"Кузница", items:[["Подковать коня",12,"🐴"],["Заточить клинок",10,"⚒"],["Цепь железная",16,"⛓"],["Инструменты",28,"🔨"]]},
   tech:{title:"Технолавка", items:[["Энергоячейка",20,"🔋"],["Нейрочип",85,"🧠"],["Платёжный чип",12,"💳"],["Стимулятор",25,"💉"],["Ремкомплект дрона",40,"🛠"]]}
 };
