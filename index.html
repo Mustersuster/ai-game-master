@@ -7,6 +7,9 @@
 <title>Мастер Историй — AI текстовая RPG</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Playfair+Display:wght@600;800&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=Marck+Script&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#0c1a16; --panel:#14281f; --panel2:#1a3328; --line:#2b4a3a;
@@ -178,6 +181,12 @@
     <label for="inRole">Роль / класс (свободный текст)</label>
     <input type="text" id="inRole" placeholder="Следопыт, хакер, капитан звездолёта…" maxlength="80">
     <div class="presetrow" id="rolePresets"></div>
+    <div id="traitRow">
+      <label for="inTrait">Черта характера</label>
+      <input type="text" id="inTrait" placeholder="Например: боится темноты, жадный до золота…" maxlength="80">
+      <button type="button" class="btn" id="btnRandChar" style="margin-top:8px">🎲 Случайный герой</button>
+    </div>
+    <div class="presetrow" id="campaignPresets"></div>
 
     <label for="inGenre">Жанр / мир</label>
     <select id="inGenre">
@@ -238,6 +247,11 @@
       <button class="iconbtn" id="btnBoardOpen" title="Шахматы, шашки, крестики-нолики">♟ Настольная игра</button>
       <button class="iconbtn" id="btnMiniOpen" title="Мини-игра прямо сейчас">🎮 Мини-игра</button>
       <button class="iconbtn" id="btnInvTab" title="Инвентарь: все предметы">🎒 Инвентарь (0)</button>
+      <button class="iconbtn" id="btnBook" title="Экспорт истории книгой (HTML/TXT)">📖 Книга</button>
+      <button class="iconbtn" id="btnStats" title="Статистика партии">📊 Статистика</button>
+      <button class="iconbtn" id="btnNPC" title="Карточки персонажей">👥 NPC</button>
+      <button class="iconbtn" id="btnQuests" title="Журнал квестов">📜 Квесты</button>
+      <button class="iconbtn" id="btnMap" title="Карта мира">🗺 Карта</button>
     </div>
   </div>
   <div id="log"></div>
@@ -345,6 +359,28 @@
     </div>
 
     <div class="panel">
+      <h3 style="margin:0 0 6px">🆕 Новые механики (можно выключать)</h3>
+      <div class="checkrow"><input type="checkbox" id="setMechTTS" checked><label for="setMechTTS" style="margin:0">🔊 Кнопка «слушать» у сообщений ведущего (голос браузера)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechBook" checked><label for="setMechBook" style="margin:0">📖 Экспорт истории книгой (HTML/TXT)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechStats" checked><label for="setMechStats" style="margin:0">📊 Кнопка статистики партии</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechCharGen" checked><label for="setMechCharGen" style="margin:0">🎲 Генератор случайного героя и готовые кампании</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechNPC" checked><label for="setMechNPC" style="margin:0">👥 Карточки NPC (в отдельной вкладке)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechQuests" checked><label for="setMechQuests" style="margin:0">📜 Журнал квестов</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechMap" checked><label for="setMechMap" style="margin:0">🗺 Карта мира и континентов</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechFonts" checked><label for="setMechFonts" style="margin:0">🔤 Выбор шрифта текста</label></div>
+      <div id="fontSetRow"><label>Шрифт текста
+        <select id="setFont">
+          <option value="">Системный</option>
+          <option value="Cormorant Garamond">Cormorant Garamond — книжный</option>
+          <option value="Playfair Display">Playfair Display — заголовки</option>
+          <option value="PT Serif">PT Serif — обычный</option>
+          <option value="Marck Script">Marck Script — рукописный</option>
+        </select>
+      </label></div>
+      <div class="hint">Выключенные механики прячут свои кнопки и не попадают в промт ведущего. Работают прямо во время игры (⚙).</div>
+    </div>
+
+    <div class="panel">
       <h3 style="margin:0 0 6px">✒ Свои промты и описание мира</h3>
       <label for="setWorldExtra">Описание мира / правил (добавляется к любому приключению)</label>
       <textarea id="setWorldExtra" rows="3" placeholder="Например: мир — пост-апокалипсис, магии нет, только технологии; деньги — крышки от бутылок…"></textarea>
@@ -404,7 +440,7 @@ let catalogCache = null; // id -> {name, free, price}
 function loadSettings(){
   const defaults = {provider:"openrouter", apiKey:"", model:"", customUrl:"",
     summarize:true, summThreshold:30,
-    diceEnabled:true, diceMode:"always", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true, mechSatiety:true, mechThirst:true, mechDrunk:true, startGoldMode:"normal", startGoldCustom:50,
+    diceEnabled:true, diceMode:"always", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true, mechSatiety:true, mechThirst:true, mechDrunk:true, mechTTS:true, mechBook:true, mechStats:true, mechCharGen:true, mechNPC:true, mechQuests:true, mechMap:true, mechFonts:true, fontName:"", startGoldMode:"normal", startGoldCustom:50,
     customPrompt:"", worldExtra:""};
   try{
     const s = Object.assign({}, defaults, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
@@ -414,6 +450,15 @@ function loadSettings(){
     if(s.mechSatiety === undefined) s.mechSatiety = true;
     if(s.mechThirst === undefined) s.mechThirst = true;
     if(s.mechDrunk === undefined) s.mechDrunk = true;
+    if(s.mechTTS === undefined) s.mechTTS = true;
+    if(s.mechBook === undefined) s.mechBook = true;
+    if(s.mechStats === undefined) s.mechStats = true;
+    if(s.mechCharGen === undefined) s.mechCharGen = true;
+    if(s.mechNPC === undefined) s.mechNPC = true;
+    if(s.mechQuests === undefined) s.mechQuests = true;
+    if(s.mechMap === undefined) s.mechMap = true;
+    if(s.mechFonts === undefined) s.mechFonts = true;
+    if(typeof s.fontName !== "string") s.fontName = "";
     if(!["poor","normal","rich","tycoon","custom"].includes(s.startGoldMode)) s.startGoldMode = "normal";
     const sgNum = Number(s.startGoldCustom);
     s.startGoldCustom = (isFinite(sgNum) && sgNum >= 0) ? Math.floor(sgNum) : 50;
@@ -503,6 +548,38 @@ function fillRolePresets(){
     row.appendChild(b);
   }
 }
+const CHAR_NAMES = ["Артём","Милана","Рейн","Сара","Томас","Эльза","Глеб","Вера","Оскар","Ника","Дориан","Мира","Кай","Лада","Робин","Таисия","Эрик","Соня","Фёдор","Ингрид","Марк","Злата","Олег","Нора"];
+const CHAR_TRAITS = ["боится темноты","жадный до золота","вечно опаздывает","не доверяет магии","говорит правду в лицо","коллекционирует странные безделушки","панически боится пауков","никогда не снимает шляпу","помешан на чистоте","считает себя главным героем","боится собственной тени","обожает споры","молчун — но сюрприз","верит каждой сплетне","носит с собой ложку на все случаи","смеётся невпопад"];
+function pickRnd(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+const btnRandEl = $("btnRandChar");
+if(btnRandEl) btnRandEl.addEventListener("click", ()=>{
+  $("inName").value = pickRnd(CHAR_NAMES);
+  $("inRole").value = pickRnd(ROLE_PRESETS);
+  const ti = $("inTrait"); if(ti) ti.value = pickRnd(CHAR_TRAITS);
+});
+const CAMPAIGNS = [
+  {label:"⚔ Тёмное фэнтези", genre:"fantasy", customWorld:"Мрачное королевство, где магия запрещена, а старый король мёртв", tone:"dark", difficulty:"hard", role:"Рыцарь", trait:"Не доверяет магии"},
+  {label:"🚀 Дальний космос", genre:"space", customWorld:"", tone:"standard", difficulty:"standard", role:"Капитан звездолёта", trait:"Никогда не покидает корабль без бластера"},
+  {label:"🕵 Детектив нуар", genre:"custom", customWorld:"Дождливый город 1940-х: коррупция, джаз и пропавший клиент", tone:"standard", difficulty:"hard", role:"Детектив", trait:"Видит ложь быстрее, чем факты"},
+  {label:"🏴 Пиратское приключение", genre:"adventure", customWorld:"", tone:"standard", difficulty:"standard", role:"Пират", trait:"Морская болезнь в шторм — позор для капитана"},
+  {label:"🧙 Академия магии", genre:"fantasy", customWorld:"", tone:"light", difficulty:"easy", role:"Маг", trait:"Вечно опаздывает на занятия"}
+];
+(function buildCampaigns(){
+  const box = $("campaignPresets"); if(!box){ applyMechVisibility(); return; }
+  for(const p of CAMPAIGNS){
+    const b = document.createElement("button"); b.type = "button"; b.textContent = p.label;
+    b.addEventListener("click", ()=>{
+      $("inGenre").value = p.genre;
+      $("inCustomWorld").value = p.customWorld || "";
+      $("inCustomWorld").classList.toggle("hidden", p.genre !== "custom");
+      $("inTone").value = p.tone; $("inDifficulty").value = p.difficulty;
+      $("inRole").value = p.role;
+      const ti = $("inTrait"); if(ti) ti.value = p.trait || "";
+    });
+    box.appendChild(b);
+  }
+  applyMechVisibility();
+})();
 $("inGenre").addEventListener("change", e => {
   $("inCustomWorld").classList.toggle("hidden", e.target.value !== "custom");
 });
@@ -515,12 +592,13 @@ $("btnStartGame").addEventListener("click", async () => {
     customWorld: $("inCustomWorld").value.trim(),
     tone: $("inTone").value,
     difficulty: $("inDifficulty").value,
-    lang: $("inLang").value
+    lang: $("inLang").value,
+    trait: ($("inTrait") ? $("inTrait").value.trim() : "")
   };
   if(!char.name && !char.role){ alert("Дай герою хотя бы имя или роль."); return; }
   if(!char.name) char.name = char.role;
   char.worldNote = "";
-  const save = {id:uid(), char, messages:[], summary:"", sheet:{hp:20,maxHp:20,gold:resolvedStartGold(settings),inventory:[],satiety:75,thirst:75,drunk:0}, sinceMinigame:0, createdAt:Date.now(), updatedAt:Date.now()};
+  const save = {id:uid(), char, messages:[], summary:"", stats:{crits:0,fumbles:0,goldEarned:0,turns:0,deaths:0}, npcs:[], quests:[], location:"", sheet:{hp:20,maxHp:20,gold:resolvedStartGold(settings),inventory:[],satiety:75,thirst:75,drunk:0}, sinceMinigame:0, createdAt:Date.now(), updatedAt:Date.now()};
   putSave(save);
   openSave(save.id);
   if(busy) return;
@@ -536,6 +614,8 @@ function openSave(id){
   $("gameTitle").textContent = `${s.char.name} · ${genreLabel(s.char.genre)}`;
   renderLog(s);
   renderSheet(s);
+  applyMechVisibility();
+  applyFont();
   showScreen("game");
   startMusicIfEnabled();
 }
@@ -567,6 +647,22 @@ function appendMsg(kind, text, meta){
     div.appendChild(u);
   } else if(kind==="gm" && meta && meta.mood){
     const u = document.createElement("span"); u.className="usage"; u.textContent = "настроение: "+meta.mood; div.appendChild(u);
+  }
+  if(kind === "gm" && settings.mechTTS !== false){
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "small"; b.textContent = "🔊 Слушать"; b.style.marginTop = "6px";
+    b.addEventListener("click", ()=>{
+      try{
+        if(!("speechSynthesis" in window)) return;
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const v = speechSynthesis.getVoices().find(vv => vv.lang && vv.lang.toLowerCase().startsWith("ru"));
+        if(v){ u.voice = v; u.lang = v.lang; } else u.lang = "ru-RU";
+        u.rate = 1;
+        speechSynthesis.speak(u);
+      }catch(e){}
+    });
+    div.appendChild(b);
   }
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
@@ -613,13 +709,17 @@ async function sendAction(rawText){
   let forceRoll = false;
   if(text.startsWith("!")){ forceRoll = true; text = text.slice(1).trim(); }
   if(!text) return;
+  const hpBeforeDecay = save.sheet.hp;
+  save.stats.turns = (save.stats.turns || 0) + 1;
   save.sheetBefore = JSON.parse(JSON.stringify(save.sheet));
   applySurvivalDecay(save);
+  noteDeathIf(save, hpBeforeDecay);
   const msg = {r:"u", t:text};
   const mode = diceModeNow();
   const needRoll = mode !== "off" && (mode === "always" || forceRoll || isImportantAction(text));
   if(needRoll){
     msg.roll = rollD20();
+    ensureSheet(save); if(msg.roll === 20) save.stats.crits++; if(msg.roll === 1) save.stats.fumbles++;
     msg.bonus = rollBonusFor(save, text);
     if(msg.bonus!==0) msg.rollTotal = msg.roll + msg.bonus;
     appendSys(`🎲 Честный бросок d20: ${msg.roll}` + (msg.bonus>0 ? ` + бонус снаряжения +${msg.bonus} = ${msg.rollTotal}` : msg.bonus<0 ? ` + штраф опьянения ${msg.bonus} = ${msg.rollTotal}` : "") + (msg.roll===20 ? " — крит! 💥" : msg.roll===1 ? " — провал! ☠" : ""));
@@ -699,10 +799,23 @@ function buildSystem(save){
   "state":{"hp":число(новое HP после сцены),"gold":число(новое золото после сцены),"addItem":"предмет, который герой получил","removeItem":"предмет, который герой потратил/отдал","addGear":{"name":"название снаряжения с качеством, напр. Стальной меч","slot":"weapon|armor|accessory","bonus":число 1-7 — бонус к броскам d20}},
   "shop":{"type":"grocery|weapon|magic|inn|market|smithy|tech|clothes|jewelry"} — ТОЛЬКО если герой СЕЙЧАС физически находится в магазине/у прилавка в текущей сцене и может покупать (укажи тип); НЕ указывай, если магазин/лавка/таверна лишь упомянуты, герой проходит мимо, идёт туда или уже ушёл,
   "minigame":{"type":"clicks|reaction|sequence"} — иногда (не каждый ход), когда уместна маленькая интерактивная задача для игрока.`;
+  if(settings.mechQuests!==false) sys += '\n- Если игрок принимает задание, добавь в state: "addQuest":{"title":"...","goal":"...","reward":"..."}. Когда задание выполнено/провалено — "updateQuest":{"title":"...","status":"done"} (статусы: active/done/failed).';
+  if(settings.mechNPC!==false) sys += '\n- Если появляется важный персонаж или отношения меняются, укажи в state: "npc":{"name":"...","role":"...","attitude":"friend|enemy|neutral","note":"..."} (можно массив "npcs":[...]).';
+  if(settings.mechMap!==false) sys += '\n- Когда герой перемещается, всегда указывай в state: "place":"Город, регион, континент" (континенты: Европа, Азия, Африка, Северная Америка, Южная Америка).';
   const sh = ensureSheet(save);
   const bnsNow = sheetBonuses(save);
   const gearListNow = (sh.gear||[]).map(g => `${g.name} (+${g.bonus})`).join(", ");
   sys += `\n\nЛист персонажа (текущее состояние, учитывай его): HP ${sh.hp}/${sh.maxHp}, золото: ${sh.gold}, инвентарь: ${sh.inventory.length ? sh.inventory.join(", ") : "пусто"}${gearListNow ? `, снаряжение с бонусами: ${gearListNow}` : ""}. Суммарные бафы снаряжения: оружие +${bnsNow.weapon||0}, броня +${bnsNow.armor||0}, удача +${bnsNow.luck||0}. Код клиента САМ прибавляет эти бонусы к броскам d20 (оружие — к атакам, броня — к защите и опасным действиям, удача — к любым важным проверкам), поэтому силу снаряжения учитывай в narration качественно. Иногда, когда уместно по сюжету (победа над врагом, находка, покупка у мастера), выдавай герою новое снаряжение: через state.addItem называй его по-русски с типом и качеством ('Стальной меч', 'Зачарованные доспехи', 'Амулет удачи') — код сам определит бонус по названию, — или напрямую через state.addGear {"name":"...","slot":"weapon|armor|accessory","bonus":1-7}. Сытость: ${sh.satiety}/100, жажда (вода в организме): ${sh.thirst}/100, опьянение: ${sh.drunk}/100 — ${drunkStageName(sh.drunk)}. Учитывай в narration: при сытости или воде 0 герой голодает/сохнет и слабеет вплоть до смерти; опьянение 100 — смерть от алкогольного отравления. Если в сцене герой получает или тратит предметы, золото или здоровье — обязательно укажи это в поле state.`;
+  if(c.trait && c.trait.trim()) sys += `\nЧерта героя: ${c.trait}. Учитывай её в описании и последствиях.`;
+  if(settings.mechNPC !== false && save.npcs && save.npcs.length){
+    const attRu = {friend:"друг", enemy:"враг", neutral:"нейтрал"};
+    sys += `\n- Персонажи и отношения к герою:\n` + save.npcs.map(n => `- ${n.name} (${n.role || "—"}, отношение: ${attRu[n.attitude] || "нейтрал"}${n.note ? "; " + n.note : ""})`).join("\n") + `\nДрузья помогают и могут давать скидки, враги вредят и отказывают, нейтралы — по ситуации. Цены и помощь NPC должны зависеть от отношения.`;
+  }
+  if(settings.mechQuests !== false && save.quests && save.quests.length){
+    const aq = save.quests.filter(q => q.status === "active");
+    if(aq.length) sys += `\n- Активные задания:\n` + aq.map(q => `- ${q.title}${q.goal ? ": " + q.goal : ""}${q.reward ? " (награда: " + q.reward + ")" : ""}`).join("\n");
+  }
+  if(settings.mechMap !== false && save.location) sys += `\n- Сейчас герой находится: ${save.location}. Веди повествование из этого места и обновляй place при переходах.`;
   if(settings.worldExtra && settings.worldExtra.trim()) sys += `\n\nДополнительное описание мира и правила от игрока (приоритетно):\n${settings.worldExtra.trim()}`;
   if(c.worldNote && c.worldNote.trim()) sys += `\n\nОписание именно этого приключения от игрока:\n${c.worldNote.trim()}`;
   if(settings.customPrompt && settings.customPrompt.trim()) sys += `\n\nОсобые инструкции игрока к тебе (выполняй их поверх обычных, но JSON-формат ответа сохраняй):\n${settings.customPrompt.trim()}`;
@@ -973,9 +1086,18 @@ function syncSettingsUI(){
   $("setMechSatiety").checked = settings.mechSatiety !== false;
   $("setMechThirst").checked = settings.mechThirst !== false;
   $("setMechDrunk").checked = settings.mechDrunk !== false;
+  $("setMechTTS").checked = settings.mechTTS !== false;
+  $("setMechBook").checked = settings.mechBook !== false;
+  $("setMechStats").checked = settings.mechStats !== false;
+  $("setMechCharGen").checked = settings.mechCharGen !== false;
+  $("setMechNPC").checked = settings.mechNPC !== false;
+  $("setMechQuests").checked = settings.mechQuests !== false;
+  $("setMechMap").checked = settings.mechMap !== false;
+  $("setMechFonts").checked = settings.mechFonts !== false;
   $("setStartGoldMode").value = settings.startGoldMode || "normal";
   $("setStartGoldCustom").value = settings.startGoldCustom ?? 50;
   $("setStartGoldCustom").disabled = (settings.startGoldMode !== "custom");
+  const sfEl = $("setFont"); if(sfEl) sfEl.value = settings.fontName || "";
   $("setWorldExtra").value = settings.worldExtra || "";
   $("setCustomPrompt").value = settings.customPrompt || "";
   const sv = getSave(currentSaveId);
@@ -1001,14 +1123,25 @@ function readSettingsUI(){
   settings.mechSatiety = $("setMechSatiety").checked;
   settings.mechThirst = $("setMechThirst").checked;
   settings.mechDrunk = $("setMechDrunk").checked;
+  settings.mechTTS = $("setMechTTS").checked;
+  settings.mechBook = $("setMechBook").checked;
+  settings.mechStats = $("setMechStats").checked;
+  settings.mechCharGen = $("setMechCharGen").checked;
+  settings.mechNPC = $("setMechNPC").checked;
+  settings.mechQuests = $("setMechQuests").checked;
+  settings.mechMap = $("setMechMap").checked;
+  settings.mechFonts = $("setMechFonts").checked;
   settings.startGoldMode = $("setStartGoldMode").value;
   const scg2 = parseInt($("setStartGoldCustom").value, 10);
   settings.startGoldCustom = (isFinite(scg2) && scg2>=0) ? scg2 : 50;
+  settings.fontName = $("setFont") ? $("setFont").value : "";
   settings.worldExtra = $("setWorldExtra").value;
   settings.customPrompt = $("setCustomPrompt").value;
   const sv = getSave(currentSaveId);
   if(sv){ sv.char.worldNote = $("setSaveWorldNote").value; sv.updatedAt = Date.now(); putSave(sv); }
   applyMusicSettings();
+  applyFont();
+  applyMechVisibility();
 }
 function onProviderChange(){
   const p = $("setProvider").value;
@@ -1130,7 +1263,36 @@ function ensureSheet(save){
   save.sheet.thirst = Math.max(0, Math.min(100, save.sheet.thirst));
   save.sheet.drunk = Math.max(0, Math.min(100, save.sheet.drunk));
   if(typeof save.sinceMinigame!=="number") save.sinceMinigame = 0;
+  if(!save.stats || typeof save.stats !== "object") save.stats = {crits:0, fumbles:0, goldEarned:0, turns:0, deaths:0};
+  for(const k of ["crits","fumbles","goldEarned","turns","deaths"]) save.stats[k] = Math.max(0, Math.floor(Number(save.stats[k]) || 0));
+  if(!Array.isArray(save.npcs)) save.npcs = [];
+  if(!Array.isArray(save.quests)) save.quests = [];
+  if(typeof save.location !== "string") save.location = "";
+  if(save.char && typeof save.char.trait !== "string") save.char.trait = "";
   return save.sheet;
+}
+function applyFont(){
+  const ff = (settings.mechFonts !== false && settings.fontName) ? ("'" + settings.fontName + "', Georgia, serif") : "";
+  document.body.style.fontFamily = ff;
+}
+function applyMechVisibility(){
+  function setDisp(id, on){ const el = $(id); if(el) el.style.display = on ? "" : "none"; }
+  setDisp("btnBook", settings.mechBook !== false);
+  setDisp("btnStats", settings.mechStats !== false);
+  setDisp("btnNPC", settings.mechNPC !== false);
+  setDisp("btnQuests", settings.mechQuests !== false);
+  setDisp("btnMap", settings.mechMap !== false);
+  setDisp("traitRow", settings.mechCharGen !== false);
+  setDisp("campaignPresets", settings.mechCharGen !== false);
+  setDisp("fontSetRow", settings.mechFonts !== false);
+  applyFont();
+}
+function noteDeathIf(save, beforeHp){
+  const sh = ensureSheet(save);
+  if(beforeHp > 0 && sh.hp <= 0){
+    if(!save.stats || typeof save.stats !== "object") save.stats = {crits:0, fumbles:0, goldEarned:0, turns:0, deaths:0};
+    save.stats.deaths = (save.stats.deaths || 0) + 1;
+  }
 }
 function drunkStageName(d){
   d = Number(d) || 0;
@@ -1157,6 +1319,7 @@ function consumableFor(name){
 }
 function applySurvivalDecay(save){
   const sh = ensureSheet(save);
+  const hpBeforeDecay2 = sh.hp;
   if(settings.mechSatiety !== false){
     sh.satiety = Math.max(0, sh.satiety - 3);
     if(sh.satiety === 0){ sh.hp = Math.max(0, sh.hp - 1); appendSys("🍞 Голод! Герой слабеет (-1 HP). Съешь что-нибудь."); }
@@ -1168,12 +1331,14 @@ function applySurvivalDecay(save){
   if(settings.mechDrunk !== false){
     sh.drunk = Math.max(0, sh.drunk - 4);
   }
+  noteDeathIf(save, hpBeforeDecay2);
 }
 function useConsumable(name){
   const s = curSave(); if(!s) return;
   const sh = ensureSheet(s);
   const idx = sh.inventory.indexOf(name);
   if(idx < 0) return;
+  const hpBeforeUse = sh.hp;
   const c = consumableFor(name);
   if(!c) return;
   sh.inventory.splice(idx, 1);
@@ -1193,13 +1358,14 @@ function useConsumable(name){
   }
   const death = settings.mechDrunk !== false && sh.drunk >= 100;
   if(death) sh.hp = 0;
+  if(death && hpBeforeUse > 0){ ensureSheet(s); s.stats.deaths = (s.stats.deaths||0) + 1; }
   let note = `${c.icon} Использовано: ${name}.` + (parts.length ? ` ${parts.join(", ")}.` : "");
   if(death) note += " ☠ Герой умер от алкогольного отравления!";
   else if(c.drunk && settings.mechDrunk !== false) note += ` Стадия: ${drunkStageName(sh.drunk)}.`;
   putSave(s);
   saveSysNote(note);
 }
-function curSave(){ return currentSaveId ? getSave(currentSaveId) : null; }
+function curSave(){ return currentSaveId!=null ? getSave(currentSaveId) : null; }
 function saveSysNote(text){
   const save = curSave(); if(!save) return;
   ensureSheet(save);
@@ -1277,6 +1443,7 @@ function addGold(delta){
   const sh = ensureSheet(save);
   const before = sh.gold;
   sh.gold = Math.max(0, sh.gold + Math.floor(delta||0));
+  if(sh.gold > before){ ensureSheet(save); save.stats.goldEarned += sh.gold - before; }
   sheetChanged(save);
   return sh.gold !== before;
 }
@@ -1289,8 +1456,9 @@ function heal(delta){
 function applyGMState(save, st){
   if(!st || typeof st!=="object") return;
   const sh = ensureSheet(save);
+  const oldHp = sh.hp, oldGold = sh.gold;
   if(typeof st.hp==="number" && isFinite(st.hp)) sh.hp = Math.max(0, Math.min(sh.maxHp, Math.round(st.hp)));
-  if(typeof st.gold==="number" && isFinite(st.gold)) sh.gold = Math.max(0, Math.floor(st.gold));
+  if(typeof st.gold==="number" && isFinite(st.gold)){ const newGold = Math.max(0, Math.floor(st.gold)); if(newGold > oldGold){ ensureSheet(save); save.stats.goldEarned += newGold - oldGold; } sh.gold = newGold; }
   if(typeof st.addItem==="string" && st.addItem.trim()) sh.inventory.push(st.addItem.trim().slice(0,60));
   if(typeof st.removeItem==="string" && st.removeItem.trim()){
     const i = sh.inventory.indexOf(st.removeItem.trim());
@@ -1306,6 +1474,37 @@ function applyGMState(save, st){
       sh.gear.push({name:gname, slot:gslot, bonus:gbonus});
     }
   }
+  if(settings.mechQuests !== false){
+    if(st.addQuest && typeof st.addQuest==="object"){
+      const qt = String(st.addQuest.title||"").trim().slice(0,80);
+      if(qt && !save.quests.some(q => String(q.title||"").toLowerCase() === qt.toLowerCase())) save.quests.push({title:qt, goal:String(st.addQuest.goal||"").trim().slice(0,200), reward:String(st.addQuest.reward||"").trim().slice(0,120), status:"active"});
+    }
+    if(st.updateQuest && typeof st.updateQuest==="object"){
+      const qt2 = String(st.updateQuest.title||"").trim().toLowerCase();
+      if(qt2 && ["active","done","failed"].includes(st.updateQuest.status)){
+        const q = save.quests.find(x => String(x.title||"").toLowerCase() === qt2);
+        if(q) q.status = st.updateQuest.status;
+      }
+    }
+  }
+  if(settings.mechNPC !== false){
+    let list = null;
+    if(Array.isArray(st.npcs)) list = st.npcs;
+    else if(st.npc && typeof st.npc==="object") list = [st.npc];
+    if(list){
+      for(const raw of list){
+        if(!raw || typeof raw!=="object") continue;
+        const nm = String(raw.name||"").trim().slice(0,40);
+        if(!nm) continue;
+        const att = ["friend","enemy","neutral"].includes(raw.attitude) ? raw.attitude : "neutral";
+        const rec = {name:nm, role:String(raw.role||"").trim().slice(0,60), attitude:att, note:String(raw.note||"").trim().slice(0,200)};
+        const ex = save.npcs.find(x => String(x.name||"").toLowerCase() === nm.toLowerCase());
+        if(ex) Object.assign(ex, rec); else save.npcs.push(rec);
+      }
+    }
+  }
+  if(settings.mechMap !== false && typeof st.place==="string" && st.place.trim()) save.location = st.place.trim().slice(0,80);
+  if(oldHp > 0 && sh.hp <= 0){ ensureSheet(save); save.stats.deaths = (save.stats.deaths||0) + 1; }
   save.updatedAt = Date.now(); putSave(save); renderSheet(save);
 }
 
@@ -1413,11 +1612,235 @@ function buildInvPanel(){
     r.appendChild(main); r.appendChild(x); body.appendChild(r);
   });
 }
+// ---------- статистика / книга / NPC / квесты / карта ----------
+function panelInput(placeholder, flex){
+  const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = placeholder || "";
+  inp.style.cssText = "flex:" + (flex || 1) + ";padding:7px 9px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:14px;min-width:0";
+  return inp;
+}
+function openStatsPanel(){
+  openOverlay("📊 Статистика партии");
+  const body = $("ovBody");
+  const s = curSave();
+  if(!s){ body.textContent = "Нет открытого героя."; return; }
+  ensureSheet(s);
+  const stats = s.stats;
+  const sh = s.sheet;
+  const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = "Итоги этой истории:"; body.appendChild(hint);
+  const rows = [
+    ["Ходов сыграно (дней)", stats.turns],
+    ["Критические успехи (20)", stats.crits],
+    ["Критические провалы (1)", stats.fumbles],
+    ["Золота заработано", stats.goldEarned + " 💰"],
+    ["Смертей", stats.deaths],
+    ["Сейчас: HP / золото", `${sh.hp}/${sh.maxHp} · ${sh.gold} 💰`]
+  ];
+  if(s.location) rows.push(["Сейчас находится", s.location]);
+  for(const [k, v] of rows){
+    const r = document.createElement("div"); r.className = "shopitem";
+    const a = document.createElement("span"); a.textContent = k;
+    const b = document.createElement("b"); b.textContent = String(v);
+    r.appendChild(a); r.appendChild(b); body.appendChild(r);
+  }
+}
+function downloadBook(fmt){
+  const s = curSave(); if(!s) return;
+  ensureSheet(s);
+  const c = s.char || {};
+  const title = (c.name || "История") + " — Мастер Историй";
+  const statsLines = [];
+  if(settings.mechStats !== false && s.stats) statsLines.push(`Ходов: ${s.stats.turns} · Критов: ${s.stats.crits} · Провалов: ${s.stats.fumbles} · Заработано золота: ${s.stats.goldEarned} · Смертей: ${s.stats.deaths}`);
+  const meta = [`Герой: ${c.name || "—"}`, c.role ? `Роль: ${c.role}` : "", c.trait ? `Черта: ${c.trait}` : "", `Жанр: ${c.genre || "—"}`, `Дата: ${new Date().toLocaleString("ru-RU")}`].filter(Boolean).join("\n");
+  let blob;
+  if(fmt === "html"){
+    let h = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Georgia,serif;max-width:720px;margin:40px auto;padding:0 20px 60px;line-height:1.65;background:#fdf8ee;color:#241a10}h1{text-align:center}.meta{white-space:pre-line;color:#6b5636;text-align:center;margin-bottom:30px}.you{background:#e9f2e6;border-left:4px solid #3fae7a;padding:8px 14px;border-radius:6px}.sys{color:#8a7a5c;font-style:italic;text-align:center}p{margin:0 0 14px}</style></head><body><h1>${esc(title)}</h1><div class="meta">${esc(meta)}${statsLines.length ? "\n" + esc(statsLines.join("\n")) : ""}</div>`;
+    for(const m of (s.messages || [])){
+      const t = String(m.t || "");
+      if(m.r === "u") h += `<p class="you"><b>Вы:</b> ${esc(t)}</p>`;
+      else if(m.r === "s") h += `<p class="sys">${esc(t)}</p>`;
+      else if(m.r === "g") for(const p of t.split("\n\n")) if(p.trim()) h += `<p>${esc(p.trim())}</p>`;
+    }
+    h += "</body></html>";
+    blob = new Blob([h], {type: "text/html;charset=utf-8"});
+  } else {
+    let txt = title + "\n" + "=".repeat(Math.min(60, title.length)) + "\n\n" + meta + (statsLines.length ? "\n" + statsLines.join("\n") : "") + "\n\n";
+    for(const m of (s.messages || [])){
+      const t = String(m.t || "");
+      if(m.r === "u") txt += `Вы: ${t}\n\n`;
+      else if(m.r === "s") txt += `[${t}]\n\n`;
+      else if(m.r === "g") txt += t + "\n\n";
+    }
+    blob = new Blob([txt], {type: "text/plain;charset=utf-8"});
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${(c.name || "story").replace(/[^\wа-яёА-ЯЁ-]+/gi, "_")}.${fmt}`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+function openBookPanel(){
+  openOverlay("📖 Экспорт книги");
+  const body = $("ovBody");
+  const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = "История будет скачана красиво оформленной книгой: HTML — для чтения в браузере, TXT — обычным текстом."; body.appendChild(hint);
+  const row = document.createElement("div"); row.className = "shopitem";
+  const bh = document.createElement("button"); bh.type = "button"; bh.className = "iconbtn"; bh.textContent = "📖 Скачать HTML"; bh.addEventListener("click", ()=>downloadBook("html"));
+  const bt = document.createElement("button"); bt.type = "button"; bt.className = "iconbtn"; bt.textContent = "📄 Скачать TXT"; bt.addEventListener("click", ()=>downloadBook("txt"));
+  row.appendChild(bh); row.appendChild(bt); body.appendChild(row);
+}
+function attBadge(att){
+  const b = document.createElement("span");
+  const conf = {friend: ["друг", "#3fae7a"], enemy: ["враг", "#e06c5a"], neutral: ["нейтрал", "#9db8a8"]}[att] || ["нейтрал", "#9db8a8"];
+  b.textContent = conf[0];
+  b.style.cssText = `border:1px solid ${conf[1]};color:${conf[1]};border-radius:999px;padding:1px 8px;font-size:12px;margin-left:8px`;
+  return b;
+}
+function openNPCPanel(){
+  openOverlay("👥 Персонажи");
+  const body = $("ovBody");
+  const s = curSave();
+  if(!s){ body.textContent = "Нет открытого героя."; return; }
+  ensureSheet(s);
+  const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = "Ведущий помнит этих персонажей и их отношение к тебе: друзья помогают и дают скидки, враги вредят и отказывают."; body.appendChild(hint);
+  if(!s.npcs.length){ const e = document.createElement("div"); e.className = "hint"; e.textContent = "Пока никого. Добавь первого персонажа ниже — или ведущий сам заведёт карточку через сюжет."; body.appendChild(e); }
+  s.npcs.forEach((n, idx)=>{
+    const r = document.createElement("div"); r.className = "shopitem";
+    const main = document.createElement("div"); main.style.cssText = "flex:1;min-width:0";
+    const nm = document.createElement("b"); nm.textContent = n.name; main.appendChild(nm); main.appendChild(attBadge(n.attitude));
+    const det = document.createElement("div"); det.style.cssText = "font-size:13px;color:var(--muted)"; det.textContent = [n.role, n.note].filter(Boolean).join(" · "); main.appendChild(det);
+    const x = document.createElement("button"); x.type = "button"; x.className = "iconbtn"; x.textContent = "×"; x.title = "Удалить персонажа";
+    x.addEventListener("click", ()=>{ const s2 = curSave(); if(s2){ ensureSheet(s2); s2.npcs.splice(idx, 1); s2.updatedAt = Date.now(); putSave(s2); } openNPCPanel(); });
+    r.appendChild(main); r.appendChild(x); body.appendChild(r);
+  });
+  const form = document.createElement("div"); form.className = "shopitem"; form.style.cssText = "flex-wrap:wrap;gap:8px";
+  const inpName = panelInput("Имя персонажа");
+  const inpRole = panelInput("Роль (торговец, капитан…)");
+  const selAtt = document.createElement("select");
+  selAtt.style.cssText = "padding:7px 9px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:14px";
+  for(const [v, l] of [["friend", "Друг"], ["enemy", "Враг"], ["neutral", "Нейтрал"]]){ const o = document.createElement("option"); o.value = v; o.textContent = l; selAtt.appendChild(o); }
+  const inpNote = panelInput("Заметка (необязательно)");
+  const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.className = "iconbtn"; addBtn.textContent = "＋ Добавить";
+  addBtn.addEventListener("click", ()=>{
+    const name = inpName.value.trim().slice(0, 40); if(!name){ inpName.focus(); return; }
+    const s2 = curSave(); if(!s2) return; ensureSheet(s2);
+    s2.npcs.push({name, role: inpRole.value.trim().slice(0, 60), attitude: selAtt.value, note: inpNote.value.trim().slice(0, 200)});
+    s2.updatedAt = Date.now(); putSave(s2); openNPCPanel();
+  });
+  form.appendChild(inpName); form.appendChild(inpRole); form.appendChild(selAtt); form.appendChild(inpNote); form.appendChild(addBtn);
+  body.appendChild(form);
+}
+function openQuestsPanel(){
+  openOverlay("📜 Журнал квестов");
+  const body = $("ovBody");
+  const s = curSave();
+  if(!s){ body.textContent = "Нет открытого героя."; return; }
+  ensureSheet(s);
+  const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = "Задания, которые ты обещал выполнить. Ведущий видит активные квесты и ведёт их через сюжет."; body.appendChild(hint);
+  if(!s.quests.length){ const e = document.createElement("div"); e.className = "hint"; e.textContent = "Пока пусто. Добавь задание сам или прими его в игре — ведущий запишет."; body.appendChild(e); }
+  s.quests.forEach((q, idx)=>{
+    const r = document.createElement("div"); r.className = "shopitem";
+    const main = document.createElement("div"); main.style.cssText = "flex:1;min-width:0";
+    const t = document.createElement("b"); t.textContent = q.title + (q.status !== "active" ? ` (${q.status === "done" ? "готово" : "провалено"})` : ""); main.appendChild(t);
+    const det = document.createElement("div"); det.style.cssText = "font-size:13px;color:var(--muted)"; det.textContent = [q.goal, q.reward ? "Награда: " + q.reward : ""].filter(Boolean).join(" · "); main.appendChild(det);
+    r.appendChild(main);
+    for(const [st, label] of [["active", "Активно"], ["done", "Готово"], ["failed", "Провалено"]]){
+      const b = document.createElement("button"); b.type = "button"; b.className = "iconbtn"; b.textContent = label; b.style.opacity = q.status === st ? "1" : "0.55";
+      b.addEventListener("click", ()=>{ const s2 = curSave(); if(s2){ ensureSheet(s2); const qq = s2.quests[idx]; if(qq){ qq.status = st; s2.updatedAt = Date.now(); putSave(s2); } } openQuestsPanel(); });
+      r.appendChild(b);
+    }
+    body.appendChild(r);
+  });
+  const form = document.createElement("div"); form.className = "shopitem"; form.style.cssText = "flex-wrap:wrap;gap:8px";
+  const inpTitle = panelInput("Заголовок задания");
+  const inpGoal = panelInput("Цель");
+  const inpReward = panelInput("Награда");
+  const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.className = "iconbtn"; addBtn.textContent = "＋ Добавить";
+  addBtn.addEventListener("click", ()=>{
+    const title = inpTitle.value.trim().slice(0, 80); if(!title){ inpTitle.focus(); return; }
+    const s2 = curSave(); if(!s2) return; ensureSheet(s2);
+    s2.quests.push({title, goal: inpGoal.value.trim().slice(0, 200), reward: inpReward.value.trim().slice(0, 120), status: "active"});
+    s2.updatedAt = Date.now(); putSave(s2); openQuestsPanel();
+  });
+  form.appendChild(inpTitle); form.appendChild(inpGoal); form.appendChild(inpReward); form.appendChild(addBtn);
+  body.appendChild(form);
+}
+const MAPS = [
+  {id:"world", label:"🌍 Мир", src:"https://commons.wikimedia.org/wiki/Special:FilePath/BlankMap-World.png?width=1600", cities:[["Москва",58,28,["москва","moscow"]],["Лондон",47,27,["лондон","london"]],["Париж",48,30,["париж","paris"]],["Берлин",51,28,["берлин","berlin"]],["Рим",52,34,["рим","rome"]],["Каир",57,42,["каир","cairo"]],["Пекин",78,35,["пекин","beijing"]],["Токио",87,38,["токио","tokyo"]],["Дели",68,48,["дели","delhi"]],["Нью-Йорк",22,35,["нью-йорк","нью йорк","new york"]],["Лос-Анджелес",12,40,["лос-анджелес","los angeles"]],["Сан-Паулу",34,68,["сан-паулу","sao paulo"]],["Сидней",88,72,["сидней","sydney"]]]},
+  {id:"europe", label:"Европа", src:"https://commons.wikimedia.org/wiki/Special:FilePath/BlankMap-Europe-v2.png?width=1600", cities:[["Лондон",20,28,["лондон","london"]],["Париж",25,42,["париж","paris"]],["Берлин",38,32,["берлин","berlin"]],["Мадрид",18,58,["мадрид","madrid"]],["Рим",42,55,["рим","rome"]],["Вена",45,45,["вена","vienna"]],["Варшава",50,38,["варшава","warsaw"]],["Прага",42,40,["прага","prague"]],["Стокгольм",38,18,["стокгольм","stockholm"]],["Афины",52,68,["афины","athens"]],["Москва",72,22,["москва","moscow"]],["Киев",62,42,["киев","kyiv"]]]},
+  {id:"africa", label:"Африка", src:"https://commons.wikimedia.org/wiki/Special:FilePath/Blank%20Map-Africa.svg?width=1600", cities:[["Каир",55,18,["каир","cairo"]],["Триполи",42,15,["триполи","tripoli"]],["Алжир",35,12,["алжир","algiers"]],["Лагос",38,48,["лагос","lagos"]],["Найроби",62,55,["найроби","nairobi"]],["Аддис-Абеба",66,42,["аддис","addis"]],["Кейптаун",48,88,["кейптаун","cape town"]],["Йоханнесбург",55,78,["йоханнесбург","johannesburg"]],["Хартум",58,32,["хартум","khartoum"]],["Тунис",40,10,["тунис","tunis"]]]},
+  {id:"asia", label:"Азия", src:"https://commons.wikimedia.org/wiki/Special:FilePath/Map%20of%20Asia.png?width=1600", cities:[["Москва",25,22,["москва","moscow"]],["Стамбул",30,40,["стамбул","istanbul"]],["Дубай",42,48,["дубай","dubai"]],["Тегеран",45,42,["тегеран","tehran"]],["Дели",55,55,["дели","delhi"]],["Мумбаи",50,62,["мумбаи","mumbai"]],["Бангкок",68,68,["бангкок","bangkok"]],["Джакарта",72,78,["джакарта","jakarta"]],["Пекин",72,32,["пекин","beijing"]],["Сеул",78,35,["сеул","seoul"]],["Токио",84,38,["токио","tokyo"]],["Улан-Батор",70,22,["улан-батор","ulaanbaatar"]]]},
+  {id:"namerica", label:"Сев. Америка", src:"https://commons.wikimedia.org/wiki/Special:FilePath/North%20America%20(orthographic%20projection).svg?width=1600", cities:[["Нью-Йорк",62,58,["нью-йорк","нью йорк","new york"]],["Лос-Анджелес",28,62,["лос-анджелес","los angeles"]],["Чикаго",48,52,["чикаго","chicago"]],["Торонто",58,42,["торонто","toronto"]],["Мехико",35,74,["мехико","mexico"]],["Гавана",52,72,["гавана","havana"]],["Ванкувер",22,38,["ванкувер","vancouver"]],["Даллас",42,68,["даллас","dallas"]]]},
+  {id:"samerica", label:"Юж. Америка", src:"https://commons.wikimedia.org/wiki/Special:FilePath/Blank%20map%20of%20South%20America.svg?width=1600", cities:[["Сан-Паулу",62,68,["сан-паулу","sao paulo"]],["Рио-де-Жанейро",66,72,["рио","rio"]],["Лима",22,48,["лима","lima"]],["Богота",28,32,["богота","bogota"]],["Каракас",38,28,["каракас","caracas"]],["Буэнос-Айрес",52,84,["буэнос","buenos aires"]],["Сантьяго",32,76,["сантьяго","santiago"]],["Ла-Пас",40,58,["ла-пас","la paz"]]]}
+];
+function openMapPanel(){
+  openOverlay("🗺 Карта мира");
+  const body = $("ovBody");
+  const s = curSave();
+  if(!s){ body.textContent = "Нет открытого героя."; return; }
+  ensureSheet(s);
+  const loc = (s.location || "").trim();
+  const locLower = loc.toLowerCase();
+  const wrap = document.createElement("div");
+  const tabs = document.createElement("div"); tabs.className = "sheetbtns"; tabs.style.cssText = "flex-wrap:wrap;gap:6px;margin-bottom:8px";
+  const mapBox = document.createElement("div"); mapBox.style.cssText = "position:relative";
+  const img = document.createElement("img"); img.alt = "Карта"; img.style.cssText = "width:100%;height:auto;display:block;border-radius:10px";
+  const labels = [];
+  const controls = document.createElement("div"); controls.className = "shopitem"; controls.style.cssText = "flex-wrap:wrap;gap:8px;margin-top:8px";
+  const fontSel = document.createElement("select");
+  fontSel.style.cssText = "padding:7px 9px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:14px";
+  for(const v of ["", "Cormorant Garamond", "Playfair Display", "PT Serif", "Marck Script"]){ const o = document.createElement("option"); o.value = v; o.textContent = v || "Системный шрифт"; if(v === (settings.fontName || "")) o.selected = true; fontSel.appendChild(o); }
+  const sizeRange = document.createElement("input"); sizeRange.type = "range"; sizeRange.min = "11"; sizeRange.max = "22"; sizeRange.value = "14";
+  const sizeVal = document.createElement("span"); sizeVal.textContent = "14px";
+  const applyLabels = ()=>{
+    for(const el of labels){
+      el.style.fontFamily = fontSel.value ? `'${fontSel.value}', Georgia, serif` : "";
+      el.style.fontSize = sizeRange.value + "px";
+    }
+    sizeVal.textContent = sizeRange.value + "px";
+  };
+  fontSel.addEventListener("change", applyLabels);
+  sizeRange.addEventListener("input", applyLabels);
+  controls.appendChild(fontSel); controls.appendChild(sizeRange); controls.appendChild(sizeVal);
+  const renderMap = (mp)=>{
+    labels.length = 0;
+    mapBox.innerHTML = "";
+    img.src = mp.src;
+    mapBox.appendChild(img);
+    let matched = null;
+    for(const [label, x, y, aliases] of mp.cities){
+      const tok = document.createElement("span");
+      tok.textContent = "• " + label;
+      tok.style.cssText = `position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-130%);background:rgba(0,0,0,.55);color:#fff;padding:1px 6px;border-radius:8px;white-space:nowrap;pointer-events:none`;
+      mapBox.appendChild(tok); labels.push(tok);
+      if(!matched && locLower && aliases.some(a => locLower.includes(a))) matched = {label, x, y};
+    }
+    const marker = document.createElement("span");
+    if(matched){ marker.textContent = "📍 вы здесь"; marker.style.cssText = `position:absolute;left:${matched.x}%;top:${matched.y}%;transform:translate(-50%,-160%);background:#e8b64c;color:#241a10;font-weight:bold;padding:2px 8px;border-radius:999px;white-space:nowrap;pointer-events:none`; }
+    else { marker.textContent = "📍 " + (loc || "вы здесь"); marker.style.cssText = "position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);background:#e8b64c;color:#241a10;font-weight:bold;padding:2px 8px;border-radius:999px;white-space:nowrap;pointer-events:none"; }
+    mapBox.appendChild(marker); labels.push(marker);
+    applyLabels();
+    for(const b of tabs.querySelectorAll("button")) b.style.opacity = (b.dataset.mapid === mp.id) ? "1" : "0.55";
+  };
+  for(const mp of MAPS){
+    const b = document.createElement("button"); b.type = "button"; b.className = "iconbtn"; b.textContent = mp.label; b.dataset.mapid = mp.id;
+    b.addEventListener("click", ()=>renderMap(mp));
+    tabs.appendChild(b);
+  }
+  wrap.appendChild(tabs); wrap.appendChild(mapBox); wrap.appendChild(controls);
+  const attr = document.createElement("div"); attr.className = "hint"; attr.textContent = "Основа карт — Wikimedia Commons (blank maps). Подписи городов добавлены приложением."; wrap.appendChild(attr);
+  body.appendChild(wrap);
+  renderMap(MAPS[0]);
+}
+$("btnBook").addEventListener("click", ()=>{ if(busy) return; openBookPanel(); });
+$("btnStats").addEventListener("click", ()=>{ if(busy) return; openStatsPanel(); });
+$("btnNPC").addEventListener("click", ()=>{ if(busy) return; openNPCPanel(); });
+$("btnQuests").addEventListener("click", ()=>{ if(busy) return; openQuestsPanel(); });
+$("btnMap").addEventListener("click", ()=>{ if(busy) return; openMapPanel(); });
 $("btnInvTab").addEventListener("click", ()=>{ if(busy) return; openInventory(); });
 $("btnDiceManual").addEventListener("click", ()=>{
   const save = curSave(); if(!save || busy) return;
   if(diceModeNow() === "off"){ appendSys("Кубик выключен (режим в ⚙). Поставь режим «Всегда» или «Только важные моменты», если нужен бросок."); return; }
   const n = rollD20();
+  ensureSheet(save); if(n===20) save.stats.crits++; if(n===1) save.stats.fumbles++; putSave(save);
   saveSysNote(`🎲 Бросок d20 вручную: ${n} из 20` + (n===20 ? " — крит! 💥" : n===1 ? " — провал! ☠" : ""));
 });
 
@@ -1523,10 +1946,11 @@ if(diceSel) diceSel.addEventListener("change", e=>{
   const labels = {always:"перед каждым действием", important:"только в важных моментах (бой, опасность, проверки); «!» в начале действия — принудительный бросок", off:"выключен — бросков не будет"};
   appendSys(`🎲 Кубик d20: ${labels[settings.diceMode] || settings.diceMode}.`);
 });
-[["setMechSatiety","mechSatiety","🍞 Сытость"],["setMechThirst","mechThirst","💧 Жажда"],["setMechDrunk","mechDrunk","🍺 Алкоголь"]].forEach(([id,key,label])=>{
+[["setMechSatiety","mechSatiety","🍞 Сытость"],["setMechThirst","mechThirst","💧 Жажда"],["setMechDrunk","mechDrunk","🍺 Алкоголь"],["setMechTTS","mechTTS","🔊 Озвучка ведущего"],["setMechBook","mechBook","📖 Экспорт книги"],["setMechStats","mechStats","📊 Статистика"],["setMechCharGen","mechCharGen","🎲 Генератор героя"],["setMechNPC","mechNPC","👥 NPC"],["setMechQuests","mechQuests","📜 Квесты"],["setMechMap","mechMap","🗺 Карта"],["setMechFonts","mechFonts","🔤 Шрифты"]].forEach(([id,key,label])=>{
   const el = $(id);
   if(el) el.addEventListener("change", e=>{
     settings[key] = e.target.checked; persistSettings();
+    applyMechVisibility(); applyFont();
     if(currentSaveId) appendSys(`${label}: ${e.target.checked ? "включено" : "выключено"}.`);
   });
 });
