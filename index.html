@@ -1834,10 +1834,13 @@ function openMapPanel(){
     } }
     let usedFallback = false;
     if(!matched && mp.fb){ const isSea = /море|океан|залив|пролив|sea|ocean|gulf|bay/i.test(loc); const fb = isSea ? mp.fb.sea : mp.fb.land; matched = {x: fb[0], y: fb[1]}; usedFallback = true; }
+    const mx = matched ? matched.x : 50, my = matched ? matched.y : 45;
+    const dot = document.createElement("span");
+    dot.style.cssText = `position:absolute;left:${mx}%;top:${my}%;transform:translate(-50%,-50%);width:11px;height:11px;border-radius:50%;background:#1e6fd9;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.45);pointer-events:none`;
+    mapBox.appendChild(dot);
     const marker = document.createElement("span");
-    if(matched && !usedFallback){ marker.textContent = "📍 вы здесь"; marker.style.cssText = `position:absolute;left:${matched.x}%;top:${matched.y}%;transform:translate(-50%,-160%);background:#e8b64c;color:#241a10;font-weight:bold;padding:2px 8px;border-radius:999px;white-space:nowrap;pointer-events:none`; }
-    else if(matched){ marker.textContent = "📍 " + (loc || "вы здесь"); marker.style.cssText = `position:absolute;left:${matched.x}%;top:${matched.y}%;transform:translate(-50%,-50%);background:#e8b64c;color:#241a10;font-weight:bold;padding:2px 8px;border-radius:999px;white-space:nowrap;pointer-events:none`; }
-    else { marker.textContent = "📍 " + (loc || "вы здесь"); marker.style.cssText = "position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);background:#e8b64c;color:#241a10;font-weight:bold;padding:2px 8px;border-radius:999px;white-space:nowrap;pointer-events:none"; }
+    marker.textContent = "Ты";
+    marker.style.cssText = `position:absolute;left:${mx}%;top:${my}%;transform:translate(-50%,-190%);background:rgba(0,0,0,.55);color:#fff;font-weight:bold;padding:1px 6px;border-radius:8px;white-space:nowrap;pointer-events:none`;
     mapBox.appendChild(marker); labels.push(marker);
     applyLabels();
     for(const b of tabs.querySelectorAll("button")) b.style.opacity = (b.dataset.mapid === mp.id) ? "1" : "0.55";
