@@ -199,6 +199,19 @@
       </select>
       <img id="mapPreview" src="maps/world.png" alt="Карта кампании" style="width:100%;border-radius:10px;margin-top:8px;display:block">
     </div>
+    <div id="statsPickRow">
+      <label style="margin:0">Навыки героя: распредели 100 очков</label>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">
+        <label style="margin:0">СИЛ <input type="number" id="stStr" min="0" max="100" step="1" value="17" style="width:56px"></label>
+        <label style="margin:0">ТЕЛ <input type="number" id="stCon" min="0" max="100" step="1" value="17" style="width:56px"></label>
+        <label style="margin:0">ЛОВ <input type="number" id="stDex" min="0" max="100" step="1" value="17" style="width:56px"></label>
+        <label style="margin:0">ИНТ <input type="number" id="stInt" min="0" max="100" step="1" value="17" style="width:56px"></label>
+        <label style="margin:0">МУД <input type="number" id="stWis" min="0" max="100" step="1" value="16" style="width:56px"></label>
+        <label style="margin:0">ХАР <input type="number" id="stCha" min="0" max="100" step="1" value="16" style="width:56px"></label>
+        <span id="statsLeft" class="hint" style="margin:0">Осталось очков: 0</span>
+        <button type="button" class="iconbtn" id="statsEven">Поровну</button>
+      </div>
+    </div>
 
     <label for="inGenre">Жанр / мир</label>
     <select id="inGenre">
@@ -253,6 +266,7 @@
     <div class="invchips" id="sheetInv"></div>
     <div class="sheetnums" id="sheetBuffs"></div>
       <div class="sheetnums" id="sheetSurvival"></div>
+    <div class="sheetnums" id="sheetSkills"></div>
     <div class="sheetbtns">
       <button class="iconbtn" id="btnDiceManual" title="Честный бросок d20 (если кубик включён в настройках)">🎲 d20</button>
       <button class="iconbtn" id="btnMusicToggle" title="Музыка вкл/выкл">🎵 Музыка</button>
@@ -380,6 +394,7 @@
       <div class="checkrow"><input type="checkbox" id="setMechQuests" checked><label for="setMechQuests" style="margin:0">📜 Журнал квестов</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechMap" checked><label for="setMechMap" style="margin:0">🗺 Карта мира и континентов</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechFonts" checked><label for="setMechFonts" style="margin:0">🔤 Выбор шрифта текста</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechSkills" checked><label for="setMechSkills" style="margin:0">📈 Навыки персонажа (сила, ловкость, интеллект…)</label></div>
       <div id="fontSetRow"><label>Шрифт текста
         <select id="setFont">
           <option value="">Системный</option>
@@ -452,7 +467,7 @@ let catalogCache = null; // id -> {name, free, price}
 function loadSettings(){
   const defaults = {provider:"openrouter", apiKey:"", model:"", customUrl:"",
     summarize:true, summThreshold:30,
-    diceEnabled:true, diceMode:"always", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true, mechSatiety:true, mechThirst:true, mechDrunk:true, mechTTS:true, mechBook:true, mechStats:true, mechCharGen:true, mechNPC:true, mechQuests:true, mechMap:true, mechFonts:true, fontName:"", startGoldMode:"normal", startGoldCustom:50,
+    diceEnabled:true, diceMode:"always", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true, mechSatiety:true, mechThirst:true, mechDrunk:true, mechTTS:true, mechBook:true, mechStats:true, mechCharGen:true, mechNPC:true, mechQuests:true, mechMap:true, mechFonts:true, mechSkills:true, fontName:"", startGoldMode:"normal", startGoldCustom:50,
     customPrompt:"", worldExtra:""};
   try{
     const s = Object.assign({}, defaults, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
@@ -470,6 +485,7 @@ function loadSettings(){
     if(s.mechQuests === undefined) s.mechQuests = true;
     if(s.mechMap === undefined) s.mechMap = true;
     if(s.mechFonts === undefined) s.mechFonts = true;
+    if(s.mechSkills === undefined) s.mechSkills = true;
     if(typeof s.fontName !== "string") s.fontName = "";
     if(!["poor","normal","rich","tycoon","custom"].includes(s.startGoldMode)) s.startGoldMode = "normal";
     const sgNum = Number(s.startGoldCustom);
@@ -600,6 +616,26 @@ $("inGenre").addEventListener("change", e => {
   $("inCustomWorld").classList.toggle("hidden", e.target.value !== "custom");
 });
 
+const STAT_INPUT_IDS = {str:"stStr",con:"stCon",dex:"stDex",int:"stInt",wis:"stWis",cha:"stCha"};
+function readCreationStats(){
+  const vals = {}; let sum = 0;
+  for(const k of ["str","con","dex","int","wis","cha"]){ const el = $(STAT_INPUT_IDS[k]); let v = el ? Math.round(Number(el.value)||0) : 0; v = Math.max(0, Math.min(100, v)); vals[k] = v; sum += v; }
+  if(sum<=0) return {str:17,con:17,dex:17,int:17,wis:16,cha:16};
+  if(sum===100) return vals;
+  let ns = 0; for(const k of Object.keys(vals)){ vals[k] = Math.max(0, Math.min(100, Math.round(vals[k]/sum*100))); ns += vals[k]; }
+  const drift = 100 - ns;
+  if(drift!==0){ const bk = Object.keys(vals).reduce((a,b)=> vals[b]>vals[a] ? b : a, "str"); vals[bk] = Math.max(0, Math.min(100, vals[bk]+drift)); }
+  return vals;
+}
+function updStatsLeft(){
+  let sum = 0; for(const id of Object.values(STAT_INPUT_IDS)){ const el = $(id); if(el) sum += Math.max(0, Math.min(100, Math.round(Number(el.value)||0))); }
+  const el2 = $("statsLeft"); if(el2) el2.textContent = "Осталось очков: " + (100-sum) + (sum===100 ? " ✓" : "");
+}
+for(const id of Object.values(STAT_INPUT_IDS)){ const el = $(id); if(el) el.addEventListener("input", updStatsLeft); }
+const statsEvenBtn = $("statsEven");
+if(statsEvenBtn) statsEvenBtn.addEventListener("click", ()=>{ const def = {stStr:17,stCon:17,stDex:17,stInt:17,stWis:16,stCha:16}; for(const id in def){ const el = $(id); if(el) el.value = def[id]; } updStatsLeft(); });
+updStatsLeft();
+
 $("btnStartGame").addEventListener("click", async () => {
   const char = {
     name: $("inName").value.trim(),
@@ -615,7 +651,8 @@ $("btnStartGame").addEventListener("click", async () => {
   if(!char.name && !char.role){ alert("Дай герою хотя бы имя или роль."); return; }
   if(!char.name) char.name = char.role;
   char.worldNote = "";
-  const save = {id:uid(), char, messages:[], summary:"", stats:{crits:0,fumbles:0,goldEarned:0,turns:0,deaths:0}, npcs:[], quests:[], location:"", sheet:{hp:20,maxHp:20,gold:resolvedStartGold(settings),inventory:[],satiety:75,thirst:75,drunk:0}, sinceMinigame:0, createdAt:Date.now(), updatedAt:Date.now()};
+  const startStats = (settings.mechSkills!==false) ? readCreationStats() : {str:0,con:0,dex:0,int:0,wis:0,cha:0};
+  const save = {id:uid(), char, messages:[], summary:"", stats:{crits:0,fumbles:0,goldEarned:0,turns:0,deaths:0}, npcs:[], quests:[], location:"", sheet:{hp:20,maxHp:20,gold:resolvedStartGold(settings),inventory:[],satiety:75,thirst:75,drunk:0,stats:startStats}, sinceMinigame:0, createdAt:Date.now(), updatedAt:Date.now()};
   putSave(save);
   openSave(save.id);
   if(busy) return;
@@ -739,7 +776,7 @@ async function sendAction(rawText){
     ensureSheet(save); if(msg.roll === 20) save.stats.crits++; if(msg.roll === 1) save.stats.fumbles++;
     msg.bonus = rollBonusFor(save, text);
     if(msg.bonus!==0) msg.rollTotal = msg.roll + msg.bonus;
-    appendSys(`🎲 Честный бросок d20: ${msg.roll}` + (msg.bonus>0 ? ` + бонус снаряжения +${msg.bonus} = ${msg.rollTotal}` : msg.bonus<0 ? ` + штраф опьянения ${msg.bonus} = ${msg.rollTotal}` : "") + (msg.roll===20 ? " — крит! 💥" : msg.roll===1 ? " — провал! ☠" : ""));
+    appendSys(`🎲 Честный бросок d20: ${msg.roll}` + (msg.bonus>0 ? ` + бонус +${msg.bonus} = ${msg.rollTotal}` : msg.bonus<0 ? ` + штраф опьянения ${msg.bonus} = ${msg.rollTotal}` : "") + (msg.roll===20 ? " — крит! 💥" : msg.roll===1 ? " — провал! ☠" : ""));
   }
   save.messages.push(msg);
   save.updatedAt = Date.now(); putSave(save);
@@ -813,7 +850,7 @@ function buildSystem(save){
 - mood: одно слово из списка: calm, explore, tense, battle, mystery, horror, humor, triumph, danger.
 - Не решай за игрока его обязательные выборы; дай ему действовать. Помни всё, что было в истории.
 - Необязательные поля (добавляй только когда уместно по сцене):
-  "state":{"hp":число(новое HP после сцены),"gold":число(новое золото после сцены),"addItem":"предмет, который герой получил","removeItem":"предмет, который герой потратил/отдал","addGear":{"name":"название снаряжения с качеством, напр. Стальной меч","slot":"weapon|armor|accessory","bonus":число 1-7 — бонус к броскам d20}},
+  "state":{"hp":число(новое HP после сцены),"gold":число(новое золото после сцены),"addItem":"предмет, который герой получил","removeItem":"предмет, который герой потратил/отдал","addGear":{"name":"название снаряжения с качеством, напр. Стальной меч","slot":"weapon|armor|accessory","bonus":число 1-7 — бонус к броскам d20},"statsDelta":{"str":0.3,"dex":0.2}},
   "shop":{"type":"grocery|weapon|magic|inn|market|smithy|tech|clothes|jewelry"} — ТОЛЬКО если герой СЕЙЧАС физически находится в магазине/у прилавка в текущей сцене и может покупать (укажи тип); НЕ указывай, если магазин/лавка/таверна лишь упомянуты, герой проходит мимо, идёт туда или уже ушёл,
   "minigame":{"type":"clicks|reaction|sequence"} — иногда (не каждый ход), когда уместна маленькая интерактивная задача для игрока.`;
   if(settings.mechQuests!==false) sys += '\n- Если игрок принимает задание, добавь в state: "addQuest":{"title":"...","goal":"...","reward":"..."}. Когда задание выполнено/провалено — "updateQuest":{"title":"...","status":"done"} (статусы: active/done/failed).';
@@ -834,6 +871,7 @@ function buildSystem(save){
   }
   if(settings.mechMap !== false && save.location) sys += `\n- Сейчас герой находится: ${save.location}. Веди повествование из этого места и обновляй place при переходах.`;
   if(settings.mechMap !== false && save.char && save.char.mapId){ const mp0 = MAPS.find(m => m.id === save.char.mapId); if(mp0) sys += `\n- Карта кампании: ${mp0.label}. Действие происходит в этом регионе, место героя указывай state.place.`; }
+  if(settings.mechSkills!==false){ const _st = sh.stats; sys += `\n- Навыки героя (0-100, рост в сотых только по уместным действиям сцены): Сила ${_st.str.toFixed(2)}, Телосложение ${_st.con.toFixed(2)}, Ловкость ${_st.dex.toFixed(2)}, Интеллект ${_st.int.toFixed(2)}, Мудрость ${_st.wis.toFixed(2)}, Харизма ${_st.cha.toFixed(2)}. Когда герой реально тренируется или дерётся врукопашную — начисляй в state.statsDelta сразу str и con; читает/учится — int; общается и договаривается — cha; уворачивается и действует ловко — dex; переживает новое и выживает нестандартно — wis. Масштаб: обычное уместное действие +0.10, заметное +0.25-0.40, достижение +0.5-1.0 (код сам обрежет потолок +1.0 за стат за ход и затухание с ростом стата). Не начисляй без оснований в сцене.`; }
   if(settings.worldExtra && settings.worldExtra.trim()) sys += `\n\nДополнительное описание мира и правила от игрока (приоритетно):\n${settings.worldExtra.trim()}`;
   if(c.worldNote && c.worldNote.trim()) sys += `\n\nОписание именно этого приключения от игрока:\n${c.worldNote.trim()}`;
   if(settings.customPrompt && settings.customPrompt.trim()) sys += `\n\nОсобые инструкции игрока к тебе (выполняй их поверх обычных, но JSON-формат ответа сохраняй):\n${settings.customPrompt.trim()}`;
@@ -1112,6 +1150,7 @@ function syncSettingsUI(){
   $("setMechQuests").checked = settings.mechQuests !== false;
   $("setMechMap").checked = settings.mechMap !== false;
   $("setMechFonts").checked = settings.mechFonts !== false;
+  $("setMechSkills").checked = settings.mechSkills !== false;
   $("setStartGoldMode").value = settings.startGoldMode || "normal";
   $("setStartGoldCustom").value = settings.startGoldCustom ?? 50;
   $("setStartGoldCustom").disabled = (settings.startGoldMode !== "custom");
@@ -1149,6 +1188,7 @@ function readSettingsUI(){
   settings.mechQuests = $("setMechQuests").checked;
   settings.mechMap = $("setMechMap").checked;
   settings.mechFonts = $("setMechFonts").checked;
+  settings.mechSkills = $("setMechSkills").checked;
   settings.startGoldMode = $("setStartGoldMode").value;
   const scg2 = parseInt($("setStartGoldCustom").value, 10);
   settings.startGoldCustom = (isFinite(scg2) && scg2>=0) ? scg2 : 50;
@@ -1287,6 +1327,8 @@ function ensureSheet(save){
   if(!Array.isArray(save.quests)) save.quests = [];
   if(typeof save.location !== "string") save.location = "";
   if(save.char && typeof save.char.trait !== "string") save.char.trait = "";
+  if(!save.sheet.stats || typeof save.sheet.stats!=="object") save.sheet.stats = {str:0,con:0,dex:0,int:0,wis:0,cha:0};
+  for(const _sk of ["str","con","dex","int","wis","cha"]){ const _sv = Number(save.sheet.stats[_sk]); save.sheet.stats[_sk] = isFinite(_sv) ? Math.max(0, Math.min(100, Math.round(_sv*100)/100)) : 0; }
   return save.sheet;
 }
 function applyFont(){
@@ -1304,6 +1346,8 @@ function applyMechVisibility(){
   setDisp("traitRow", settings.mechCharGen !== false);
   setDisp("campaignPresets", settings.mechCharGen !== false);
   setDisp("fontSetRow", settings.mechFonts !== false);
+  setDisp("statsPickRow", settings.mechSkills !== false);
+  setDisp("sheetSkills", settings.mechSkills !== false);
   applyFont();
 }
 function noteDeathIf(save, beforeHp){
@@ -1435,6 +1479,26 @@ function renderSheet(save){
   if(settings.mechThirst!==false) sparts.push(`💧 Вода ${sh.thirst}`);
   if(settings.mechDrunk!==false) sparts.push(`🍺 ${drunkStageName(sh.drunk)} (${sh.drunk})`);
   $("sheetSurvival").textContent = sparts.join(" · ");
+  const skBox = $("sheetSkills");
+  if(skBox){
+    skBox.innerHTML = "";
+    if(settings.mechSkills !== false){
+      const ttl = document.createElement("span"); ttl.textContent = "📈 Навыки: "; skBox.appendChild(ttl);
+      for(const k of STAT_KEYS){
+        const v = sh.stats[k] || 0;
+        const lb = document.createElement("span"); lb.textContent = " " + STAT_SHORT[k] + " "; skBox.appendChild(lb);
+        const inp2 = document.createElement("input");
+        inp2.type = "number"; inp2.step = "0.1"; inp2.min = "0"; inp2.max = "100"; inp2.value = v.toFixed(2);
+        inp2.style.cssText = "width:62px;padding:2px 6px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:12px";
+        inp2.title = STAT_NAMES[k] + " (0-100)";
+        inp2.addEventListener("change", ()=>{ const s2 = curSave(); if(!s2) return; const nv = Number(inp2.value); const cv = isFinite(nv) ? Math.max(0, Math.min(100, Math.round(nv*100)/100)) : 0; ensureSheet(s2).stats[k] = cv; sheetChanged(s2); });
+        skBox.appendChild(inp2);
+        const outer = document.createElement("span"); outer.style.cssText = "display:inline-block;width:44px;height:6px;border-radius:3px;background:var(--panel2);vertical-align:middle;margin:0 4px 0 2px";
+        const inner = document.createElement("i"); inner.style.cssText = "display:block;height:100%;border-radius:3px;background:#7ac74f;width:" + v + "%";
+        outer.appendChild(inner); skBox.appendChild(outer);
+      }
+    }
+  }
   const inp = document.createElement("input");
   inp.type = "text"; inp.placeholder = "Добавить предмет…";
   inp.style.cssText = "width:130px;padding:4px 8px;border-radius:999px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:12px";
@@ -1493,6 +1557,7 @@ function applyGMState(save, st){
       sh.gear.push({name:gname, slot:gslot, bonus:gbonus});
     }
   }
+  if(settings.mechSkills !== false && st.statsDelta && typeof st.statsDelta==="object") applyStatsDelta(save, st.statsDelta);
   if(settings.mechQuests !== false){
     if(st.addQuest && typeof st.addQuest==="object"){
       const qt = String(st.addQuest.title||"").trim().slice(0,80);
@@ -1564,12 +1629,39 @@ function actionKindOf(text){
   if(DEFENSE_STEMS.some(w=>t.includes(w))) return "defense";
   return "skill";
 }
+const STAT_KEYS = ["str","con","dex","int","wis","cha"];
+const STAT_NAMES = {str:"Сила",con:"Телосложение",dex:"Ловкость",int:"Интеллект",wis:"Мудрость",cha:"Харизма"};
+const STAT_SHORT = {str:"СИЛ",con:"ТЕЛ",dex:"ЛОВ",int:"ИНТ",wis:"МУД",cha:"ХАР"};
+function statGainFactor(v){ v = Number(v)||0; if(v<30) return 1; if(v<60) return 0.75; if(v<80) return 0.5; if(v<95) return 0.3; return 0.15; }
+function applyStatsDelta(save, delta){
+  const sh = ensureSheet(save);
+  for(const k of STAT_KEYS){
+    const raw = Number(delta[k]); if(!isFinite(raw) || raw<=0) continue;
+    const gain = Math.round(Math.min(1.0, raw) * statGainFactor(sh.stats[k]) * 100)/100;
+    if(gain>0) sh.stats[k] = Math.min(100, Math.round((sh.stats[k]+gain)*100)/100);
+  }
+}
+function statBonusFor(save, text){
+  if(settings.mechSkills===false) return 0;
+  const t = String(text||"").toLowerCase(); const kind = actionKindOf(text); let key = null;
+  if(kind==="attack"){ key = /лук|стрел|арбалет|кинжал|нож|мета|уворот|уклон|ловк/.test(t) ? "dex" : "str"; }
+  else if(kind==="defense"){ key = /уворот|уклон|ловк|скрытно|незамет|побег|убег|пряч/.test(t) ? "dex" : "con"; }
+  else if(/убед|уговор|торг|прода|куп|прош|обман|вран|договор|переговор|обая|познаком/.test(t)) key = "cha";
+  else if(/книг|чит|уч|знан|изуча|исслед|разгада|загад|расшифр|язык|документ|текст/.test(t)) key = "int";
+  else if(/внимат|замет|осмотр|слуша|след|выжив|наблюд|прислуш/.test(t)) key = "wis";
+  else if(/бег|бегу|вынослив|терп|нес|тащ|поднима|тяжел|марафон/.test(t)) key = "con";
+  else if(/удар|ломай|вскры|толк|борьб/.test(t)) key = "str";
+  if(!key) return 0;
+  const v = Number(ensureSheet(save).stats[key])||0;
+  return Math.min(5, Math.floor(v/20));
+}
 function rollBonusFor(save, text){
   const b = sheetBonuses(save);
   const kind = actionKindOf(text);
   let total = b.luck;
   if(kind==="attack") total += b.weapon;
   else if(kind==="defense") total += b.armor;
+  total += statBonusFor(save, text);
   if(settings.mechDrunk!==false){ const dd = ensureSheet(save).drunk || 0; if(dd>=60) total -= 4; else if(dd>=30) total -= 2; }
   return Math.max(-4, Math.min(8, total));
 }
@@ -1972,7 +2064,7 @@ if(diceSel) diceSel.addEventListener("change", e=>{
   const labels = {always:"перед каждым действием", important:"только в важных моментах (бой, опасность, проверки); «!» в начале действия — принудительный бросок", off:"выключен — бросков не будет"};
   appendSys(`🎲 Кубик d20: ${labels[settings.diceMode] || settings.diceMode}.`);
 });
-[["setMechSatiety","mechSatiety","🍞 Сытость"],["setMechThirst","mechThirst","💧 Жажда"],["setMechDrunk","mechDrunk","🍺 Алкоголь"],["setMechTTS","mechTTS","🔊 Озвучка ведущего"],["setMechBook","mechBook","📖 Экспорт книги"],["setMechStats","mechStats","📊 Статистика"],["setMechCharGen","mechCharGen","🎲 Генератор героя"],["setMechNPC","mechNPC","👥 NPC"],["setMechQuests","mechQuests","📜 Квесты"],["setMechMap","mechMap","🗺 Карта"],["setMechFonts","mechFonts","🔤 Шрифты"]].forEach(([id,key,label])=>{
+[["setMechSatiety","mechSatiety","🍞 Сытость"],["setMechThirst","mechThirst","💧 Жажда"],["setMechDrunk","mechDrunk","🍺 Алкоголь"],["setMechTTS","mechTTS","🔊 Озвучка ведущего"],["setMechBook","mechBook","📖 Экспорт книги"],["setMechStats","mechStats","📊 Статистика"],["setMechCharGen","mechCharGen","🎲 Генератор героя"],["setMechNPC","mechNPC","👥 NPC"],["setMechQuests","mechQuests","📜 Квесты"],["setMechMap","mechMap","🗺 Карта"],["setMechFonts","mechFonts","🔤 Шрифты"],["setMechSkills","mechSkills","📈 Навыки"]].forEach(([id,key,label])=>{
   const el = $(id);
   if(el) el.addEventListener("change", e=>{
     settings[key] = e.target.checked; persistSettings();
