@@ -39,6 +39,8 @@ function prepareSave(s){
   sh.loadout ??= {};
   sh.talents ??= {};
   sh.job ??= incomeSource("",0);
+  preparePersonality(s);
+  if(s.partner) preparePersonality(s.partner);
   if(s.partner) s.partner.sheet.job ??= incomeSource("",0);
   return s;
 }
@@ -129,6 +131,7 @@ function checkInfo(s,text){
   const key=skillFor(text);
   const pieces=[];
   const add=(name,value)=>{if(value) pieces.push([name,value]);};
+  personalityCheck(s,key,add,text);
   if(settings.mechSkills!==false){
     add(STAT_NAMES[key],Math.floor(s.sheet.stats[key]/20));
     if(s.char.role && roleSkill(s.char.role)===key) add("Роль",1);
@@ -166,6 +169,11 @@ function requiresRoll(s,text){
 function previewAction(s,text){
   if(!text.trim()) return "";
   const parts=[];
+  const decision=stressActive(s)&&clearDecision(s,text);
+  if(decision){
+    const delta=decision.kind==="against"?Math.min(16,100-s.sheet.stress):-Math.min(8,s.sheet.stress);
+    if(delta) parts.push(traitsById.get(decision.trait).name+" · стресс "+(delta>0?"+":"")+delta);
+  }
   if(requiresRoll(s,text)){
     const c=checkInfo(s,text);
     parts.push(`${STAT_NAMES[c.key]} ${c.bonus>=0?"+":""}${c.bonus} / ${c.dc}`);
@@ -217,7 +225,7 @@ function updateStory(s,st){
       const name=clean(raw.name,40);
       let npc=s.npcs.find(n=>n.id===raw.id||sameName(n.name,name));
       if(!npc && name){
-        npc={id:uid(),name,attitude:"neutral"};
+        npc={id:uid(),name,attitude:"neutral",traits:randomTraits()};
         s.npcs.push(npc);
       }
       if(!npc) continue;
@@ -267,7 +275,7 @@ function worldRules(s){
 ${s.char.opening||""} ${s.partner?"Вместе с героем "+s.partner.char.name+" ("+s.partner.char.role+"). Действует "+s.char.name+". У каждого свой кошелёк и рюкзак.":""}
 Клиент определяет исход d20. Соблюдай его, объясни цену и продвинь сюжет даже при неудаче. Предложи разные пути, с понятными рисками. Учитывай только надетое снаряжение ${JSON.stringify(worn(s))}. Не повторяй изменения от событий интерфейса.
 В state по ситуации добавь conflict:{name,goal,hp,danger} (или null после боя), threat:{name,consequence} нарастающая угроза (null при устранении), travelMinutes и risk для перехода. Текущий конфликт ${JSON.stringify(s.conflict||null)}, угроза ${JSON.stringify(s.threat||null)} (при 4 меняй сцену). При бегстве дай путь отступления.
-${settings.mechNPC!==false?"NPC хранят event и promise (последнее событие и обязательства). Учитывай "+JSON.stringify(s.npcs.map(n=>[n.id,n.name,n.event,n.promise]))+". Для магазина укажи shop.merchant — имя продавца.":""}
+${settings.mechNPC!==false?"NPC: id, имя, последнее событие, обещание, черты характера. Учитывай "+JSON.stringify(s.npcs.map(n=>[n.id,n.name,n.event,n.promise,traitNames(n)]))+". Для магазина укажи shop.merchant — имя продавца.":""}
 ${settings.mechQuests!==false?"У задания задай step (следующая улика), alternative, rewardGold и rewardItem. В updateQuest обновляй step и status по id или title. Клиент сам выдаст награду, исключи её из gold и addItem. "+JSON.stringify(s.quests.map(q=>[q.id,q.title,q.status,q.step,q.alternative])):""}
 Занятие игрока: ${s.sheet.job.name||"свободное"}. ${s.sheet.job.enabled?"Доход "+coins(s.sheet.job.rate)+" за час уже учтён в кошельке.":"Нет регулярного дохода."} Учитывай занятие в сценах. Никогда не начисляй зарплату повторно.
 Организации: ${JSON.stringify(accounts)}. Учитывай описание, цели и состав каждой. Только указанный leader руководит организацией. При null руководство коллективное. Герой управляет организацией только если выбран главой. Кассы и взносы участников учитывает клиент отдельно от gold. При открытии бизнеса или вступлении в объединение предложи state.account={name,description,activity,leader:"имя главы или пустая строка",type:"business|company|guild|other",revenue:число,expenses:число,members:[{name,rate:число}]}, ставки за час, помимо личных денег героя.

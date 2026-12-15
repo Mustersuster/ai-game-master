@@ -193,9 +193,12 @@
     <div class="hint" id="startRates"></div>
     <div id="startJob" class="formGrid"></div>
     <button type="button" class="iconbtn" id="startCalendar">Календарь</button>
+    <div id="startTraits"></div>
+    <label for="inHobby">Любимое занятие <span class="hint">· помогает снять стресс</span></label>
+    <input type="text" id="inHobby" placeholder="Например, рыбалка или игра на гитаре" maxlength="60">
     <div id="traitRow">
-      <label for="inTrait">Черта характера</label>
-      <input type="text" id="inTrait" placeholder="Например: боится темноты, жадный до золота…" maxlength="80">
+      <label for="inTrait">Своя особенность · по желанию</label>
+      <input type="text" id="inTrait" placeholder="Например, боится темноты" maxlength="80">
       <button type="button" class="btn" id="btnRandChar" style="margin-top:8px">🎲 Случайный герой</button>
     </div>
 <details id="mapPickRow"><summary>Карта кампании</summary>
@@ -290,7 +293,7 @@
       <button class="iconbtn" id="btnInvTab" title="Инвентарь: все предметы">🎒 Инвентарь (0)</button>
       <button class="iconbtn" id="btnBook" title="Экспорт истории книгой (HTML/TXT)">📖 Книга</button>
       <button class="iconbtn" id="btnStats" title="Статистика партии">📊 Статистика</button>
-      <button class="iconbtn" id="btnNPC" title="Карточки персонажей">👥 NPC</button>
+      <button class="iconbtn" id="btnNPC" title="Карточки персонажей">👥 НПС</button>
       <button class="iconbtn" id="btnQuests" title="Журнал квестов">📜 Квесты</button>
       <button class="iconbtn" id="btnMap" title="Карта мира">🗺 Карта</button>
     </div>
@@ -298,6 +301,7 @@
   <div id="sceneBar">
     <div id="situation"></div>
     <div class="quick">
+      <button type="button" id="btnStress" hidden></button>
       <button id="btnRetry" class="btn small warn" hidden>Повторить запрос</button>
       <button id="btnShop" class="btn small" hidden>Торговец</button>
       <button id="btnTrial" class="btn small" hidden>Испытание</button>
@@ -434,6 +438,7 @@
 
     <div class="panel">
       <h3 style="margin:0 0 6px">🆕 Новые механики (можно выключать)</h3>
+      <div class="checkrow"><input type="checkbox" id="setMechStress" checked><label for="setMechStress" style="margin:0">Стресс и привычки героя</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechTTS" checked><label for="setMechTTS" style="margin:0">🔊 Кнопка «слушать» у сообщений ведущего (голос браузера)</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechBook" checked><label for="setMechBook" style="margin:0">📖 Экспорт истории книгой (HTML/TXT)</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechStats" checked><label for="setMechStats" style="margin:0">📊 Кнопка статистики партии</label></div>
@@ -494,6 +499,7 @@
 <script src="time.js"></script>
 <script src="finance.js"></script>
 <script src="bills.js"></script>
+<script src="personality.js"></script>
 <script src="world.js"></script>
 <script src="turns.js"></script>
 <script src="panels.js"></script>
@@ -522,7 +528,7 @@ let catalogCache = null; // id -> {name, free, price}
 
 function loadSettings(){
   const defaults = {provider:"openrouter", apiKey:"", model:"", customUrl:"",
-    summarize:true, summThreshold:30, mechTime:true, secondsPerMinute:10, sandbox:false, mechBills:true, aiBills:"ask",
+    summarize:true, summThreshold:30, mechTime:true, secondsPerMinute:10, sandbox:false, mechBills:true, aiBills:"ask", mechStress:true,
     diceEnabled:true, diceMode:"always", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true, mechSatiety:true, mechThirst:true, mechDrunk:true, mechTTS:true, mechBook:true, mechStats:true, mechCharGen:true, mechNPC:true, mechQuests:true, mechMap:true, mechFonts:true, mechSkills:true, fontName:"", startGoldMode:"normal", startGoldCustom:50,
     customPrompt:"", worldExtra:""};
   try{
@@ -664,6 +670,7 @@ const btnRandEl = $("btnRandChar");
 if(btnRandEl) btnRandEl.addEventListener("click", ()=>{
   $("inName").value = pickRnd(CHAR_NAMES);
   $("inRole").value = pickRnd(ROLE_PRESETS);
+  creationTraits.randomize();
   const ti = $("inTrait"); if(ti) ti.value = pickRnd(CHAR_TRAITS);
 });
 let campaign=null;
@@ -729,7 +736,10 @@ updStatsLeft();
 
 $("btnStartGame").addEventListener("click", async () => {
   if(!$("startJob").querySelector(".jobRate").reportValidity()) return;
+  if(!creationTraits.validate()) return;
   const char = {
+    traits: creationTraits.value(),
+    hobby: $("inHobby").value.trim(),
     name: $("inName").value.trim(),
     role: $("inRole").value.trim(),
     genre: $("inGenre").value,
@@ -777,6 +787,7 @@ function openSave(id){
   clockSeconds=0;
   applyMechVisibility();
   refreshGame(s);
+  if(needsHabit(s)) showHabitChoice();
   startMusicIfEnabled();
 }
 $("btnGameBack").addEventListener("click", ()=>{ currentSaveId=null; renderHome(); showScreen("home"); });
@@ -943,7 +954,7 @@ function buildSystem(save){
     sys=sys.replace(/золото|золота/gi,activeMoney.code);
     sys+="\nВсе цены и денежные поля gold, rewardGold, revenue, expenses, rate указывай в "+activeMoney.code+".";
   }
-  return sys+worldRules(save);
+  return sys+worldRules(save)+personalityRules(save);
 }
 
 // ---------- providers ----------
@@ -1165,6 +1176,7 @@ function syncSettingsUI(){
   $("setMechBook").checked = settings.mechBook !== false;
   $("setMechStats").checked = settings.mechStats !== false;
   $("setMechCharGen").checked = settings.mechCharGen !== false;
+  $("setMechStress").checked = settings.mechStress !== false;
   $("setMechNPC").checked = settings.mechNPC !== false;
   $("setMechQuests").checked = settings.mechQuests !== false;
   $("setMechMap").checked = settings.mechMap !== false;
@@ -1209,6 +1221,7 @@ function readSettingsUI(){
   settings.mechBook = $("setMechBook").checked;
   settings.mechStats = $("setMechStats").checked;
   settings.mechCharGen = $("setMechCharGen").checked;
+  settings.mechStress = $("setMechStress").checked;
   settings.mechNPC = $("setMechNPC").checked;
   settings.mechQuests = $("setMechQuests").checked;
   settings.mechMap = $("setMechMap").checked;
@@ -1373,6 +1386,7 @@ function applyMechVisibility(){
   setDisp("fontSetRow", settings.mechFonts !== false);
   setDisp("statsPickRow", settings.mechSkills !== false);
   setDisp("sheetSkills", settings.mechSkills !== false);
+  document.body.classList.toggle("noSkills",settings.mechSkills===false);
   applyFont();
 }
 function noteDeathIf(save, beforeHp){
@@ -1681,6 +1695,7 @@ function openNPCPanel(){
     const main = document.createElement("div"); main.style.cssText = "flex:1;min-width:0";
     const nm = document.createElement("b"); nm.textContent = n.name; main.appendChild(nm); main.appendChild(attBadge(n.attitude));
     const det = document.createElement("div"); det.style.cssText = "font-size:13px;color:var(--muted)"; det.textContent = [n.role,n.note,n.event,n.promise].filter(Boolean).join(" · "); main.appendChild(det);
+    npcTraitControls(main,n);
     const x = document.createElement("button"); x.type = "button"; x.className = "iconbtn"; x.textContent = "×"; x.title = "Удалить персонажа";
     x.addEventListener("click", ()=>{ const s2 = curSave(); if(s2){ ensureSheet(s2); s2.npcs.splice(idx, 1); s2.updatedAt = Date.now(); putSave(s2); } openNPCPanel(); });
     r.appendChild(main); r.appendChild(x); body.appendChild(r);
@@ -1696,11 +1711,13 @@ function openNPCPanel(){
   addBtn.addEventListener("click", ()=>{
     const name = inpName.value.trim().slice(0, 40); if(!name){ inpName.focus(); return; }
     const s2 = curSave(); if(!s2) return; ensureSheet(s2);
-    s2.npcs.push({id:uid(),name, role: inpRole.value.trim().slice(0, 60), attitude: selAtt.value, note: inpNote.value.trim().slice(0, 200)});
+    if(s2.npcs.some(n=>sameName(n.name,name))) return alert("Персонаж с таким именем уже есть в списке.");
+    s2.npcs.push({id:uid(),name,traits:randomTraits(),role: inpRole.value.trim().slice(0, 60), attitude: selAtt.value, note: inpNote.value.trim().slice(0, 200)});
     s2.updatedAt = Date.now(); putSave(s2); openNPCPanel();
   });
   form.appendChild(inpName); form.appendChild(inpRole); form.appendChild(selAtt); form.appendChild(inpNote); form.appendChild(addBtn);
   body.appendChild(form);
+  body.insertAdjacentHTML("beforeend",'<p class="hint">Новые НПС получают три случайные черты. Нажми «Изменить характер» в карточке, чтобы выбрать их вручную.</p>');
 }
 function openQuestsPanel(){
   openOverlay("📜 Журнал квестов");
@@ -1959,6 +1976,7 @@ function openOverlay(title){
   $("overlay").classList.remove("hidden");
 }
 function closeOverlay(){
+  if($("overlay").hasAttribute("data-habit")) return;
   stopBoardLoops();
   $("overlay").classList.add("hidden");
   const b = $("ovBody"); if(b) b.innerHTML = "";
@@ -2425,6 +2443,7 @@ function playChess(){
 }
 
 // ---------- init ----------
+const creationTraits=traitPicker($("startTraits"));
 initPanels();
 initCurrency();
 initCalendar();

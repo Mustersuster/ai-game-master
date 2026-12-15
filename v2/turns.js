@@ -20,7 +20,7 @@ function refreshGame(s){
   log.scrollTop=log.scrollHeight;
 }
 function requestPlan(s,plan){
-  if(busy || s.pending) return;
+  if(busy || s.pending || needsHabit(s)) return;
   s.pending={...plan,id:uid()};
   putSave(s);
   return runPending(s);
@@ -110,6 +110,7 @@ async function runPending(s){
     }
     draft.messages.push(gm);
     applyGMState(draft,parsed.state);
+    if(!plan.start) applyStress(draft,plan,parsed.state?.stress,prior.sheet.hp);
     planScene(draft,parsed);
     if(draft.conflict?.hp===0) delete draft.conflict;
     await maybeSummarize(draft);
@@ -129,7 +130,8 @@ async function runPending(s){
       refreshGame(latest);
       const gm=latest.messages.findLast(m=>m.r==="g");
       setMusicMood(gm?.mood);
-      if(latest.challenge && latest.sheet.hp>0) showChallenge();
+      if(needsHabit(latest)) showHabitChoice();
+      else if(latest.challenge && latest.sheet.hp>0) showChallenge();
     }else if(latest) renderSheet(latest);
   }
 }
@@ -180,15 +182,16 @@ function showChallenge(){
   makeButton(body,"Сыграть",()=>openMiniGame(c),"btn warn");
   if(diceModeNow()!=="off") makeButton(body,"Бросить d20",()=>{
     const s=curSave(), check=rollCheck(s,c.task);
-    finishChallenge(c,check.outcome.includes("успех"),rollText(check));
+    finishChallenge(c,check.outcome.includes("успех"),rollText(check),true);
   });
   makeButton(body,"Пропустить",()=>finishChallenge(c,null));
 }
-function finishChallenge(c,won,detail=""){
+function finishChallenge(c,won,detail="",rolled=false){
   const s=curSave();
   if(!c || s?.challenge?.id!==c.id) return;
   closeOverlay();
   delete s.challenge;
+  if(rolled&&stressActive(s)) delete s.sheet.habitPenalty;
   if(won===null){
     putSave(s);
     renderSheet(s);

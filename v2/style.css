@@ -199,3 +199,68 @@ input[type=text],input[type=password],input[type=number],input[type=url],select,
   .sheetbar:not(.expanded) .rowline{max-height:32px}
   #screen-game .topbar,.gamebottom{padding-block:2px}
 }
+
+.traitPicker{margin:18px 0 12px;min-width:0}
+#startTraits{padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.traitHeading,.traitSlots,.hobbyForm{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.traitHeading h3{margin:0;font:22px Georgia,serif}
+.traitHeading b,.traitSummary{color:var(--accent);font-size:14px}
+.traitHeading b{white-space:nowrap}
+.traitHeading .randomTraits,#ovBody .traitHeading .randomTraits{margin:0 0 0 auto;font-size:13px}
+.traitSlots:not(:empty){margin-top:10px;gap:6px}
+.traitSlot{background:#234337;padding:6px 9px;min-height:34px;font-size:14px;color:var(--accent2);border:1px solid #426956;border-radius:18px}
+input.traitSearch{margin:10px 0;width:100%}
+.traitList,.pastimes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.traitList{max-height:min(330px,39dvh);overflow-y:auto;padding:3px;scrollbar-color:#426653 transparent;scrollbar-width:thin}
+.traitCard,.pastime{display:flex;flex-wrap:wrap;justify-content:space-between;align-content:center;align-items:center;gap:4px;min-width:0;background:#182e29;color:var(--text);border:1px solid #355349;border-radius:10px;padding:11px;text-align:left;line-height:1.3;overflow-wrap:anywhere}
+.traitCard strong,.pastime strong{font-size:15px;font-weight:600}
+.traitCard small,.pastime small,.heroTraits small{display:block;flex-basis:100%;font-size:13px;color:var(--muted);line-height:1.35}
+.traitCard span{color:var(--accent2);font-weight:500;font-size:12px}
+.noSkills .traitCard span{display:none}
+.partnerChoice{margin-bottom:10px;font-size:14px}
+.partnerChoice summary{color:var(--accent2);padding-block:8px}
+.traitCard[aria-pressed=true]{border-color:var(--accent);background:#3e3826}
+.traitCard[aria-pressed=true] strong,.traitCard[aria-pressed=true] span{color:var(--accent)}
+.traitCard[aria-pressed=true] strong:before{content:"✓ "}
+.traitCard:disabled{opacity:.62;background:var(--bg)}
+.traitError:not(:empty){margin-top:9px;color:#ffb7a0;font-size:14px}
+.traitSummary{margin:6px 0;overflow-wrap:anywhere}
+.heroTraits{display:grid;gap:9px;padding:12px;background:#172e29;border-radius:10px;font-size:14px;margin:12px 0}
+.heroTraits b{color:var(--accent2);font-weight:500}
+.quick{flex-wrap:wrap;gap:0 8px;align-items:center}
+[data-stage="0"]{--tone:var(--accent2)}
+[data-stage="1"]{--tone:var(--accent)}
+[data-stage="2"]{--tone:#ffaa80}
+[data-stage="3"]{--tone:#ff8a86}
+#btnStress{color:var(--tone);font-size:13px;line-height:1.2;font-weight:600;padding:8px 12px 10px;border-radius:9px;border:1px solid #385348;overflow:hidden;position:relative;background:#112120;font-variant-numeric:tabular-nums}
+#btnStress:after{content:"";position:absolute;bottom:0;left:0;height:3px;background:var(--tone);width:var(--stress)}
+.stressMeter{padding:14px 0 0;font-size:14px}
+.stressMeter>div{display:flex;justify-content:space-between;color:var(--tone)}
+.stressMeter>div.stressTicks{margin-right:10%;color:var(--muted);font-size:12px}
+.stressTrack{height:9px;overflow:hidden;border-radius:6px;margin:8px 0 3px;background:#345249;position:relative}
+.stressTrack:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(30% - 2px),#0d1c1a calc(30% - 2px) 30%)}
+.stressTrack i{background:var(--tone)}
+.stressMeter p{margin:5px 0;color:var(--tone)}
+.pastimes{margin:10px auto;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
+.pastime{flex-direction:column;align-items:flex-start;justify-content:flex-start}
+.pastime small{flex-basis:auto}
+.pastime strong{color:var(--accent2)}
+.risky .pastime strong{color:#ffb695}
+#overlay[data-habit] h4{margin:14px 0 8px}
+.hobbyForm input{flex:1;min-width:125px}
+@media(max-width:540px){
+  #startTraits{padding:12px}
+  .traitList{gap:6px;max-height:min(355px,40dvh)}
+  .traitCard{padding:9px;align-content:flex-start;flex-direction:column;align-items:flex-start;justify-content:flex-start}
+  .traitCard small{flex-basis:auto;font-size:12px}
+  .traitCard strong{font-size:14px;hyphens:auto}
+  .traitHeading h3{font-size:20px}
+  .traitHeading .randomTraits{padding-inline:8px}
+  .quick{gap:0 4px}
+  .quick button,#btnStress{font-size:12px;padding:7px 9px;min-height:32px;margin:4px 0}
+}
+@media(max-width:365px){
+  .traitList{grid-template-columns:1fr}
+  .traitCard{flex-direction:row;justify-content:space-between}
+  .traitCard small{flex-basis:100%}
+}

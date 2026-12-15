@@ -2,6 +2,7 @@ function renderSheet(s){
   const sh=s.sheet;
   const dead=sh.hp<=0;
   const locked=busy||!!s.pending;
+  renderStress(s,locked||dead);
   $("sheetHpText").textContent=`♥ ${sh.hp}/${sh.maxHp}`;
   $("sheetHpBar").firstElementChild.style.width=100*sh.hp/sh.maxHp+"%";
   $("sheetHpBar").classList.toggle("low",sh.hp/sh.maxHp<=0.3);
@@ -53,6 +54,7 @@ function showHero(){
   const s=curSave(), body=$("ovBody");
   const role=roleSkill(s.char.role);
   body.innerHTML=`<h2>${esc(s.char.name)}</h2><p>${esc([s.char.role,s.char.trait].filter(Boolean).join(" · "))}</p>`;
+  heroTraitControls(body,s);
   if(settings.mechSkills){
     if(s.char.role) body.insertAdjacentHTML("beforeend",`<p>Специализация · ${STAT_NAMES[role]} +1</p>`);
     for(const k of STAT_KEYS){
@@ -107,6 +109,17 @@ function showHero(){
       closeOverlay();
     });
   }else{
+    const options=document.createElement("details");
+    options.className="partnerChoice";
+    options.innerHTML="<summary></summary><div></div>";
+    const partnerTraits=traitPicker(options.lastElementChild,randomTraits());
+    const describe=()=>{
+      const ids=partnerTraits.value();
+      options.firstElementChild.textContent="Характер напарника · "+(traitNames({traits:ids})||"выбери три черты");
+    };
+    describe();
+    options.lastElementChild.addEventListener("click",describe);
+    body.append(options);
     const form=document.createElement("form");
     form.className="formGrid";
     form.innerHTML='<input type="text" placeholder="Имя напарника" required maxlength="40"><input type="text" required maxlength="80" placeholder="Роль"><button class="btn wide">Добавить второго героя</button>';
@@ -114,7 +127,9 @@ function showHero(){
       e.preventDefault();
       const name=form.elements[0].value.trim(),role=form.elements[1].value.trim();
       if(!name||!role||sameName(name,s.char.name)) return alert("Выбери другое имя и роль.");
-      const char={...s.char,name,role,trait:""};
+      if(partnerTraits.value().length!==3) options.open=true;
+      if(!partnerTraits.validate()) return;
+      const char={...s.char,name,role,trait:"",traits:partnerTraits.value(),hobby:""};
       const sheet={hp:20,maxHp:20,gold:fromDisplay(resolvedStartGold()),inventory:[],stats:{str:17,con:17,dex:17,int:17,wis:16,cha:16}};
       prepareSave({char,sheet,messages:[]});
       s.partner={char,sheet};
@@ -285,6 +300,7 @@ function initPanels(){
     if(e.target.closest("button")&&e.target.id!=="btnMenu") $("sheetbar").classList.remove("expanded");
   });
   $("btnHero").onclick=showHero;
+  $("btnStress").onclick=openStress;
   $("btnShop").onclick=openShop;
   $("btnFinance").onclick=()=>openFinance();
   $("sheetGold").onclick=()=>openFinance();
@@ -302,6 +318,7 @@ function initPanels(){
     delete s.conflict;
     recordEvent(s,"Герой пришёл в себя раненым в плену. Нужно выбраться.");
     renderChoices([]);
+    if(needsHabit(s)) showHabitChoice();
   };
   $("inAction").oninput=e=>$("preview").textContent=previewAction(curSave(),e.target.value);
   document.addEventListener("keydown",e=>{if(e.key==="Escape") closeOverlay();});
