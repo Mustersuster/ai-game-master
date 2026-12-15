@@ -80,7 +80,9 @@ function randomTraits(){
   return chosen.map(t=>t.id);
 }
 const stressStages=["Равновесие","Напряжение","Истощение","Кризис"];
-const stressLimits=[30,60,90];
+const stressLimits=[100,200,300];
+const maxStress=stressLimits.at(-1);
+const stressWidth=value=>100*value/maxStress+"%";
 const pastimes={
   hobby:{name:"Любимое занятие",points:12,time:30},
   talk:{name:"Разговор с психологом",points:28,time:60,cost:10},
@@ -95,7 +97,7 @@ const habitIds=Object.keys(pastimes).filter(k=>!["hobby","talk"].includes(k));
 function preparePersonality({char,sheet}){
   char.traits=compatibleTraits(char.traits).map(t=>t.id);
   char.hobby=clean(char.hobby,60);
-  sheet.stress=Number.isFinite(sheet.stress)?Math.max(0,Math.min(100,Math.round(sheet.stress))):0;
+  sheet.stress=Number.isFinite(sheet.stress)?Math.max(0,Math.min(maxStress,Math.round(sheet.stress))):0;
   sheet.habits=Array.isArray(sheet.habits)?[...new Set(sheet.habits.filter(k=>habitIds.includes(k)))].slice(0,3):[];
   if(![2,4].includes(sheet.habitPenalty)) delete sheet.habitPenalty;
 }
@@ -132,7 +134,7 @@ function personalityRules(s){
   if(!stressActive(s)) return rules;
   const sh=s.sheet;
   return rules+`
-Стресс героя ${sh.stress}/100, ${stressStages[stageOf(sh)]}. Учитывай настроение в сценах. Любимое занятие: ${s.char.hobby||"не выбрано"}. Привычки: ${sh.habits.map(k=>pastimes[k].name).join(", ")||"нет"}.
+Стресс героя ${sh.stress}/${maxStress}, ${stressStages[stageOf(sh)]}. Пороги стадий: ${stressLimits.join(", ")}. Учитывай настроение в сценах. Любимое занятие: ${s.char.hobby||"не выбрано"}. Привычки: ${sh.habits.map(k=>pastimes[k].name).join(", ")||"нет"}.
 За значимый поступок героя на текущем ходу можно дать одно поле state.stress={"kind":"against","trait":"ID черты","reason":"краткая причина"}. against — вопреки черте, aligned — важный выбор по характеру. Для обоих укажи один ID из характера героя. Без trait допустимы shock (тяжёлое потрясение) и relief (любимое занятие, психолог или большое облегчение). Не учитывай намерения, действия НПС, прошлые события и ещё не выбранные варианты. В обычной сцене пропусти поле. Числа, штрафы и выбор привычек ведёт игра.`;
 }
 
@@ -202,11 +204,11 @@ function stressEvent(s,text,signal){
 }
 function changeStress(sh,delta,reason){
   const before=sh.stress, oldStage=stageOf(sh);
-  sh.stress=Math.min(100,Math.max(0,before+delta));
+  sh.stress=Math.min(maxStress,Math.max(0,before+delta));
   if(sh.stress===before) return "";
   const value=sh.stress-before;
   const stage=stageOf(sh);
-  return "Стресс "+(value>0?"+":"")+value+" · "+reason+" · "+sh.stress+"/100"+
+  return "Стресс "+(value>0?"+":"")+value+" · "+reason+" · "+sh.stress+"/"+maxStress+
     (stage===oldStage?"":" · "+stressStages[stage]);
 }
 function applyStress(s,plan,signal,priorHp){
@@ -340,7 +342,7 @@ function heroTraitControls(body,s){
     box.insertAdjacentHTML("beforeend",`<div><b>${t.name}${bonus}</b><small>${t.tension}</small></div>`);
   }
   body.append(box);
-  if(stressActive(s)) makeButton(body,"Стресс "+s.sheet.stress+"/100 · Отдых и привычки",openStress,"btn");
+  if(stressActive(s)) makeButton(body,"Стресс "+s.sheet.stress+"/"+maxStress+" · Отдых и привычки",openStress,"btn");
 }
 function renderStress(s,locked){
   const button=$("btnStress");
@@ -349,16 +351,16 @@ function renderStress(s,locked){
   if(button.hidden) return;
   const level=stageOf(s.sheet);
   button.dataset.stage=level;
-  button.textContent="Стресс "+s.sheet.stress+"/100"+(level?" · "+["","I","II","III"][level]:"");
+  button.textContent="Стресс "+s.sheet.stress+"/"+maxStress+(level?" · "+["","I","II","III"][level]:"");
   button.title=stressStages[level]+" · Отдых и привычки";
-  button.style.setProperty("--stress",s.sheet.stress+"%");
+  button.style.setProperty("--stress",stressWidth(s.sheet.stress));
 }
 function stressMeter(s){
   const sh=s.sheet, stage=stageOf(sh);
   return `<div class="stressMeter" data-stage="${stage}">
-    <div><b>${stressStages[stage]}</b><span>${sh.stress} / 100</span></div>
-    <div class="stressTrack"><i style="width:${sh.stress}%"></i></div>
-    <div class="stressTicks"><span>0</span><span>30</span><span>60</span><span>90</span></div>
+    <div><b>${stressStages[stage]}</b><span>${sh.stress} / ${maxStress}</span></div>
+    <div class="stressTrack"><i style="width:${stressWidth(sh.stress)}"></i></div>
+    <div class="stressTicks"><span>0</span>${stressLimits.map(n=>`<span>${n}</span>`).join("")}</div>
     <p>${stage?"Мудрость и харизма · −"+stage+" к проверкам.":"Штрафов за стресс нет."}
     ${sh.habitPenalty?" Следующая проверка · −"+sh.habitPenalty+" из-за привычки.":""}</p></div>`;
 }
@@ -387,7 +389,7 @@ function openStress(){
   if(needsHabit(s)) return showHabitChoice();
   openOverlay("Стресс · "+s.char.name);
   const sh=s.sheet, body=$("ovBody");
-  body.innerHTML=stressMeter(s)+`<p class="hint">Поступки вопреки характеру дают +16 стресса, важные решения в духе героя снимают 8. При первом достижении 30, 60 и 90 выбери по одной привычке.</p>
+  body.innerHTML=stressMeter(s)+`<p class="hint">Поступки вопреки характеру дают +16 стресса, важные решения в духе героя снимают 8. При первом достижении 100, 200 и 300 очков выбери по одной привычке.</p>
     <h3>Снять стресс</h3><p class="hint">${s.conflict?"Сначала заверши конфликт.":sh.relaxedTurn===s.stats.turns?"Снова можно будет отдохнуть после следующего хода.":!sh.stress?"Герой спокоен.":"Можно выбрать одно занятие за ход."}</p>
     <div class="pastimes"></div>
     <label for="heroHobby">Любимое занятие</label>

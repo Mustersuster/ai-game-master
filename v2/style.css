@@ -236,9 +236,9 @@ input.traitSearch{margin:10px 0;width:100%}
 #btnStress:after{content:"";position:absolute;bottom:0;left:0;height:3px;background:var(--tone);width:var(--stress)}
 .stressMeter{padding:14px 0 0;font-size:14px}
 .stressMeter>div{display:flex;justify-content:space-between;color:var(--tone)}
-.stressMeter>div.stressTicks{margin-right:10%;color:var(--muted);font-size:12px}
+.stressMeter>div.stressTicks{color:var(--muted);font-size:12px}
 .stressTrack{height:9px;overflow:hidden;border-radius:6px;margin:8px 0 3px;background:#345249;position:relative}
-.stressTrack:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(30% - 2px),#0d1c1a calc(30% - 2px) 30%)}
+.stressTrack:after{content:"";position:absolute;inset:0 33.333%;border-inline:2px solid #0d1c1a}
 .stressTrack i{background:var(--tone)}
 .stressMeter p{margin:5px 0;color:var(--tone)}
 .pastimes{margin:10px auto;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}

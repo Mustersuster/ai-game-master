@@ -53,10 +53,12 @@ test("A conflicting choice cannot use the same trait for its roll or count stres
 test("Each threshold is mandatory once, even if the save is reopened or stress falls",()=>{
   const ctx=game(), s=character(ctx);
   for(const [i,id] of ["journal","walk","sulk"].entries()){
-    s.sheet.stress=30*(i+1)-1;
+    s.sheet.stress=100*(i+1)-1;
+    assert.equal(ctx.stageOf(s.sheet),i);
     assert.equal(ctx.needsHabit(s),false);
     ctx.changeStress(s.sheet,1,"");
     ctx.preparePersonality(s);
+    assert.equal(ctx.stageOf(s.sheet),i+1);
     assert.equal(ctx.needsHabit(s),true);
     s.sheet.habits.push(id);
     ctx.changeStress(s.sheet,-9,"");
@@ -64,10 +66,10 @@ test("Each threshold is mandatory once, even if the save is reopened or stress f
     assert.equal(ctx.needsHabit(s),false);
   }
   ctx.changeStress(s.sheet,40,"");
-  assert.equal(s.sheet.stress,100);
+  assert.equal(s.sheet.stress,300);
   ctx.settings.mechStress=false;
   ctx.applyStress(s,{text:"Говорю правду"},null,20);
-  assert.equal(s.sheet.stress,100);
+  assert.equal(s.sheet.stress,300);
 });
 test("The narrator cannot overwrite a manually selected NPC personality",()=>{
   const ctx=game(), s=character(ctx);

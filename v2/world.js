@@ -171,7 +171,7 @@ function previewAction(s,text){
   const parts=[];
   const decision=stressActive(s)&&clearDecision(s,text);
   if(decision){
-    const delta=decision.kind==="against"?Math.min(16,100-s.sheet.stress):-Math.min(8,s.sheet.stress);
+    const delta=decision.kind==="against"?Math.min(16,maxStress-s.sheet.stress):-Math.min(8,s.sheet.stress);
     if(delta) parts.push(traitsById.get(decision.trait).name+" · стресс "+(delta>0?"+":"")+delta);
   }
   if(requiresRoll(s,text)){
