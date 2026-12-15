@@ -110,6 +110,7 @@ async function runPending(s){
     }
     draft.messages.push(gm);
     applyGMState(draft,parsed.state);
+    if(!plan.start) applySceneIntake(draft,plan.text,parsed);
     if(!plan.start) applyStress(draft,plan,parsed.state?.stress,prior.sheet.hp);
     planScene(draft,parsed);
     if(draft.conflict?.hp===0) delete draft.conflict;

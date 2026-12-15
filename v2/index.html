@@ -954,7 +954,7 @@ function buildSystem(save){
     sys=sys.replace(/золото|золота/gi,activeMoney.code);
     sys+="\nВсе цены и денежные поля gold, rewardGold, revenue, expenses, rate указывай в "+activeMoney.code+".";
   }
-  return sys+worldRules(save)+personalityRules(save);
+  return sys+worldRules(save)+personalityRules(save)+intakeRules();
 }
 
 // ---------- providers ----------
@@ -1446,16 +1446,10 @@ function useConsumable(name){
   const c = consumableFor(name);
   if(!c) return;
   sh.inventory.splice(idx, 1);
-  const parts = [];
-  if((c.kind === "food" || c.kind === "alcohol") && settings.mechSatiety !== false && c.sat){
-    sh.satiety = Math.min(100, sh.satiety + c.sat); parts.push(`сытость +${c.sat}`);
-  }
+  const parts = replenishNeeds(sh,c.sat,c.thirst);
   if(c.hp && (c.kind==="heal"||settings.mechSatiety !== false)){
     const before = sh.hp; sh.hp = Math.min(sh.maxHp, sh.hp + c.hp);
     if(sh.hp > before) parts.push(`HP +${sh.hp - before}`);
-  }
-  if(c.thirst && settings.mechThirst !== false){
-    sh.thirst = Math.min(100, sh.thirst + c.thirst); parts.push(`вода +${c.thirst}`);
   }
   if(c.drunk && settings.mechDrunk !== false){
     sh.drunk = Math.min(100, sh.drunk + c.drunk); parts.push(`опьянение +${c.drunk}`);

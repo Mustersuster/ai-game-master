@@ -67,6 +67,68 @@ function passage(s,minutes){
     delete s.deadline;
   }
 }
+function replenishNeeds(sheet,food,water){
+  const changes=[];
+  function restore(key,label,amount){
+    if(!amount) return;
+    const gain=Math.min(amount,100-sheet[key]);
+    if(gain>0){
+      sheet[key]+=gain;
+      changes.push(label+" +"+gain);
+    }
+  }
+  if(settings.mechSatiety!==false) restore("satiety","сытость",food);
+  if(settings.mechThirst!==false) restore("thirst","вода",water);
+  return changes;
+}
+function intakeRules(){
+  if(!settings.mechSatiety&&!settings.mechThirst) return "";
+  return `
+Если действующий герой ел или пил на этом ходу, укажи state.intake. Пример для завтрака с водой: {"food":"meal","drink":true}. Для перекуса food="snack". Отмечай только состоявшиеся действия. Если еда или питьё сорвались, явно верни food=false или drink=false соответственно. Покупка, планы, чужие действия и уже учтённые события инвентаря не считаются. Шкалы восстанавливает игра.`;
+}
+// Fallback for narrators that omit structured state. Match actions of the player,
+// not menu options, NPC dialogue or mentions of supplies.
+function describedIntake(text,narrator){
+  let food=0, water=0;
+  const clauses=text.toLowerCase().replace(/ё/g,"е").replace(/«[^»]*»|"[^"]*"/g,"")
+    .split(/[.!;,\n]+|\s+(?:и|затем|потом|после чего|а также)\s+/);
+  let hero=!narrator;
+  for(const clause of clauses){
+    const words=clause.trim();
+    if(!words) continue;
+    if(/^(?:ты|вы)\s/.test(words)||(!narrator&&/^(?:я|мы)\s/.test(words))) hero=true;
+    if(!hero||words.includes("?")) continue;
+    const action=words.replace(/^(?:ты|вы|я|мы)\s+/,"").replace(/^(?:сначала|потом|затем|наконец|немного|быстро|спокойно|на завтрак|на обед|на ужин)\s+/,"");
+    if(/^(?:позавтрака|завтрака|пообеда|обеда|поужина|ужина)(?:л[аи]?|ю|ем|ешь|ете|ть|й)(?:\s|$)/.test(action)){
+      food=35;
+    }else if(/^(?:ем|ешь|едим|едите|ел[аи]?|поел[аи]?|съел[аи]?|съедаю|съесть|поесть|перекусил[аи]?|перекусить|перекусываю|кушаю|покушал[аи]?)(?:\s|$)/.test(action)){
+      const item=consumableFor(action);
+      const gain=action.startsWith("перекус")?12:item?.kind==="food"?item.sat:30;
+      food=Math.max(food,gain);
+    }else if(/^(?:пью|пьешь|пьем|пьете|пил[аи]?|выпил[аи]?|попил[аи]?|выпиваю|выпиваешь|выпить|попить|запиваю|запил[аи]?|напился|напилась|утоляю жажду|делаю глоток)(?:\s|$)/.test(action)){
+      if(!/(?:зель|лекарств|таблет|яд(?:\s|$))/.test(action)) water=30;
+    }else if(narrator||!/^(?:иду|захожу|сажусь|сел|села|беру|заказываю|покупаю|купил[аи]?|открываю|готовлю|приготовил[аи]?|достаю)\s/.test(action)){
+      hero=false;
+    }
+  }
+  return {food,water};
+}
+function applySceneIntake(s,text,scene){
+  if(!settings.mechSatiety&&!settings.mechThirst) return;
+  const reported=scene.state?.intake;
+  const player=describedIntake(text,false);
+  const outcome=describedIntake(scene.narration,true);
+  let food=player.food||outcome.food;
+  let water=player.water||outcome.water;
+  if(reported?.food==="meal") food=35;
+  if(reported?.food==="snack") food=12;
+  if(reported?.drink===true) water=30;
+  const failed=scene.narration.toLowerCase().replace(/не (?:смог[лаи]*|успел[аи]?|получилось|удалось)\s+/g,"не ");
+  if(reported?.food===false||/не (?:поел|съел|поесть|съесть|позавтрака|пообеда|поужина)/.test(failed)) food=0;
+  if(reported?.drink===false||/не (?:выпил|попил|выпить|попить|напиться|напился|напилась)/.test(failed)) water=0;
+  const gains=replenishNeeds(s.sheet,food,water);
+  if(gains.length) s.messages.push({r:"s",t:s.char.name+" · "+gains.join(", ")});
+}
 function timeTick(){
   const active = $("screen-game").classList.contains("active") && !document.hidden &&
     !busy && settings.mechTime!==false && $("overlay").classList.contains("hidden") &&
