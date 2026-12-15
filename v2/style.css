@@ -1,0 +1,187 @@
+:root {
+  color-scheme: dark;
+  --bg:#0b1616;
+  --panel:#112120;
+  --panel2:#192f2b;
+  --line:#2b423d;
+  --accent:#ffd38c;
+  --accent2:#81d8b0;
+  --muted:#a1bab2;
+  --text:#f4f2e7;
+  --player:#1c4036;
+  --gm:#112421;
+  --radius:16px;
+}
+[hidden]{display:none!important}
+body{background:radial-gradient(ellipse at top,#172e29,transparent 70vh),var(--bg);font:16px/1.5 system-ui,sans-serif}
+button,select,summary{cursor:pointer}
+button{font-family:inherit}
+button:hover:not(:disabled),.iconbtn:hover{filter:brightness(1.1);border-color:#78aa93}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn,.iconbtn,.chip{min-height:40px;border-radius:10px}
+.btn.warn{background:linear-gradient(105deg,#ffde9c,#edb967);box-shadow:0 3px 14px #0002}
+.btn.ghost,.iconbtn{background:#10231f88}
+h1,h2,.brand,.ovhead .t,.topbar .title{font-family:"PT Serif",Georgia,serif}
+h2,.ovhead .t,.topbar .title{font-size:23px;line-height:1.2}
+h3{font-size:17px;font-weight:600}
+small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.wrap{padding:20px 24px 60px}
+.topbar{padding:12px max(16px,calc((100vw - 1120px)/2));gap:16px}
+.topbar .title{text-align:center}
+#screen-home .wrap{max-width:1170px;padding-top:0}
+.libraryNav,.brand,.wallet,.chartLine,.accountLine{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.libraryNav{min-height:86px}
+.libraryNav h2{margin:0;font-size:clamp(20px,3.5vw,29px)}
+.libraryNav label{margin:0;display:flex;align-items:center;white-space:nowrap;font-size:14px}
+.brand{font-size:21px;font-weight:700;letter-spacing:.2px}
+.cover{
+  background:linear-gradient(90deg,#09141199,transparent 55%),url("valley.png") center center/cover;
+  border-radius:24px;box-shadow:0 18px 56px #0003,inset 0 0 0 1px #fff1;
+  min-height:clamp(355px,38vw,465px);
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  padding:4% 6%;isolation:isolate
+}
+.cover h1{font-family:"Playfair Display",Georgia,serif;font-weight:600;font-size:clamp(60px,7.3vw,96px);line-height:1.02;letter-spacing:-.04em;margin:0;text-shadow:0 2px 20px #0004}
+.cover em{font-style:normal;color:var(--accent)}
+.cover p{font-size:17px;margin:18px 0 26px;color:#ebf1df}
+.cover .btn{min-height:50px;padding:12px 26px}
+#noSaves{text-align:center;border:1px dashed #3c554d;border-radius:16px;padding:26px 12px;margin:0;font-size:15px}
+#savesList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:12px}
+.savecard{padding:20px;margin:0}
+.savecard .name{font:700 21px "PT Serif",Georgia,serif;margin-bottom:5px}
+.savecard .meta{overflow-wrap:anywhere}
+#screen-create h2{margin:15px 0}
+#screen-create .presetrow button,.chip{padding:9px 14px;border-radius:12px}
+#screen-create details,#statsPickRow{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-top:20px}
+a{color:var(--accent2)}
+details summary{color:var(--accent);font-weight:500;padding:5px 0}
+input[type=text],input[type=password],input[type=number],input[type=url],select,textarea{background:#0b1917;min-width:0}
+#statsPickRow input[type=number]{width:73px!important}
+#statsPickRow label{flex:1}
+#screen-settings .panel label,#screen-create label{font-size:14px}
+.checkrow input{flex-shrink:0}
+#screen-settings .wrap{padding-bottom:72px}
+#screen-game.active{
+  display:grid;height:100dvh;min-height:0;overflow:hidden;
+  grid-template-columns:clamp(255px,25vw,340px) minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+  grid-template-areas:"head head" "rail scene" "rail story" "rail type";
+}
+#screen-game .topbar{grid-area:head;position:static;padding:10px 16px}
+.sheetbar{grid-area:rail;position:static;min-width:0;overflow:auto;padding:20px 16px;background:#112120;border:solid var(--line);border-width:0 1px 0 0}
+#sheetDetails{font:20px "PT Serif",Georgia,serif;color:var(--accent);margin-bottom:12px;overflow-wrap:anywhere}
+.sheetbar .rowline{display:grid;grid-template-columns:auto 1fr auto;gap:8px}
+.hpbar{height:8px;min-width:20px}
+#sheetHpText{color:#e4eade}
+#sheetGold{color:var(--accent);background:none;border:none;padding:3px 1px;font-weight:600;text-decoration:underline dotted;text-underline-offset:4px}
+#clock{grid-column:span 3;font-variant-numeric:tabular-nums;font-size:14px}
+#btnMenu{display:none}
+#sheetSurvival,#sheetSkills{font-size:13px;color:var(--muted);margin:8px auto;line-height:1.75}
+#sheetSkills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#0b1917;border-radius:10px;padding:10px;gap:6px}
+#sheetSkills b{color:var(--text)}
+.sheetbar .sheetbtns{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:18px}
+.sheetbar .sheetbtns .iconbtn{background:var(--panel2);min-height:44px;padding:8px 3px;overflow-wrap:anywhere}
+#btnFinance,#btnHero{color:var(--accent);border-color:#776648}
+#btnInvTab{order:-1;grid-column:span 2}
+#sceneBar{grid-area:scene;min-width:0;background:#132824;max-height:20dvh;overflow:auto}
+#situation:not(:empty),#defeat{padding:9px 16px;text-align:center;font-size:14px;color:var(--accent)}
+.quick{display:flex;gap:8px;justify-content:center}
+.quick button{margin:6px 0}
+#log{grid-area:story;width:100%;max-width:866px;padding:16px 28px 12px;overscroll-behavior:contain;scrollbar-width:thin}
+.msg{margin:16px 0;max-width:96%;padding:16px 20px;overflow-wrap:anywhere}
+.msg.gm{background:transparent;border:none;padding-left:0;line-height:1.7;font-size:18px}
+.msg.gm button{background:none;color:var(--muted);border:0;padding:4px 0}
+.msg.user{margin-left:auto;width:fit-content;font-size:15px;max-width:86%}
+.msg.sys{border:0;margin:0 auto;padding:8px 10px;color:#c7b994}
+.gamebottom{grid-area:type;position:static;padding:12px 22px max(12px,env(safe-area-inset-bottom));min-width:0}
+.gamebottom .inner{max-width:810px}
+#choices{max-height:22dvh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+#choices:empty{display:none}
+#choices .chip{font-size:14px;text-align:left;line-height:1.35}
+#preview{color:var(--accent);font-size:13px}
+#btnSend{height:48px}
+#inAction{min-height:48px;max-height:20dvh}
+.actionsrow .iconbtn{background:none;min-height:32px;border:0;color:var(--muted);padding:2px}
+.ovcard{max-height:90dvh;padding:0 20px 22px;overscroll-behavior:contain;overflow-wrap:anywhere}
+.ovhead{position:sticky;top:0;z-index:4;padding:16px 0;background:var(--panel);border-bottom:1px solid var(--line)}
+#ovBody .iconbtn{margin:3px}
+#ovBody .shopitem{flex-wrap:wrap;justify-content:space-between}
+#ovBody .nm{min-width:110px}
+#ovBody .btn{margin:4px 0}
+#ovBody input[type=number]{max-width:100%}
+.board{max-width:100%}
+.seqbtn{min-width:0;padding:0}
+.wallet,.chartLine{padding:10px 0;border-bottom:1px solid var(--line)}
+.wallet b{color:var(--accent)}
+.wallet input[type=number]{width:92px}
+.accountLine{width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:14px;margin:10px 0;color:var(--muted);overflow-wrap:anywhere}
+.accountLine strong,.metrics strong{display:block;color:var(--text);font-size:17px}
+.accountLine span+span{text-align:right;color:var(--accent)}
+.metrics,.formGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0}
+.metrics>div{background:var(--panel2);padding:12px;border-radius:10px;font-size:13px;color:var(--muted)}
+.formGrid label{margin:0;font-size:14px}
+.formGrid label>*{margin-top:4px}
+.wide{grid-column:span 2}
+.occupation{border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin:12px 0}
+.occupation summary{font-weight:600}
+.formGrid label.checkrow{color:var(--text);gap:7px}
+.chartLine{font-size:13px}
+.chartLine div{flex:1;display:grid;gap:4px}
+.chartLine i{height:6px;background:var(--accent2);border-radius:4px}
+.chartLine i+i{background:var(--danger)}
+@media(max-width:820px){
+  .wrap{padding:12px 14px 36px}
+  .libraryNav{min-height:70px;gap:6px}
+  .brand{font-size:17px;gap:7px}
+  .brand img{width:26px;height:26px}
+  .libraryNav .iconbtn{padding:8px;font-size:13px}
+  .cover{min-height:340px;border-radius:17px;background-position:57% center}
+  .cover p{font-size:14px}
+  .savecard{padding:13px;gap:6px}
+  .savecard .name{font-size:18px}
+  .topbar{gap:6px;padding:8px}
+  .topbar .title{font-size:18px}
+  #screen-game.active{
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;
+    grid-template-areas:"head" "rail" "scene" "story" "type"
+  }
+  #screen-game .topbar{padding:6px 9px}
+  #screen-game .topbar .title{font-size:16px}
+  #screen-game .topbar .iconbtn{padding:6px 8px;font-size:13px}
+  .sheetbar{padding:5px 10px;max-height:42dvh;border-width:0 0 1px}
+  .sheetbar .rowline{display:flex;gap:7px;flex-wrap:nowrap}
+  .sheetbar .sheetnums,#clock{font-size:12px}
+  .sheetbar:not(.expanded)>:not(.rowline),#sheetDetails{display:none!important}
+  #btnMenu{display:block;padding:6px 9px;font-size:13px;color:var(--accent);margin-left:auto}
+  .sheetbar .sheetbtns{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px}
+  #btnInvTab{grid-column:auto;order:0}
+  #log{padding:4px 14px}
+  .msg.gm{font-size:16px;line-height:1.6;padding:6px 0;margin:6px 0;max-width:100%}
+  .msg.user{font-size:14px;padding:10px 13px;margin:10px 0 10px auto}
+  .gamebottom{padding:8px 10px max(6px,env(safe-area-inset-bottom))}
+  #choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #choices .chip{padding:8px;font-size:13px;overflow-wrap:anywhere}
+  .actionsrow{margin-top:3px}
+  .ovcard{padding:0 13px 16px}
+  .ovhead .t{font-size:19px}
+  #ovBody .shopitem{gap:4px}
+}
+@media(max-width:540px){
+  .cover{min-height:390px;background-image:linear-gradient(0deg,#061513f7 0%,#061513aa 32%,transparent 75%),url("valley.png");background-position:73% center;justify-content:flex-end;padding:24px}
+  .cover h1{font-size:53px}
+  .cover p{margin:10px 0 16px}
+  .cover .btn{width:100%}
+  #overlay{align-items:flex-end;padding:0}
+  .ovcard{border-radius:20px 20px 0 0;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+  .sheetbar .rowline{flex-wrap:wrap}
+  .sheetbar .hpbar{width:auto}
+  .libraryNav .brand{line-height:1.05}
+  #btnSettingsHome{flex-shrink:0}
+}
+@media(max-height:550px){
+  #choices{display:flex;flex-wrap:nowrap;max-height:80px}
+  #choices button{flex:0 0 165px}
+  .sheetbar:not(.expanded) .rowline{max-height:32px}
+  #screen-game .topbar,.gamebottom{padding-block:2px}
+}

@@ -1,0 +1,185 @@
+// Only the request is saved before the network call. Commit the world and the answer together.
+function checkpoint(s,plan){
+  const {messages,undo,pending,sheetBefore,...state}=s;
+  return {state:structuredClone(state),length:messages.length,plan};
+}
+function restoreTurn(s){
+  const {state,length}=s.undo;
+  const copy=structuredClone(state);
+  copy.id=s.id;
+  copy.char.worldNote=s.char.worldNote;
+  copy.messages=s.messages.slice(0,length);
+  return prepareSave(copy);
+}
+function refreshGame(s){
+  activeMoney=s.currency;
+  $("gameTitle").textContent=s.char.name+" · "+genreLabel(s.char.genre);
+  renderLog(s);
+  renderSheet(s);
+  const log=$("log");
+  log.scrollTop=log.scrollHeight;
+}
+function requestPlan(s,plan){
+  if(busy || s.pending) return;
+  s.pending={...plan,id:uid()};
+  putSave(s);
+  return runPending(s);
+}
+function beginAdventure(s){
+  if(!settings.apiKey || !settings.model){
+    appendSys("Чтобы получить первую сцену, укажи ключ и модель в настройках ИИ, затем нажми «Начать историю».");
+    return;
+  }
+  return requestPlan(s,{start:true,text:"Начни приключение, опиши первую сцену и предложи варианты действий.",minutes:0});
+}
+function sendAction(rawText){
+  const s=curSave(), raw=rawText.trim(), text=raw.replace(/^!/,"").trim();
+  if(!text || !s || busy || s.pending || s.sheet.hp<=0) return;
+  const check=requiresRoll(s,raw)?rollCheck(s,text):null;
+  $("inAction").value="";
+  $("preview").textContent="";
+  return requestPlan(s,{text,check,minutes:predictTime(text)});
+}
+function stageTurn(s,plan){
+  const draft=plan.regen?restoreTurn(s):structuredClone(s);
+  delete draft.pending;
+  delete draft.sheetBefore;
+  const {regen,id,...action}=plan;
+  draft.undo=checkpoint(draft,action);
+  if(!plan.start){
+    const check=plan.check;
+    const t=(draft.partner?draft.char.name+" · ":"")+plan.text;
+    draft.messages.push({r:"u",t,roll:check?.roll,bonus:check?.bonus,check});
+    draft.stats.turns++;
+    if(check?.roll===20) draft.stats.crits++;
+    if(check?.roll===1) draft.stats.fumbles++;
+    delete draft.challenge;
+    delete draft.shop;
+    passage(draft,plan.minutes);
+    progressThreat(draft,plan);
+  }
+  return draft;
+}
+async function runPending(s){
+  if(busy || !s.pending) return;
+  const plan=s.pending;
+  if(!settings.apiKey || !settings.model){
+    refreshGame(s);
+    appendSys("Выбери модель и укажи ключ в настройках ИИ. Запрос сохранён.");
+    return;
+  }
+  busy=true;
+  renderSheet(s);
+  renderChoices([]);
+  if(!plan.start) appendMsg("user",plan.text+(plan.check?"\n"+rollText(plan.check):""));
+  const think=appendMsg("gm thinking","Ведущий думает…");
+  let committed=false;
+  try{
+    const draft=stageTurn(s,plan);
+    const [system,...history]=apiMessages(draft);
+    if(plan.start) history.push({role:"user",content:plan.text});
+    const fatal=draft.sheet.hp<=0;
+    const {text,usage}=fatal ? {text:JSON.stringify({narration:"Сил больше не осталось. Путешествие прервалось.",mood:"danger"})} :
+      await callProvider({system:system.content,history,onDelta:partial=>{
+        think.textContent=extractNarrationPreview(partial)||"Ведущий думает…";
+      }});
+    const parsed=parseGM(text);
+    const gm={r:"g",t:parsed.narration,c:parsed.choices,mood:parsed.mood,usage};
+    draft.messages.push(gm);
+    applyGMState(draft,parsed.state);
+    planScene(draft,parsed);
+    if(draft.conflict?.hp===0) delete draft.conflict;
+    await maybeSummarize(draft);
+    const latest=getSave(s.id);
+    if(latest?.pending?.id!==plan.id || latest.revision!==s.revision) throw Error("Партия изменилась в другой вкладке. Открой её снова.");
+    draft.updatedAt=Date.now();
+    draft.undo.end=draft.messages.length;
+    putSave(draft);
+    committed=true;
+  }catch(err){
+    think.remove();
+    appendMsg("err","⚠ "+humanizeError(err));
+  }finally{
+    busy=false;
+    const latest=curSave();
+    if(latest && committed){
+      refreshGame(latest);
+      const gm=latest.messages.findLast(m=>m.r==="g");
+      setMusicMood(gm?.mood);
+      if(latest.challenge && latest.sheet.hp>0) showChallenge();
+    }else if(latest) renderSheet(latest);
+  }
+}
+function undoTurn(){
+  const s=curSave();
+  if(busy) return;
+  if(s.pending){
+    if(!s.pending.start && !s.pending.regen) $("inAction").value=s.pending.text;
+    delete s.pending;
+    putSave(s);
+    refreshGame(s);
+    return;
+  }
+  if(!s.undo) return;
+  if(s.messages.length>s.undo.end && !confirm("Откатить также покупки, переводы и другие действия после этого хода?")) return;
+  const prior=restoreTurn(s);
+  prior.updatedAt=Date.now();
+  putSave(prior);
+  refreshGame(prior);
+}
+function regenerate(){
+  const s=curSave();
+  if(s.undo && !s.pending && s.messages.length===s.undo.end) return requestPlan(s,{...s.undo.plan,regen:true});
+}
+function planScene(s,response){
+  const shop=response.shop;
+  const type=Object.hasOwn(SHOP_TYPES,shop?.type)?shop.type:shopSceneType(response.narration);
+  if(type) s.shop={type,merchant:clean(shop?.merchant,40)};
+  if(!settings.miniGames || !s.sheet.hp) return;
+  s.sinceMinigame++;
+  const proposal=response.minigame;
+  const t=response.narration.toLowerCase();
+  const hint=/замок|шифр|код|рун|парол|lock|code|rune/.test(t)?"sequence":
+    /ловушк|рывок|успеть|пада|прыж|уклон|trap|fall|dodge/.test(t)?"reaction":
+    /ящик|двер|ворот|сундук|завал|door|gate|chest/.test(t)?"clicks":null;
+  if(s.sinceMinigame<3 || (!proposal && !(hint && Math.random()<0.5) && s.sinceMinigame<6)) return;
+  const kind=["clicks","reaction","sequence"].includes(proposal?.type)?proposal.type:hint||pickRnd(["sequence","reaction","clicks"]);
+  const task=clean(proposal?.task,120)||({sequence:"Запомни порядок сигналов и расшифруй подсказку",reaction:"Успей заметить опасность",clicks:"Разбери препятствие на пути"})[kind];
+  s.challenge={id:uid(),type:kind,task};
+  s.sinceMinigame=0;
+}
+function showChallenge(){
+  const c=curSave().challenge;
+  if(!c || !settings.miniGames) return;
+  openOverlay("Испытание сцены");
+  const body=$("ovBody");
+  body.innerHTML=`<h2>${esc(c.task)}</h2><p>Успех даст подсказку и снизит угрозу, промах повысит её.</p>`;
+  makeButton(body,"Сыграть",()=>openMiniGame(c),"btn warn");
+  if(diceModeNow()!=="off") makeButton(body,"Бросить d20",()=>{
+    const s=curSave(), check=rollCheck(s,c.task);
+    finishChallenge(c,check.outcome.includes("успех"),rollText(check));
+  });
+  makeButton(body,"Пропустить",()=>finishChallenge(c,null));
+}
+function finishChallenge(c,won,detail=""){
+  const s=curSave();
+  if(!c || s?.challenge?.id!==c.id) return;
+  closeOverlay();
+  delete s.challenge;
+  if(won===null){
+    putSave(s);
+    renderSheet(s);
+    return;
+  }
+  if(s.threat){
+    s.threat.level=Math.max(0,s.threat.level+(won?-1:1));
+    if(s.threat.level>=4){
+      detail+=" "+s.threat.consequence;
+      delete s.threat;
+    }
+  }
+  const prize=won && settings.miniRewards?10:0;
+  s.sheet.gold+=prize;
+  s.stats.goldEarned+=prize;
+  recordEvent(s,`${c.task} · ${won?"Успех. Ведущий, раскрой подсказку.":"Промах. Покажи осложнение."} ${detail}${prize?" +"+coins(prize):""}`);
+}

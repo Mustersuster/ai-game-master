@@ -1,0 +1,2410 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12241f">
+<title>Мастер Историй — AI текстовая RPG</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Playfair+Display:wght@600;800&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=Marck+Script&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0c1a16; --panel:#14281f; --panel2:#1a3328; --line:#2b4a3a;
+    --text:#e8f0e9; --muted:#9db8a8; --accent:#e8b64c; --accent2:#3fae7a;
+    --player:#1f4d3a; --gm:#22392e; --danger:#e06c5a; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+  .screen{min-height:100dvh;display:none;flex-direction:column}
+  .screen.active{display:flex}
+  .wrap{width:100%;max-width:780px;margin:0 auto;padding:16px}
+  h1.logo{font-size:30px;margin:14px 0 2px;text-align:center;letter-spacing:.5px}
+  h1.logo span{color:var(--accent)}
+  .subtitle{text-align:center;color:var(--muted);margin:0 0 18px;font-size:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+  .btn{display:inline-flex;align-items:center;gap:8px;justify-content:center;
+    background:var(--accent2);color:#06130d;border:0;border-radius:12px;
+    padding:12px 18px;font-size:16px;font-weight:600;cursor:pointer}
+  .btn:active{transform:scale(.98)}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .btn.warn{background:var(--accent);color:#1a1206}
+  .btn.small{padding:8px 12px;font-size:14px;border-radius:10px}
+  .btn.block{width:100%}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row .btn{flex:1}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+  input[type=text],input[type=password],input[type=number],input[type=url],select,textarea{
+    width:100%;background:#0e2018;color:var(--text);border:1px solid var(--line);
+    border-radius:10px;padding:11px 12px;font-size:16px;font-family:inherit}
+  textarea{resize:vertical;min-height:44px}
+  .hint{font-size:12.5px;color:var(--muted);line-height:1.45;margin-top:6px}
+  .hint.warn{color:var(--accent)}
+  .badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle}
+  .badge.free{background:#1f4d3a;color:#7fe0ae;border:1px solid #2f7a58}
+  .badge.paid{background:#3d2b12;color:#f2c96b;border:1px solid #7a5a22}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .chip{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
+  .chip:active{background:var(--accent2);color:#06130d}
+  .savecard{display:flex;gap:10px;align-items:center;background:var(--panel);
+    border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px}
+  .savecard .info{flex:1;min-width:0}
+  .savecard .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .savecard .meta{font-size:12.5px;color:var(--muted)}
+  .topbar{display:flex;align-items:center;gap:8px;padding:10px 12px;
+    background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .topbar .title{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .iconbtn{background:transparent;border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:7px 11px;font-size:14px;cursor:pointer}
+  #log{flex:1;overflow-y:auto;padding:14px 12px 8px;width:100%;max-width:780px;margin:0 auto}
+  .msg{max-width:88%;padding:10px 14px;border-radius:16px;margin:8px 0;font-size:15.5px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
+  .msg.user{background:var(--player);margin-left:auto;border-bottom-right-radius:5px}
+  .msg.gm{background:var(--gm);border:1px solid var(--line);margin-right:auto;border-bottom-left-radius:5px}
+  .msg.err{background:#3a1d17;border:1px solid #7a3a2b;margin-right:auto;color:#ffcdbf}
+  .msg.sys{background:transparent;border:1px dashed var(--line);color:var(--muted);margin:8px auto;font-size:13px;text-align:center}
+  .msg .usage{display:block;margin-top:6px;font-size:11.5px;color:var(--muted)}
+  .thinking{color:var(--muted);font-style:italic}
+  .thinking .dots::after{content:"";animation:dots 1.2s steps(4) infinite}
+  @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+  .gamebottom{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+  .gamebottom .inner{max-width:780px;margin:0 auto}
+  .inputrow{display:flex;gap:8px;align-items:flex-end}
+  .inputrow textarea{flex:1}
+  .actionsrow{display:flex;gap:8px;margin-top:8px}
+  .actionsrow .iconbtn{flex:1;font-size:13px}
+  .hidden{display:none!important}
+  .testok{color:#7fe0ae}.testbad{color:var(--danger)}
+  .presetrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .presetrow button{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer}
+  .checkrow{display:flex;align-items:center;gap:9px;margin-top:12px;font-size:14.5px;color:var(--text)}
+  .checkrow input{width:18px;height:18px}
+  /* --- Stage C --- */
+  .sheetbar{background:var(--panel2);border-bottom:1px solid var(--line);padding:8px 12px;position:sticky;top:49px;z-index:4}
+  .sheetbar .rowline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:780px;margin:0 auto}
+  .hpbar{flex:1;min-width:110px;height:14px;background:#0e2018;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .hpbar>i{display:block;height:100%;background:linear-gradient(90deg,#3fae7a,#7fe0ae);transition:width .3s}
+  .hpbar.low>i{background:linear-gradient(90deg,#c0392b,#e06c5a)}
+  .sheetnums{font-size:14px;white-space:nowrap}
+  .invchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  .invchip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12.5px;display:inline-flex;gap:6px;align-items:center}
+  .invchip button{background:none;border:0;color:var(--danger);cursor:pointer;font-size:13px;padding:0}
+  .sheetbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;max-width:780px;margin-left:auto;margin-right:auto}
+  .sheetbtns .iconbtn{flex:1;font-size:13px;padding:7px 6px}
+  #overlay{position:fixed;inset:0;background:rgba(4,10,8,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
+  .ovcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);width:100%;max-width:560px;max-height:88dvh;overflow-y:auto;padding:16px}
+  .ovhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .ovhead .t{flex:1;font-weight:700;font-size:18px}
+  .shopitem{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:8px}
+  .shopitem .nm{flex:1;font-size:15px}
+  .shopitem .pr{color:var(--accent);font-weight:700;white-space:nowrap}
+  .shopPanel{background:var(--panel2);border:1px solid var(--accent);border-radius:14px;padding:12px;margin:10px 0}
+  .shopPanelHead{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-weight:700}
+  .shopPanelHead .spGold{color:var(--accent);font-weight:700}
+  .shopPanelHead .spClose{margin-left:auto}
+  .bigclick{width:100%;padding:26px 10px;font-size:19px;border-radius:16px;background:var(--panel2);border:1px solid var(--line);color:var(--text);cursor:pointer}
+  .bigclick:active{transform:scale(.98)}
+  .board{display:grid;gap:2px;margin:10px auto;width:min(92vw,420px,62dvh);aspect-ratio:1}
+.board.grid{grid-template-columns:repeat(8,1fr)}
+  .board.chess{grid-template-columns:repeat(8,1fr)}
+  .board.checkers{grid-template-columns:repeat(8,1fr)}
+  .board.ttt{grid-template-columns:repeat(3,1fr);width:min(70vw,300px)}
+  .sq{aspect-ratio:1;min-width:0;min-height:0;border:0;border-radius:6px;font-size:clamp(14px,4.8vw,26px);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .sq.lt{background:#d8c9a3;color:#223}
+  .sq.dk{background:#5a4632;color:#fff}
+  .sq.sel{outline:3px solid var(--accent);outline-offset:-3px}
+  .sq.hintmv{box-shadow:inset 0 0 0 4px #3fae7a}
+  .sq:disabled{cursor:default}
+  .reacttarget{width:min(60vw,240px);aspect-ratio:1;border-radius:50%;margin:14px auto;border:3px solid var(--line);background:#54665c;color:#fff;font-size:20px;cursor:pointer}
+  .reacttarget.go{background:#2f9e63;border-color:#7fe0ae}
+  .seqbtns{display:flex;gap:10px;justify-content:center;margin:16px 0}
+  .seqbtn{width:64px;height:64px;font-size:30px;border-radius:16px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
+  .seqbtn.flash{background:var(--accent)}
+#sheetInv{display:none;}
+@media(max-width:640px){
+  .topbar{padding:6px 8px}
+  .topbar .title{font-size:14px}
+  .sheetbar{padding:5px 8px}
+  .sheetbar .rowline{gap:6px;flex-wrap:nowrap}
+  .hpbar{min-width:60px;height:10px}
+  .sheetnums{font-size:12px}
+  .sheetbtns{margin-top:5px}
+  .sheetbtns .iconbtn{font-size:12px;padding:5px 3px}
+  #log{padding:8px 6px 4px}
+  .msg{max-width:94%;padding:7px 10px;font-size:14px;margin:5px 0}
+  .gamebottom{padding:7px 8px calc(7px + env(safe-area-inset-bottom))}
+  .actionsrow .iconbtn{font-size:12.5px;padding:6px 4px}
+  .ovcard{padding:12px}
+  .shopitem{padding:7px 9px}
+  .shopitem .nm{font-size:14px}
+}
+</style>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== HOME ===== -->
+<section id="screen-home" class="screen active">
+  <div class="wrap">
+    <header class="libraryNav">
+      <div class="brand"><img src="../icon.svg" width="33" height="33" alt="">Мастер Историй</div>
+      <button class="iconbtn" id="btnSettingsHome">⚙ Настройки ИИ</button>
+    </header>
+    <div class="cover">
+      <h1>Мастер<br><em>Историй</em></h1>
+      <p>Текстовая RPG с ИИ-ведущим</p>
+      <button class="btn warn" id="btnNew">＋ Новая игра</button>
+    </div>
+    <div class="libraryNav">
+      <h2>Твои приключения</h2>
+      <label for="importFile" class="iconbtn">↑ Импорт JSON</label>
+      <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+    </div>
+    <div id="savesList"></div>
+    <p class="hint" id="noSaves">Создай героя или загрузи сохранённое приключение.</p>
+
+    <p class="hint" style="margin-top:18px">Сохранения хранятся в этом браузере. Для переноса на другое устройство скачай JSON в игре.</p>
+  </div>
+</section>
+
+<!-- ===== CREATE ===== -->
+<section id="screen-create" class="screen">
+  <div class="topbar">
+    <button class="iconbtn" data-back="home">← Назад</button>
+    <div class="title">Создание героя</div>
+  </div>
+  <div class="wrap">
+    <h2>Готовые истории</h2>
+    <div class="presetrow" id="campaignPresets"></div>
+    <p class="hint" id="campaignDetail"></p>
+    <h2>Твой герой</h2>
+    <label for="inName">Имя героя</label>
+    <input type="text" id="inName" placeholder="Например: Капитан Рейн" maxlength="40">
+
+    <label for="inRole">Роль / класс (свободный текст)</label>
+    <input type="text" id="inRole" placeholder="Следопыт, хакер, капитан звездолёта…" maxlength="80">
+    <div class="presetrow" id="rolePresets"></div>
+    <label for="inCurrency">Валюта партии</label>
+    <select id="inCurrency"></select>
+    <div class="hint" id="startRates"></div>
+    <div id="startJob" class="formGrid"></div>
+    <div id="traitRow">
+      <label for="inTrait">Черта характера</label>
+      <input type="text" id="inTrait" placeholder="Например: боится темноты, жадный до золота…" maxlength="80">
+      <button type="button" class="btn" id="btnRandChar" style="margin-top:8px">🎲 Случайный герой</button>
+    </div>
+<details id="mapPickRow"><summary>Карта кампании</summary>
+      <label for="inMap">Карта кампании</label>
+      <select id="inMap">
+        <option value="routes">Схема маршрутов</option>
+        <option value="world">🌍 Мир</option>
+        <option value="europe">Европа</option>
+        <option value="africa">Африка</option>
+        <option value="asia">Азия</option>
+        <option value="north-america">Сев. Америка</option>
+        <option value="south-america">Юж. Америка</option>
+      </select>
+      <img id="mapPreview" hidden src="../maps/world.png" alt="Карта кампании" style="width:100%;border-radius:10px;margin-top:8px;display:block">
+    </details>
+    <div id="statsPickRow">
+      <label style="margin:0">Навыки героя: распредели 100 очков</label>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">
+        <label style="margin:0">СИЛ <input type="number" id="stStr" min="0" max="100" step="1" value="17" style="width:56px"></label>
+        <label style="margin:0">ТЕЛ <input type="number" id="stCon" min="0" max="100" step="1" value="17" style="width:56px"></label>
+        <label style="margin:0">ЛОВ <input type="number" id="stDex" min="0" max="100" step="1" value="17" style="width:56px"></label>
+        <label style="margin:0">ИНТ <input type="number" id="stInt" min="0" max="100" step="1" value="17" style="width:56px"></label>
+        <label style="margin:0">МУД <input type="number" id="stWis" min="0" max="100" step="1" value="16" style="width:56px"></label>
+        <label style="margin:0">ХАР <input type="number" id="stCha" min="0" max="100" step="1" value="16" style="width:56px"></label>
+        <span id="statsLeft" class="hint" style="margin:0">Осталось очков: 0</span>
+        <button type="button" class="iconbtn" id="statsEven">Поровну</button>
+      </div>
+    </div>
+
+    <label for="inGenre">Жанр / мир</label>
+    <select id="inGenre">
+      <option value="fantasy">🏰 Фэнтези (подземелья, магия)</option>
+      <option value="cyberpunk">🌃 Киберпанк (неон, мегакорпорации)</option>
+      <option value="space">🚀 Космос (звездолёты, неизведанное)</option>
+      <option value="horror">🌑 Хоррор (мрачно и страшно)</option>
+      <option value="adventure">🧭 Приключения (современность)</option>
+      <option value="custom">✒ Свой мир</option>
+    </select>
+    <input type="text" id="inCustomWorld" placeholder="Опиши свой мир одной фразой" maxlength="120" style="margin-top:8px" class="hidden">
+
+    <label for="inTone">Тон повествования</label>
+    <select id="inTone">
+      <option value="light">Лёгкий и с юмором</option>
+      <option value="standard" selected>Обычный, живой</option>
+      <option value="dark">Мрачный и серьёзный</option>
+    </select>
+
+    <label for="inDifficulty">Сложность</label>
+    <select id="inDifficulty">
+      <option value="easy">Лёгкая — герой чаще побеждает</option>
+      <option value="standard" selected>Стандартная</option>
+      <option value="hard">Хардкор — ошибки могут быть смертельны</option>
+    </select>
+
+    <label for="inLang">Язык ответов ведущего</label>
+    <select id="inLang">
+      <option value="ru" selected>Русский</option>
+      <option value="en">English</option>
+    </select>
+
+    <button class="btn warn block" id="btnStartGame" style="margin-top:20px">Начать приключение →</button>
+    <p class="hint">Ведущий первым напишет вводную сцену. Дальше ты просто пишешь действия текстом или выбираешь подсказки.</p>
+  </div>
+</section>
+
+<!-- ===== GAME ===== -->
+<section id="screen-game" class="screen">
+  <div class="topbar">
+    <button class="iconbtn" id="btnGameBack">← К списку</button>
+    <div class="title" id="gameTitle">Приключение</div>
+    <button class="iconbtn" id="btnExportSave" title="Экспорт сейва JSON">⬇ JSON</button>
+    <button class="iconbtn" id="btnSettingsGame" title="Настройки ИИ">⚙</button>
+  </div>
+  <aside class="sheetbar" id="sheetbar">
+    <div id="sheetDetails"></div>
+    <div class="rowline">
+      <span class="sheetnums" id="sheetHpText">❤️ —</span>
+      <div class="hpbar" id="sheetHpBar"><i style="width:100%"></i></div>
+      <button class="sheetnums" id="sheetGold" title="Финансы"></button>
+      <span id="clock"></span>
+      <button class="iconbtn" id="btnMenu">Меню</button>
+    </div>
+    <div id="sheetSurvival"></div>
+    <div id="sheetSkills"></div>
+    <div class="sheetbtns">
+      <button class="iconbtn" id="btnHero">Герой</button>
+      <button class="iconbtn" id="btnFinance">Финансы</button>
+      <button class="iconbtn" id="btnDiceManual" title="Честный бросок d20 (если кубик включён в настройках)">🎲 d20</button>
+      <button class="iconbtn" id="btnMusicToggle" title="Музыка вкл/выкл">🎵 Музыка</button>
+      <button class="iconbtn" id="btnBoardOpen" title="Шахматы, шашки, крестики-нолики">♟ Настольная игра</button>
+      <button class="iconbtn" id="btnMiniOpen" title="Мини-игра прямо сейчас">🎮 Мини-игра</button>
+      <button class="iconbtn" id="btnInvTab" title="Инвентарь: все предметы">🎒 Инвентарь (0)</button>
+      <button class="iconbtn" id="btnBook" title="Экспорт истории книгой (HTML/TXT)">📖 Книга</button>
+      <button class="iconbtn" id="btnStats" title="Статистика партии">📊 Статистика</button>
+      <button class="iconbtn" id="btnNPC" title="Карточки персонажей">👥 NPC</button>
+      <button class="iconbtn" id="btnQuests" title="Журнал квестов">📜 Квесты</button>
+      <button class="iconbtn" id="btnMap" title="Карта мира">🗺 Карта</button>
+    </div>
+  </aside>
+  <div id="sceneBar">
+    <div id="situation"></div>
+    <div class="quick">
+      <button id="btnRetry" class="btn small warn" hidden>Повторить запрос</button>
+      <button id="btnShop" class="btn small" hidden>Торговец</button>
+      <button id="btnTrial" class="btn small" hidden>Испытание</button>
+      <button id="btnFlee" class="iconbtn" hidden>Отступить</button>
+    </div>
+    <div id="defeat" hidden><b id="defeatText"></b> <button class="iconbtn" id="btnRecover">Очнуться в плену</button></div>
+  </div>
+  <div id="log"></div>
+  <div class="gamebottom">
+    <div class="inner">
+      <div id="choices" class="chips" style="margin:0 0 8px"></div>
+      <div id="preview"></div><div class="inputrow">
+        <textarea id="inAction" rows="1" placeholder="Что делает твой герой?.." maxlength="2000"></textarea>
+        <button class="btn" id="btnSend" aria-label="Отправить">➤</button>
+      </div>
+      <div class="actionsrow">
+        <button class="iconbtn" id="btnUndo">↩ Отменить ход</button>
+        <button class="iconbtn" id="btnRegen">↻ Новый ответ</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SETTINGS ===== -->
+<section id="screen-settings" class="screen">
+  <div class="topbar">
+    <button class="iconbtn" id="btnSettingsBack">← Назад</button>
+    <div class="title">Настройки ИИ</div>
+  </div>
+  <div class="wrap">
+    <div class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <b>Новая версия</b>
+        <a class="btn ghost small" style="text-decoration:none" href="../">Перейти в классическую версию</a>
+      </div>
+      <p class="hint">У версий отдельные сохранения. В новой версии можно продолжить с копии классического приключения.</p>
+    </div>
+    <div class="panel">
+      <label for="setProvider">Провайдер</label>
+      <select id="setProvider">
+        <option value="openrouter">OpenRouter — рекомендуется (один ключ, сотни моделей, есть бесплатные)</option>
+        <option value="openai">OpenAI напрямую</option>
+        <option value="anthropic">Anthropic (Claude) напрямую</option>
+        <option value="gemini">Google Gemini напрямую</option>
+        <option value="custom">Свой OpenAI-совместимый эндпоинт</option>
+      </select>
+
+      <div id="customUrlRow" class="hidden">
+        <label for="setCustomUrl">Базовый URL эндпоинта (без /chat/completions)</label>
+        <input type="url" id="setCustomUrl" placeholder="https://api.example.com/v1">
+      </div>
+
+      <label for="setKey">API-ключ <span class="hint">(хранится только в этом браузере)</span></label>
+      <input type="password" id="setKey" placeholder="sk-… / sk-or-v1-…" autocomplete="off">
+      <div class="checkrow"><input type="checkbox" id="setShowKey"><label for="setShowKey" style="margin:0">Показать ключ</label></div>
+      <p class="hint warn">Не вводи ключ на чужом устройстве и не вставляй его в чаты/файлы — только сюда. Ключ уходит только выбранному провайдеру.</p>
+
+      <label for="setModel">Модель <span id="modelBadge"></span></label>
+      <input type="text" id="setModel" list="modelSuggestions" placeholder="Например: openai/gpt-4o-mini или …:free" autocomplete="off">
+      <datalist id="modelSuggestions"></datalist>
+
+      <div id="catalogRow">
+        <button class="btn ghost small" id="btnLoadCatalog" style="margin-top:10px">📚 Загрузить каталог OpenRouter (бесплатные/платные)</button>
+        <select id="catalogSelect" size="6" class="hidden" style="margin-top:8px"></select>
+        <p class="hint" id="catalogHint">Каталог подтягивается из публичного API OpenRouter, ключ для этого не нужен. Бесплатные отмечены FREE.</p>
+      </div>
+
+      <div class="row" style="margin-top:14px">
+        <button class="btn small" id="btnTestKey">🔑 Проверить ключ</button>
+        <button class="btn ghost small" id="btnSaveSettings">💾 Сохранить</button>
+      </div>
+      <p class="hint" id="testResult"></p>
+    </div>
+
+    <div class="panel">
+      <div class="checkrow"><input type="checkbox" id="setSummarize" checked><label for="setSummarize" style="margin:0">Авто-сжатие длинной истории (суммаризация)</label></div>
+      <label for="setSummThreshold">Сжимать, когда ходов больше чем</label>
+      <input type="number" id="setSummThreshold" value="30" min="8" max="200">
+      <p class="hint">Старые ходы модель свернёт в краткий пересказ отдельным вызовом — так приключение не упирается в лимит контекста. Последние ходы остаются как есть.</p>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 6px">🎲 Кубик, музыка и мини-игры</h3>
+      <label for="setDiceMode">Честный кубик d20 (бросок кодом, результат видит ведущий)</label>
+      <select id="setDiceMode">
+        <option value="always">Всегда — перед каждым действием</option>
+        <option value="important">Только в важных моментах (бой, опасность, проверка умения)</option>
+        <option value="off">Выключен</option>
+      </select>
+      <p class="hint">В режиме «только важные моменты» обычные шаги («я иду в таверну», «зажечь факел») кубик не тратят. Чтобы бросить в любом месте, начни действие с «!» — например: «!Открываю подозрительную дверь».</p>
+      <div class="checkrow"><input type="checkbox" id="setMusic" checked><label for="setMusic" style="margin:0">Генеративная музыка по настроению сцены (WebAudio, без файлов)</label></div>
+      <label for="setMusicVol">Громкость музыки: <span id="musicVolVal">40</span>%</label>
+      <input type="range" id="setMusicVol" min="0" max="100" value="40" style="width:100%">
+      <div class="checkrow"><input type="checkbox" id="setMiniGames" checked><label for="setMiniGames" style="margin:0">Случайные мини-игры во время приключения (клики, реакция, последовательность)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMiniRewards" checked><label for="setMiniRewards" style="margin:0">Награды за мини-игры · деньги и предметы</label></div>
+      <p class="hint">Эти переключатели работают прямо во время игры: открой ⚙ из игры, поменяй, кнопка «← Назад» вернёт в приключение с новыми настройками. Кубик можно также бросить вручную кнопкой 🎲 на экране игры.</p>
+    </div>
+
+    <div class="panel">
+      <h3>Время и правила</h3>
+      <label class="checkrow"><input id="setMechTime" type="checkbox">Игровое время</label>
+      <label for="setSpeed">Одна игровая минута проходит за</label>
+      <select id="setSpeed"><option value="1">1 секунду</option><option value="5">5 секунд</option><option value="10">10 секунд</option><option value="30">30 секунд</option><option value="60">1 минуту</option></select>
+      <p class="hint">Часы идут на экране истории. Путешествия и отдых ускоряют время. В меню и при ожидании ответа часы стоят. Отключение замораживает часы, выживание и периодические платежи.</p>
+      <label class="checkrow"><input id="setSandbox" type="checkbox">Песочница · ручная правка навыков и предметов</label>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 6px">🍞 Выживание: сытость, жажда, алкоголь</h3>
+      <div class="checkrow"><input type="checkbox" id="setMechSatiety" checked><label for="setMechSatiety" style="margin:0">Сытость: еда восстанавливает, тратится каждый игровой час (без еды герой слабеет)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechThirst" checked><label for="setMechThirst" style="margin:0">Жажда: питьё восстанавливает, тратится каждый игровой час</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechDrunk" checked><label for="setMechDrunk" style="margin:0">Алкоголь: опьянение по стадиям (навеселе → пьян → сильно пьян → смерть при 100)</label></div>
+      <label>Стартовый бюджет новых героев
+        <select id="setStartGoldMode">
+          <option value="poor">Бедняк — 10 💰</option>
+          <option value="normal">Обычный — 50 💰</option>
+          <option value="rich">Зажиточный — 150 💰</option>
+          <option value="tycoon">Богатый — 500 💰</option>
+          <option value="custom">Своё число…</option>
+        </select>
+      </label>
+      <label id="startGoldCustomRow">Своя сумма, 💰
+        <input type="number" id="setStartGoldCustom" min="0" step="1" value="50">
+      </label>
+      <div class="hint">Переключатели работают прямо во время игры (⚙). Стартовый бюджет применяется только к новым героям.</div>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 6px">🆕 Новые механики (можно выключать)</h3>
+      <div class="checkrow"><input type="checkbox" id="setMechTTS" checked><label for="setMechTTS" style="margin:0">🔊 Кнопка «слушать» у сообщений ведущего (голос браузера)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechBook" checked><label for="setMechBook" style="margin:0">📖 Экспорт истории книгой (HTML/TXT)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechStats" checked><label for="setMechStats" style="margin:0">📊 Кнопка статистики партии</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechCharGen" checked><label for="setMechCharGen" style="margin:0">🎲 Генератор случайного героя и готовые кампании</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechNPC" checked><label for="setMechNPC" style="margin:0">👥 Карточки NPC (в отдельной вкладке)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechQuests" checked><label for="setMechQuests" style="margin:0">📜 Журнал квестов</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechMap" checked><label for="setMechMap" style="margin:0">🗺 Карта мира и континентов</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechFonts" checked><label for="setMechFonts" style="margin:0">🔤 Выбор шрифта текста</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechSkills" checked><label for="setMechSkills" style="margin:0">📈 Навыки персонажа (сила, ловкость, интеллект…)</label></div>
+      <div id="fontSetRow"><label>Шрифт текста
+        <select id="setFont">
+          <option value="">Системный</option>
+          <option value="Cormorant Garamond">Cormorant Garamond — книжный</option>
+          <option value="Playfair Display">Playfair Display — заголовки</option>
+          <option value="PT Serif">PT Serif — обычный</option>
+          <option value="Marck Script">Marck Script — рукописный</option>
+        </select>
+      </label></div>
+      <div class="hint">Выключенные механики прячут свои кнопки и не попадают в промт ведущего. Работают прямо во время игры (⚙).</div>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 6px">✒ Свои промты и описание мира</h3>
+      <label for="setWorldExtra">Описание мира / правил (добавляется к любому приключению)</label>
+      <textarea id="setWorldExtra" rows="3" placeholder="Например: мир — пост-апокалипсис, магии нет, только технологии; деньги — крышки от бутылок…"></textarea>
+      <label for="setCustomPrompt">Свой системный промт ведущего (пусто = встроенный по умолчанию)</label>
+      <textarea id="setCustomPrompt" rows="4" placeholder="Полностью свой текст системного промта ГМа. Осторожно: если уберёшь JSON-формат, подсказки действий и протокол могут перестать работать."></textarea>
+      <div id="saveWorldRow">
+        <label for="setSaveWorldNote">Описание текущего приключения (только для открытой игры)</label>
+        <textarea id="setSaveWorldNote" rows="3" placeholder="Факты именно этого мира: кто герой, где он, что запрещено/разрешено в этом мире…"></textarea>
+      </div>
+      <p class="hint">Всё, что здесь написано, ведущий получит в системном промте — нейронка будет понимать твой кастомный сеттинг. Свои промты имеют приоритет над встроенными правилами тона/сложности.</p>
+    </div>
+
+    <div class="panel">
+      <p class="hint" style="margin:0">Где взять ключ:<br>
+      • <b>OpenRouter</b> — openrouter.ai → Settings → Keys. Есть бесплатные модели с суффиксом <b>:free</b>.<br>
+      • <b>OpenAI</b> — platform.openai.com → API keys (нужен баланс).<br>
+      • <b>Anthropic</b> — console.anthropic.com → API Keys (нужен баланс).<br>
+      • <b>Gemini</b> — aistudio.google.com → API keys (есть бесплатный тариф).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== STAGE C OVERLAY (shop / mini-games / board games) ===== -->
+<div id="overlay" class="hidden">
+  <div class="ovcard">
+    <div class="ovhead">
+      <div class="t" id="ovTitle">—</div>
+      <button class="iconbtn" id="ovClose">✕</button>
+    </div>
+    <div id="ovBody"></div>
+  </div>
+</div>
+
+<script src="currency.js"></script>
+<script src="finance.js"></script>
+<script src="world.js"></script>
+<script src="turns.js"></script>
+<script src="panels.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const SETTINGS_KEY = "aigm_settings_v2";
+const SAVES_KEY = "aigm_saves_v2";
+
+const PROVIDERS = {
+  openrouter:{name:"OpenRouter", type:"openai", base:"https://openrouter.ai/api/v1",
+    suggestions:["openai/gpt-4o-mini","google/gemini-2.0-flash-001","anthropic/claude-sonnet-4","meta-llama/llama-3.3-70b-instruct:free","deepseek/deepseek-chat-v3-0324:free"]},
+  openai:{name:"OpenAI", type:"openai", base:"https://api.openai.com/v1",
+    suggestions:["gpt-4o-mini","gpt-4o","gpt-4.1-mini","o4-mini"]},
+  anthropic:{name:"Anthropic", type:"anthropic",
+    suggestions:["claude-3-5-sonnet-20241022","claude-3-5-haiku-20241022","claude-3-opus-20240229"]},
+  gemini:{name:"Google Gemini", type:"gemini",
+    suggestions:["gemini-2.0-flash","gemini-2.0-flash-lite","gemini-2.5-flash","gemini-2.5-pro"]},
+  custom:{name:"Свой эндпоинт", type:"openai", base:""}
+};
+
+let settings = loadSettings();
+let currentSaveId = null;
+let busy = false;
+let catalogCache = null; // id -> {name, free, price}
+
+function loadSettings(){
+  const defaults = {provider:"openrouter", apiKey:"", model:"", customUrl:"",
+    summarize:true, summThreshold:30, mechTime:true, secondsPerMinute:10, sandbox:false,
+    diceEnabled:true, diceMode:"always", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true, mechSatiety:true, mechThirst:true, mechDrunk:true, mechTTS:true, mechBook:true, mechStats:true, mechCharGen:true, mechNPC:true, mechQuests:true, mechMap:true, mechFonts:true, mechSkills:true, fontName:"", startGoldMode:"normal", startGoldCustom:50,
+    customPrompt:"", worldExtra:""};
+  try{
+    const s = Object.assign({}, defaults, JSON.parse(localStorage.getItem(SETTINGS_KEY) || localStorage.getItem("aigm_settings_v1") || "{}"));
+    if(!["always","important","off"].includes(s.diceMode)) s.diceMode = s.diceEnabled===false ? "off" : "always";
+    s.diceEnabled = s.diceMode !== "off";
+    if(s.miniRewards === undefined) s.miniRewards = true;
+    if(s.mechSatiety === undefined) s.mechSatiety = true;
+    if(s.mechThirst === undefined) s.mechThirst = true;
+    if(s.mechDrunk === undefined) s.mechDrunk = true;
+    if(s.mechTTS === undefined) s.mechTTS = true;
+    if(s.mechBook === undefined) s.mechBook = true;
+    if(s.mechStats === undefined) s.mechStats = true;
+    if(s.mechCharGen === undefined) s.mechCharGen = true;
+    if(s.mechNPC === undefined) s.mechNPC = true;
+    if(s.mechQuests === undefined) s.mechQuests = true;
+    if(s.mechMap === undefined) s.mechMap = true;
+    if(s.mechFonts === undefined) s.mechFonts = true;
+    if(s.mechSkills === undefined) s.mechSkills = true;
+    if(typeof s.fontName !== "string") s.fontName = "";
+    if(!["poor","normal","rich","tycoon","custom"].includes(s.startGoldMode)) s.startGoldMode = "normal";
+    const sgNum = Number(s.startGoldCustom);
+    s.startGoldCustom = (isFinite(sgNum) && sgNum >= 0) ? Math.floor(sgNum) : 50;
+    return s;
+  }catch(e){ return Object.assign({}, defaults); }
+}
+function resolvedStartGold(){
+  if(settings.startGoldMode === "poor") return 10;
+  if(settings.startGoldMode === "rich") return 150;
+  if(settings.startGoldMode === "tycoon") return 500;
+  if(settings.startGoldMode === "custom"){
+    const n = Number(settings.startGoldCustom);
+    return (isFinite(n) && n >= 0) ? Math.floor(n) : 50;
+  }
+  return 50;
+}
+function persistSettings(){
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+function loadAllSaves(){
+  try{ return JSON.parse(localStorage.getItem(SAVES_KEY) || "{}"); }catch(e){ return {}; }
+}
+function persistSaves(saves){
+  try{localStorage.setItem(SAVES_KEY,JSON.stringify(saves));}
+  catch(error){
+    alert("Браузер не смог сохранить изменения. Скачай сейв JSON и освободи место.");
+    throw error;
+  }
+}
+function getSave(id){ return prepareSave(loadAllSaves()[id]); }
+function putSave(save){
+  const saves=loadAllSaves();
+  save.revision=uid();
+  saves[save.id]=save;
+  persistSaves(saves);
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function esc(s){ const d=document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+function fmtDate(ts){ return new Date(ts).toLocaleString("ru-RU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}); }
+
+// ---------- navigation ----------
+function showScreen(name){
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  $("screen-"+name).classList.add("active");
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click", () => showScreen(b.dataset.back)));
+
+// ---------- home ----------
+function renderHome(){
+  const saves = Object.values(loadAllSaves()).sort((a,b)=>b.updatedAt-a.updatedAt);
+  let classic=[];
+  try{
+    classic=Object.values(JSON.parse(localStorage.getItem("aigm_saves_v1")||"{}"))
+      .filter(old=>old?.char && Array.isArray(old.messages) && !saves.some(s=>s.copiedFrom===old.id && s.originalDate===old.updatedAt));
+  }catch{ /* Classic storage is read-only here. */ }
+  const list = $("savesList"); list.innerHTML = "";
+  $("noSaves").style.display = saves.length || classic.length ? "none" : "block";
+  for(const s of saves){
+    const div = document.createElement("div"); div.className = "savecard";
+    const turns=s.stats?.turns??s.messages.filter(m=>m.r==="u").length;
+    div.innerHTML = `<div class="info"><div class="name">${esc(s.char.name||"Герой")}</div>
+      <div class="meta">${esc(s.char.role||"")} · ${esc(genreLabel(s.char.genre))} · ходов: ${turns} · ${fmtDate(s.updatedAt)}</div></div>`;
+    const open = document.createElement("button"); open.className="btn small"; open.textContent="Играть";
+    open.addEventListener("click", ()=>openSave(s.id));
+    const del = document.createElement("button"); del.className="iconbtn"; del.textContent="🗑";
+    del.title = "Удалить сейв";
+    del.addEventListener("click", ()=>{
+      if(confirm("Удалить это приключение навсегда?")){
+        const all = loadAllSaves(); delete all[s.id]; persistSaves(all); renderHome();
+      }
+    });
+    div.appendChild(open); div.appendChild(del);
+    list.appendChild(div);
+  }
+  for(const old of classic){
+    const div=document.createElement("div");
+    div.className="savecard";
+    div.innerHTML=`<div class="info"><div class="name">${esc(old.char.name)}</div><div class="meta">Из классической версии · ${fmtDate(old.updatedAt)}</div></div>`;
+    makeButton(div,"Играть на копии",()=>{
+      const copy=prepareSave({...structuredClone(old),copiedFrom:old.id,originalDate:old.updatedAt,id:uid(),updatedAt:Date.now()});
+      putSave(copy);
+      openSave(copy.id);
+    },"btn small");
+    list.append(div);
+  }
+}
+function genreLabel(g){
+  return {fantasy:"Фэнтези",cyberpunk:"Киберпанк",space:"Космос",horror:"Хоррор",adventure:"Приключения",custom:"Свой мир"}[g] || g;
+}
+$("btnNew").addEventListener("click", ()=>{ fillRolePresets(); showScreen("create"); });
+$("btnSettingsHome").addEventListener("click", ()=>{ openSettings("home"); });
+
+$("importFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if(!f) return;
+  try{
+    const data = JSON.parse(await f.text());
+    if(!data || !data.char || typeof data.char!=="object" || !Array.isArray(data.messages)) throw new Error("не похож на сейв");
+    data.id = uid(); data.updatedAt = Date.now();
+    putSave(prepareSave(data)); renderHome(); alert("Сейв импортирован.");
+  }catch(err){ alert("Не удалось импортировать: " + err.message); }
+});
+
+// ---------- create ----------
+const ROLE_PRESETS = ["Рыцарь","Маг","Следопыт","Хакер","Капитан звездолёта","Детектив","Пират","Учёный","Вор","Паладин","Механик","Медик на фронте"];
+function fillRolePresets(){
+  const row = $("rolePresets"); row.innerHTML = "";
+  for(const r of ROLE_PRESETS){
+    const b = document.createElement("button"); b.type="button"; b.textContent=r;
+    b.addEventListener("click", ()=>{ $("inRole").value = r; });
+    row.appendChild(b);
+  }
+}
+const CHAR_NAMES = ["Артём","Милана","Рейн","Сара","Томас","Эльза","Глеб","Вера","Оскар","Ника","Дориан","Мира","Кай","Лада","Робин","Таисия","Эрик","Соня","Фёдор","Ингрид","Марк","Злата","Олег","Нора"];
+const CHAR_TRAITS = ["боится темноты","жадный до золота","вечно опаздывает","не доверяет магии","говорит правду в лицо","коллекционирует странные безделушки","панически боится пауков","никогда не снимает шляпу","помешан на чистоте","считает себя главным героем","боится собственной тени","обожает споры","молчун — но сюрприз","верит каждой сплетне","носит с собой ложку на все случаи","смеётся невпопад"];
+function pickRnd(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+const btnRandEl = $("btnRandChar");
+if(btnRandEl) btnRandEl.addEventListener("click", ()=>{
+  $("inName").value = pickRnd(CHAR_NAMES);
+  $("inRole").value = pickRnd(ROLE_PRESETS);
+  const ti = $("inTrait"); if(ti) ti.value = pickRnd(CHAR_TRAITS);
+});
+let campaign=null;
+const CAMPAIGNS = [
+  {label:"⛴ Последний паром",genre:"custom",customWorld:"Речной порт в тумане. Через три часа уходит последний паром.",role:"Механик",trait:"Не бросает друзей",tone:"standard",difficulty:"standard",opening:"Дай три пути — договориться с капитаном, починить двигатель или добраться до старого шлюза. Паром отправляется через три часа.",ferry:true},
+  {label:"⚔ Тёмное фэнтези", genre:"fantasy", customWorld:"Мрачное королевство, где магия запрещена, а старый король мёртв", tone:"dark", difficulty:"hard", role:"Рыцарь", trait:"Не доверяет магии"},
+  {label:"🚀 Дальний космос", genre:"space", customWorld:"", tone:"standard", difficulty:"standard", role:"Капитан звездолёта", trait:"Никогда не покидает корабль без бластера"},
+  {label:"🕵 Детектив нуар", genre:"custom", currency:"USD", customWorld:"Дождливый город 1940-х: коррупция, джаз и пропавший клиент", tone:"standard", difficulty:"hard", role:"Детектив", trait:"Видит ложь быстрее, чем факты"},
+  {label:"🏴 Пиратское приключение", genre:"custom", currency:"GOLD", customWorld:"Эпоха парусников. В порту пропал лоцман, знающий путь через рифы.", tone:"standard", difficulty:"standard", role:"Пират", trait:"Морская болезнь в шторм — позор для капитана"},
+  {label:"🧙 Академия магии", genre:"fantasy", customWorld:"", tone:"light", difficulty:"easy", role:"Маг", trait:"Вечно опаздывает на занятия"}
+];
+(function buildCampaigns(){
+  const box = $("campaignPresets"); if(!box){ applyMechVisibility(); return; }
+  for(const p of CAMPAIGNS){
+    const b = document.createElement("button"); b.type = "button"; b.textContent = p.label;
+    b.addEventListener("click", ()=>{
+      campaign=p;
+      $("campaignDetail").textContent=p.opening||p.customWorld||p.label;
+      $("inGenre").value = p.genre;
+      genreCurrency();
+      $("inCustomWorld").value = p.customWorld || "";
+      $("inCustomWorld").classList.toggle("hidden", p.genre !== "custom");
+      $("inTone").value = p.tone; $("inDifficulty").value = p.difficulty;
+      $("inRole").value = p.role;
+      const ti = $("inTrait"); if(ti) ti.value = p.trait || "";
+    });
+    box.appendChild(b);
+  }
+  applyMechVisibility();
+})();
+const inMapEl = $("inMap");
+if(inMapEl) inMapEl.addEventListener("change", () => {
+  const pv = $("mapPreview"); if(pv){ pv.hidden=inMapEl.value==="routes"; if(!pv.hidden) pv.src="../maps/"+inMapEl.value+".png"; }
+});
+$("inGenre").addEventListener("change", e => {
+  campaign=null;
+  $("campaignDetail").textContent="";
+  $("inCustomWorld").value="";
+  $("inCustomWorld").classList.toggle("hidden", e.target.value !== "custom");
+});
+
+const STAT_INPUT_IDS = {str:"stStr",con:"stCon",dex:"stDex",int:"stInt",wis:"stWis",cha:"stCha"};
+function readCreationStats(){
+  const vals = {}; let sum = 0;
+  for(const k of ["str","con","dex","int","wis","cha"]){ const el = $(STAT_INPUT_IDS[k]); let v = el ? Math.round(Number(el.value)||0) : 0; v = Math.max(0, Math.min(100, v)); vals[k] = v; sum += v; }
+  if(sum<=0) return {str:17,con:17,dex:17,int:17,wis:16,cha:16};
+  if(sum===100) return vals;
+  let ns = 0; for(const k of Object.keys(vals)){ vals[k] = Math.max(0, Math.min(100, Math.round(vals[k]/sum*100))); ns += vals[k]; }
+  const drift = 100 - ns;
+  if(drift!==0){ const bk = Object.keys(vals).reduce((a,b)=> vals[b]>vals[a] ? b : a, "str"); vals[bk] = Math.max(0, Math.min(100, vals[bk]+drift)); }
+  return vals;
+}
+function updStatsLeft(){
+  let sum = 0; for(const id of Object.values(STAT_INPUT_IDS)){ const el = $(id); if(el) sum += Math.max(0, Math.min(100, Math.round(Number(el.value)||0))); }
+  const values=readCreationStats();
+  $("statsLeft").textContent=(sum===100?"100 очков":"Будет приведено к 100 очкам")+" · "+Object.entries(values).map(([k,v])=>k.toUpperCase()+" +"+Math.floor(v/20)+(v<100?" (ещё "+(20-v%20)+")":"")).join(" · ");
+}
+for(const id of Object.values(STAT_INPUT_IDS)){ const el = $(id); if(el) el.addEventListener("input", updStatsLeft); }
+const statsEvenBtn = $("statsEven");
+if(statsEvenBtn) statsEvenBtn.addEventListener("click", ()=>{ const def = {stStr:17,stCon:17,stDex:17,stInt:17,stWis:16,stCha:16}; for(const id in def){ const el = $(id); if(el) el.value = def[id]; } updStatsLeft(); });
+updStatsLeft();
+
+$("btnStartGame").addEventListener("click", async () => {
+  if(!$("startJob").querySelector(".jobRate").reportValidity()) return;
+  const char = {
+    name: $("inName").value.trim(),
+    role: $("inRole").value.trim(),
+    genre: $("inGenre").value,
+    customWorld: $("inCustomWorld").value.trim(),
+    tone: $("inTone").value,
+    difficulty: $("inDifficulty").value,
+    lang: $("inLang").value,
+    trait: ($("inTrait") ? $("inTrait").value.trim() : ""),
+    mapId: ($("inMap") ? $("inMap").value : "world")
+  };
+  if(!char.name && !char.role){ alert("Дай герою хотя бы имя или роль."); return; }
+  if(!char.name) char.name = char.role;
+  char.worldNote = "";
+  if(campaign) char.opening=campaign.opening||campaign.customWorld||("Кампания "+campaign.label+". Начни с конфликта, который связан с ролью героя.");
+  const startStats = (settings.mechSkills!==false) ? readCreationStats() : {str:0,con:0,dex:0,int:0,wis:0,cha:0};
+  const save = {id:uid(), char, messages:[], summary:"", stats:{crits:0,fumbles:0,goldEarned:0,turns:0,deaths:0}, npcs:[], quests:[], location:"", sheet:{hp:20,maxHp:20,gold:resolvedStartGold(settings),inventory:[],satiety:75,thirst:75,drunk:0,stats:startStats}, sinceMinigame:0, createdAt:Date.now(), updatedAt:Date.now()};
+  save.currency=startMoney;
+  save.sheet.gold=fromDisplay(resolvedStartGold(),null,startMoney);
+  prepareSave(save);
+  readOccupation($("startJob"),save.sheet.job,startMoney);
+  if(campaign?.ferry){
+    save.deadline=180;
+    save.location="Речной порт";
+    save.threat={name:"Дозор",level:0,consequence:"Ворота закрыты, ищи контрабандиста"};
+  }
+  putSave(save);
+  openSave(save.id);
+  await beginAdventure(save);
+});
+
+// ---------- game screen ----------
+function openSave(id){
+  if(id!==currentSaveId){
+    $("inAction").value="";
+    $("preview").textContent="";
+    $("sheetbar").classList.remove("expanded");
+  }
+  currentSaveId = id;
+  const s = getSave(id); if(!s) return;
+  ensureSheet(s);
+  $("gameTitle").textContent = `${s.char.name} · ${genreLabel(s.char.genre)}`;
+  activeMoney=s.currency;
+  showScreen("game");
+  clockSeconds=0;
+  applyMechVisibility();
+  refreshGame(s);
+  startMusicIfEnabled();
+}
+$("btnGameBack").addEventListener("click", ()=>{ currentSaveId=null; renderHome(); showScreen("home"); });
+$("btnSettingsGame").addEventListener("click", ()=>openSettings("game"));
+
+function renderLog(save){
+  const log = $("log"); log.innerHTML = "";
+  if(save.earlier){
+    appendSys("Ранее: " + save.earlier);
+  }
+  let lastChoices = [];
+  for(const m of save.messages){
+    if(m.check) appendMsg("user",m.t+"\n"+rollText(m.check));
+    else if(m.r === "u") appendMsg("user", (m.t||"") + (m.roll!=null ? `  🎲 ${m.roll}` + (m.bonus>0 ? `+${m.bonus}=${m.roll+m.bonus}` : m.bonus<0 ? `${m.bonus}=${m.roll+m.bonus}` : "") : ""));
+    else if(m.r === "s") appendSys(m.t);
+    else { appendMsg("gm", m.t, m); lastChoices = m.c || []; }
+  }
+  renderChoices(lastChoices);
+  log.scrollTop = log.scrollHeight;
+}
+function appendMsg(kind, text, meta){
+  const log = $("log");
+  const div = document.createElement("div");
+  div.className = "msg " + kind;
+  div.textContent = text;
+  if(meta && meta.usage && (meta.usage.input!=null || meta.usage.output!=null)){
+    const u = document.createElement("span"); u.className="usage";
+    u.textContent = `токены: вход ${meta.usage.input??"—"} · выход ${meta.usage.output??"—"}` + (meta.mood?` · настроение: ${meta.mood}`:"");
+    div.appendChild(u);
+  } else if(kind==="gm" && meta && meta.mood){
+    const u = document.createElement("span"); u.className="usage"; u.textContent = "настроение: "+meta.mood; div.appendChild(u);
+  }
+  if(kind === "gm" && settings.mechTTS !== false){
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "small"; b.textContent = "🔊 Слушать"; b.style.marginTop = "6px";
+    b.addEventListener("click", ()=>{
+      try{
+        if(!("speechSynthesis" in window)) return;
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const v = speechSynthesis.getVoices().find(vv => vv.lang && vv.lang.toLowerCase().startsWith("ru"));
+        if(v){ u.voice = v; u.lang = v.lang; } else u.lang = "ru-RU";
+        u.rate = 1;
+        speechSynthesis.speak(u);
+      }catch(e){}
+    });
+    div.appendChild(b);
+  }
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+function appendSys(text){
+  const log = $("log");
+  const div = document.createElement("div");
+  div.className = "msg sys"; div.textContent = text;
+  log.appendChild(div); log.scrollTop = log.scrollHeight;
+  return div;
+}
+function renderChoices(choices){
+  const box = $("choices"); box.innerHTML = "";
+  if(busy || !choices || !choices.length) return;
+  const save=curSave();
+  for(const c of choices){
+    const b = document.createElement("button"); b.className="chip"; b.textContent=c;
+    const details=document.createElement("small");
+    details.textContent=previewAction(save,c);
+    b.append(details);
+    b.addEventListener("click", ()=>sendAction(c));
+    box.appendChild(b);
+  }
+}
+
+$("btnSend").addEventListener("click", ()=>{
+  const t = $("inAction").value.trim();
+  if(t) sendAction(t);
+});
+$("inAction").addEventListener("keydown", e=>{
+  if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); $("btnSend").click(); }
+});
+
+const IMPORTANT_STEMS = ["атак","удар","сраж","битв","бой","дракон","монстр","враг","противник","чудовищ","побег","убега","прыг","взлом","вскрыва","отмыч","красть","подкрад","пряч","спряч","убеди","уговори","обман","ловушк","опасн","упасть","спасти","защит","лечи","зель","заклина","стрел","выстрел","дуэл","схват","напад","убить","приконч","добить","ранить","выжив","карабк","удерж","плава","взрыв","отрав","пробить","проскольз","перелез","перепрыг","пропаст","обрыв","завал","поджог","шантаж","риск","скрытно","незаметно","кувырк","уворот","блокир","контратак","подж","дверь с замком","подозрительн","тайн","секретн проход","колодц","лестниц вниз","прыгаю","прыгнуть","бегу к","rush"];
+function isImportantAction(text){
+  const t = String(text||"").toLowerCase();
+  return IMPORTANT_STEMS.some(w => t.includes(w));
+}
+function diceModeNow(){ return ["always","important","off"].includes(settings.diceMode) ? settings.diceMode : (settings.diceEnabled===false ? "off" : "always"); }
+
+$("btnExportSave").addEventListener("click", ()=>{
+  const save = getSave(currentSaveId); if(!save) return;
+  const blob = new Blob([JSON.stringify(save,null,2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `master-istoriy-${(save.char.name||"save").replace(/[^\wа-яё-]+/gi,"_")}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+});
+
+// ---------- GM prompt ----------
+const GENRE_TEXT = {
+  fantasy:"Классическое фэнтези: средневековье, магия, монстры, подземелья, древние руины.",
+  cyberpunk:"Киберпанк: неоновый мегаполис, хакеры, корпорации, импланты, уличная жизнь.",
+  space:"Космическая опера: звездолёты, чужие миры, неизвестные сигналы, экипаж.",
+  horror:"Хоррор: гнетущая атмосфера, неизвестность, цена ошибок высока.",
+  adventure:"Приключения в современном мире: путешествия, находки, тайны."
+};
+const TONE_TEXT = {light:"Лёгкий тон, уместный юмор, не мрачно.", standard:"Живой сбалансированный тон.", dark:"Мрачный, серьёзный, без шуток о смерти и опасности."};
+const DIFF_TEXT = {easy:"Герой чаще выигрывает; опасности решаемы, смерть маловероятна.", standard:"Честная сложность: риск есть, но выпутаться можно.", hard:"Жёстко: ошибки наказываются, герой может погибнуть навсегда."};
+
+function buildSystem(save){
+  const c = save.char;
+  const world = c.genre==="custom" ? ("Свой мир игрока: " + (c.customWorld||"придуманный мир")) : GENRE_TEXT[c.genre];
+  const langName = c.lang==="en" ? "English" : "русском языке";
+  let sys =
+`Ты — ведущий текстовой RPG «Мастер Историй». Ты рассказчик, мир и судья одновременно.
+Персонаж игрока: имя «${c.name}», роль: ${c.role||"—"}.
+Мир: ${world}
+Тон: ${TONE_TEXT[c.tone]||TONE_TEXT.standard}
+Сложность: ${DIFF_TEXT[c.difficulty]||DIFF_TEXT.standard}
+
+Правила:
+- Пиши продолжение истории на ${langName}. Отвечай СТРОГО валидным JSON и ничем больше (без markdown, без пояснений вокруг):
+{"narration":"текст сцены и последствий действий игрока","choices":["короткий вариант действия 1","вариант 2"],"mood":"одно слово-тег настроения"}
+- narration: 1-3 абзаца, живо, от второго лица («ты…») или третьего — последовательно.
+- choices: 2-4 коротких разных варианта следующего действия игрока (повелительное наклонение), которые вытекают из сцены.
+- mood: одно слово из списка: calm, explore, tense, battle, mystery, horror, humor, triumph, danger.
+- Не решай за игрока его обязательные выборы; дай ему действовать. Помни всё, что было в истории.
+- Необязательные поля (добавляй только когда уместно по сцене):
+  "state":{"hp":число(новое HP после сцены),"gold":число(новое золото после сцены),"addItem":"предмет, который герой получил","removeItem":"предмет, который герой потратил/отдал","addGear":{"name":"название снаряжения с качеством, напр. Стальной меч","slot":"weapon|armor|accessory","bonus":число 1-7 — бонус к броскам d20},"statsDelta":{"str":0.3,"dex":0.2}},
+  "shop":{"type":"grocery|weapon|magic|inn|market|smithy|tech|clothes|jewelry"} — ТОЛЬКО если герой СЕЙЧАС физически находится в магазине/у прилавка в текущей сцене и может покупать (укажи тип); НЕ указывай, если магазин/лавка/таверна лишь упомянуты, герой проходит мимо, идёт туда или уже ушёл,
+  "minigame":{"type":"clicks|reaction|sequence"} — иногда (не каждый ход), когда уместна маленькая интерактивная задача для игрока.`;
+  if(settings.mechQuests!==false) sys += '\n- Если игрок принимает задание, добавь в state: "addQuest":{"title":"...","goal":"...","reward":"..."}. Когда задание выполнено/провалено — "updateQuest":{"title":"...","status":"done"} (статусы: active/done/failed).';
+  if(settings.mechNPC!==false) sys += '\n- Если появляется важный персонаж или отношения меняются, укажи в state: "npc":{"name":"...","role":"...","attitude":"friend|enemy|neutral","note":"..."} (можно массив "npcs":[...]).';
+  if(settings.mechMap!==false && save.char.mapId==="routes") sys+="\n- При смене места укажи вымышленную локацию state.place, время пути travelMinutes в минутах и риск risk.";
+  else if(settings.mechMap!==false) sys += '\n- Когда герой перемещается, всегда указывай в state: "place":"Город, регион, континент" (континенты: Европа, Азия, Африка, Северная Америка, Южная Америка).';
+  const sh = ensureSheet(save);
+  const bnsNow = sheetBonuses(save);
+  const gearListNow = (sh.gear||[]).map(g => `${g.name} (+${g.bonus})`).join(", ");
+  sys += `\n\nЛист персонажа (текущее состояние, учитывай его): HP ${sh.hp}/${sh.maxHp}, кошелёк: ${coins(sh.gold)}, инвентарь: ${sh.inventory.length ? sh.inventory.join(", ") : "пусто"}${gearListNow ? `, снаряжение с бонусами: ${gearListNow}` : ""}. Суммарные бафы снаряжения: оружие +${bnsNow.weapon||0}, броня +${bnsNow.armor||0}, удача +${bnsNow.luck||0}. Код клиента САМ прибавляет эти бонусы к броскам d20 (оружие — к атакам, броня — к защите и опасным действиям, удача — к любым важным проверкам), поэтому силу снаряжения учитывай в narration качественно. Иногда, когда уместно по сюжету (победа над врагом, находка, покупка у мастера), выдавай герою новое снаряжение: через state.addItem называй его по-русски с типом и качеством ('Стальной меч', 'Зачарованные доспехи', 'Амулет удачи') — код сам определит бонус по названию, — или напрямую через state.addGear {"name":"...","slot":"weapon|armor|accessory","bonus":1-7}. Сытость: ${sh.satiety}/100, жажда (вода в организме): ${sh.thirst}/100, опьянение: ${sh.drunk}/100 — ${drunkStageName(sh.drunk)}. Учитывай в narration: при сытости или воде 0 герой голодает/сохнет и слабеет вплоть до смерти; опьянение 100 — смерть от алкогольного отравления. Если в сцене герой получает или тратит предметы, золото или здоровье — обязательно укажи это в поле state.`;
+  if(c.trait && c.trait.trim()) sys += `\nЧерта героя: ${c.trait}. Учитывай её в описании и последствиях.`;
+  if(settings.mechNPC !== false && save.npcs && save.npcs.length){
+    const attRu = {friend:"друг", enemy:"враг", neutral:"нейтрал"};
+    sys += `\n- Персонажи и отношения к герою:\n` + save.npcs.map(n => `- ${n.name} (${n.role || "—"}, отношение: ${attRu[n.attitude] || "нейтрал"}${n.note ? "; " + n.note : ""})`).join("\n") + `\nДрузья помогают и могут давать скидки, враги вредят и отказывают, нейтралы — по ситуации. Цены и помощь NPC должны зависеть от отношения.`;
+  }
+  if(settings.mechQuests !== false && save.quests && save.quests.length){
+    const aq = save.quests.filter(q => q.status === "active");
+    if(aq.length) sys += `\n- Активные задания:\n` + aq.map(q => `- ${q.title}${q.goal ? ": " + q.goal : ""}${q.reward ? " (награда: " + q.reward + ")" : ""}`).join("\n");
+  }
+  if(settings.mechMap !== false && save.location) sys += `\n- Сейчас герой находится: ${save.location}. Веди повествование из этого места и обновляй place при переходах.`;
+  if(settings.mechMap !== false && save.char && save.char.mapId){ const mp0 = MAPS.find(m => m.id === save.char.mapId); if(mp0) sys += `\n- Карта кампании: ${mp0.label}. Действие происходит в этом регионе, место героя указывай state.place.`; }
+  if(settings.mechSkills!==false){ const _st = sh.stats; sys += `\n- Навыки героя (0-100, рост в сотых только по уместным действиям сцены): Сила ${_st.str.toFixed(2)}, Телосложение ${_st.con.toFixed(2)}, Ловкость ${_st.dex.toFixed(2)}, Интеллект ${_st.int.toFixed(2)}, Мудрость ${_st.wis.toFixed(2)}, Харизма ${_st.cha.toFixed(2)}. Когда герой реально тренируется или дерётся врукопашную — начисляй в state.statsDelta сразу str и con; читает/учится — int; общается и договаривается — cha; уворачивается и действует ловко — dex; переживает новое и выживает нестандартно — wis. Масштаб: обычное уместное действие +0.10, заметное +0.25-0.40, достижение +0.5-1.0 (код сам обрежет потолок +1.0 за стат за ход и затухание с ростом стата). Не начисляй без оснований в сцене.`; }
+  if(settings.worldExtra && settings.worldExtra.trim()) sys += `\n\nДополнительное описание мира и правила от игрока (приоритетно):\n${settings.worldExtra.trim()}`;
+  if(c.worldNote && c.worldNote.trim()) sys += `\n\nОписание именно этого приключения от игрока:\n${c.worldNote.trim()}`;
+  if(settings.customPrompt && settings.customPrompt.trim()) sys += `\n\nОсобые инструкции игрока к тебе (выполняй их поверх обычных, но JSON-формат ответа сохраняй):\n${settings.customPrompt.trim()}`;
+  if(save.summary){
+    sys += `\n\nКраткое содержание уже пройденной части приключения (самое раннее): ${save.summary}`;
+  }
+  if(activeMoney.code!=="GOLD"){
+    sys=sys.replace(/золото|золота/gi,activeMoney.code);
+    sys+="\nВсе цены и денежные поля gold, rewardGold, revenue, expenses, rate указывай в "+activeMoney.code+".";
+  }
+  return sys+worldRules(save);
+}
+
+// ---------- providers ----------
+function apiMessages(save){
+  const msgs = [{role:"system", content: buildSystem(save)}];
+  for(const m of save.messages.slice(save.contextStart)){
+    if(m.r==="u"){
+      let content = m.t;
+      if(m.check) content+="\n[Итог проверки "+rollText(m.check)+"]";
+      else if(m.roll!=null) content += `\n[Честный бросок кубика d20, выполнен кодом клиента: ${m.roll} из 20` + (m.bonus>0 ? ` плюс бонус снаряжения +${m.bonus} (итог ${m.roll+m.bonus}). Учитывай итог буквально при разрешении действия; крит — только при натуральной 20, провал — только при натуральной 1.` : m.bonus<0 ? ` плюс штраф опьянения ${m.bonus} (итог ${m.roll+m.bonus}). Учитывай итог буквально при разрешении действия; крит — только при натуральной 20, провал — только при натуральной 1.` : `. Учитывай это число буквально при разрешении действия.]`);
+      msgs.push({role:"user", content});
+    }
+    else if(m.r==="s") msgs.push({role:"user", content:"[Событие в интерфейсе игры: " + m.t + "]"});
+    else msgs.push({role:"assistant", content: m.raw || m.t});
+  }
+  return msgs;
+}
+
+function extractNarrationPreview(partial){
+  const m = partial.match(/"narration"\s*:\s*"/);
+  if(!m) return "";
+  let s = partial.slice(partial.indexOf(m[0]) + m[0].length);
+  s = s.replace(/",?\s*"(choices|mood)":[\s\S]*$/, "");
+  try{ return JSON.parse('"' + s.replace(/\\$/,"") + '"'); }catch(e){ return s; }
+}
+
+function parseGM(text){
+  const start = text.indexOf("{"), end = text.lastIndexOf("}");
+  if(start>=0 && end>start){
+    try{
+      const obj = JSON.parse(text.slice(start,end+1));
+      if(obj && typeof obj.narration === "string" && obj.narration.trim()){
+        const choices = Array.isArray(obj.choices) ? obj.choices.filter(x=>typeof x==="string"&&x.trim()).slice(0,4) : [];
+        return {narration:obj.narration.trim(), choices, mood: typeof obj.mood==="string"?obj.mood.trim():"", state:obj.state||null, shop:obj.shop||null, minigame:obj.minigame||null};
+      }
+    }catch(e){ /* fallthrough to plain text */ }
+  }
+  if(!text.trim() || /[{}]|```/.test(text)) throw Error("Ответ ведущего оборвался. Повтори запрос.");
+  return {narration:text.trim(), choices:[], mood:""};
+}
+
+async function callProvider({system, history, onDelta}){
+  const prov = PROVIDERS[settings.provider] || PROVIDERS.openrouter;
+  if(prov.type === "openai") return callOpenAICompat(prov, system, history, onDelta);
+  if(prov.type === "anthropic") return callAnthropic(system, history, onDelta);
+  if(prov.type === "gemini") return callGemini(system, history, onDelta);
+  throw new Error("Неизвестный провайдер");
+}
+
+async function readSSE(res, onJson){
+  const ct = res.headers.get("content-type") || "";
+  if(!res.body || ct.includes("application/json")){
+    const j = await res.json().catch(()=>null);
+    if(j) onJson(j);
+    return;
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  while(true){
+    const {done, value} = await reader.read();
+    if(done) break;
+    buf += dec.decode(value, {stream:true});
+    let idx;
+    while((idx = buf.indexOf("\n")) >= 0){
+      const line = buf.slice(0, idx).trim(); buf = buf.slice(idx+1);
+      if(!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if(data === "[DONE]") continue;
+      try{ onJson(JSON.parse(data)); }catch(e){ /* partial line */ }
+    }
+  }
+}
+
+async function fetchOrThrow(url, opts){
+  let res;
+  try{ res = await fetch(url, {signal:withTimeout(120000),...opts}); }
+  catch(e){ const er = new Error("Сеть недоступна или браузер заблокировал запрос (CORS). Проверь интернет; для своего эндпоинта нужен разрешённый CORS."); er.status = 0; throw er; }
+  if(!res.ok){
+    let msg = "";
+    try{ const j = await res.json(); msg = j?.error?.message || j?.error?.status || JSON.stringify(j).slice(0,300); }catch(e){}
+    const er = new Error(msg || ("HTTP " + res.status));
+    er.status = res.status; throw er;
+  }
+  return res;
+}
+
+async function callOpenAICompat(prov, system, history, onDelta){
+  const base = settings.provider==="custom" ? (settings.customUrl||"").replace(/\/$/,"") : prov.base;
+  if(!base) throw new Error("Укажи базовый URL своего эндпоинта в настройках.");
+  const headers = {"Content-Type":"application/json", "Authorization":"Bearer " + settings.apiKey};
+  if(settings.provider==="openrouter"){
+    headers["HTTP-Referer"] = location.href;
+    headers["X-Title"] = "Master Istoriy";
+  }
+  const body = {model:settings.model, stream:true, stream_options:{include_usage:true},
+    messages:[{role:"system",content:system}, ...history]};
+  const res = await fetchOrThrow(base + "/chat/completions", {method:"POST", headers, body:JSON.stringify(body)});
+  let text = "", usage = {};
+  await readSSE(res, j => {
+    const delta = j.choices?.[0]?.delta?.content || j.choices?.[0]?.message?.content || "";
+    if(delta){ text += delta; onDelta && onDelta(text); }
+    if(j.usage) usage = {input:j.usage.prompt_tokens, output:j.usage.completion_tokens};
+  });
+  if(!text) throw new Error("Провайдер вернул пустой ответ. Попробуй другую модель.");
+  return {text, usage};
+}
+
+async function callAnthropic(system, history, onDelta){
+  const headers = {"Content-Type":"application/json", "x-api-key":settings.apiKey,
+    "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true"};
+  const body = {model:settings.model, max_tokens:1500, system, stream:true,
+    messages: history.map(m=>({role:m.role==="assistant"?"assistant":"user", content:m.content}))};
+  const res = await fetchOrThrow("https://api.anthropic.com/v1/messages", {method:"POST", headers, body:JSON.stringify(body)});
+  let text = "", usage = {};
+  await readSSE(res, j => {
+    if(j.type === "message_start" && j.message?.usage) usage.input = j.message.usage.input_tokens;
+    if(j.type === "content_block_delta" && j.delta?.text){ text += j.delta.text; onDelta && onDelta(text); }
+    if(j.type === "message_delta" && j.usage) usage.output = j.usage.output_tokens;
+  });
+  if(!text) throw new Error("Провайдер вернул пустой ответ. Попробуй другую модель.");
+  return {text, usage};
+}
+
+async function callGemini(system, history, onDelta){
+  const model = encodeURIComponent(settings.model).replace(/%2F/g,"/");
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`;
+  const headers = {"Content-Type":"application/json", "x-goog-api-key":settings.apiKey};
+  const contents = history.map(m=>({role: m.role==="assistant" ? "model" : "user", parts:[{text:m.content}]}));
+  const mkBody = jsonMode => ({systemInstruction:{parts:[{text:system}]}, contents,
+    generationConfig:{maxOutputTokens:1500, ...(jsonMode?{responseMimeType:"application/json"}:{})}});
+  let res = await fetchOrThrow(url, {method:"POST", headers, body:JSON.stringify(mkBody(true))});
+  let text = "", usage = {};
+  const absorb = j => {
+    const parts = j.candidates?.[0]?.content?.parts || [];
+    for(const p of parts){ if(p.text){ text += p.text; onDelta && onDelta(text); } }
+    if(j.usageMetadata) usage = {input:j.usageMetadata.promptTokenCount, output:j.usageMetadata.candidatesTokenCount};
+  };
+  await readSSE(res, absorb);
+  if(!text) throw new Error("Провайдер вернул пустой ответ. Попробуй другую модель.");
+  return {text, usage};
+}
+
+function humanizeError(err){
+  const st = err.status;
+  const raw = err.message || String(err);
+  if(st === 401 || st === 403 && /key|auth|unauth/i.test(raw)) return "Ключ не принят (401). Проверь, что ключ скопирован целиком и не отозван. (" + raw.slice(0,160) + ")";
+  if(st === 402) return "Недостаточно баланса у провайдера (402). Пополни баланс или выбери бесплатную модель. (" + raw.slice(0,160) + ")";
+  if(st === 403) return "Доступ запрещён (403): ключ ограничен или модель недоступна этому ключу. (" + raw.slice(0,160) + ")";
+  if(st === 404) return "Модель не найдена (404). Проверь точный ID модели в настройках (для OpenRouter — из каталога). (" + raw.slice(0,160) + ")";
+  if(st === 429) return "Слишком много запросов / лимит бесплатного тарифа (429). Подожди минуту и попробуй ещё раз — на бесплатных моделях это обычное дело.";
+  if(st === 0) return raw;
+  return `Ошибка провайдера (${st || "?"}): ${raw.slice(0,220)}`;
+}
+
+// ---------- summarization ----------
+async function maybeSummarize(save){
+  if(!settings.summarize) return;
+  const threshold = Math.max(8, parseInt(settings.summThreshold,10) || 30);
+  const turns=save.messages.slice(save.contextStart).filter(m=>m.r==="u").length;
+  if(turns <= threshold) return;
+  const keepLast = 10; // пар ходов
+  const cut = save.messages.length - keepLast*2;
+  if(cut <= save.contextStart) return;
+  const old = save.messages.slice(save.contextStart,cut);
+  const transcript = (save.summary ? "РАНЕЕ: " + save.summary + "\n\n" : "") +
+    old.map(m => (m.r==="u" ? "Игрок: " : "Ведущий: ") + m.t).join("\n");
+  const sys = "Ты — архивариус текстовой RPG. Составь краткий пересказ событий (до 250 слов) на русском: герои, принятые решения игроков, ключевые места, предметы, обещания и открытые линии. Без markdown-заголовков, одним связным текстом.";
+  try{
+    const {text} = await callProvider({system:sys, history:[{role:"user", content:transcript}], onDelta:null});
+    if(text && text.trim()){
+      save.summary = text.trim();
+      save.contextStart=cut;
+    }
+  }catch(e){
+    console.info("Сохранён полный контекст.");
+  }
+}
+
+// ---------- settings ----------
+let settingsReturn = "home";
+function openSettings(from){
+  settingsReturn = from || "home";
+  syncSettingsUI();
+  showScreen("settings");
+}
+$("btnSettingsBack").addEventListener("click", ()=>{
+  readSettingsUI(); persistSettings();
+  if(settingsReturn==="game" && currentSaveId) openSave(currentSaveId); else {renderHome();showScreen("home");}
+});
+
+function syncSettingsUI(){
+  $("setMechTime").checked=settings.mechTime!==false;
+  $("setSpeed").value=String(settings.secondsPerMinute);
+  $("setSpeed").disabled=!$("setMechTime").checked;
+  $("setMechTime").onchange=()=>$("setSpeed").disabled=!$("setMechTime").checked;
+  $("setSandbox").checked=!!settings.sandbox;
+  $("setProvider").value = settings.provider;
+  $("setKey").value = settings.apiKey || "";
+  $("setShowKey").checked = false; $("setKey").type = "password";
+  $("setCustomUrl").value = settings.customUrl || "";
+  $("setModel").value = settings.model || "";
+  $("setSummarize").checked = !!settings.summarize;
+  $("setSummThreshold").value = settings.summThreshold || 30;
+  $("setDiceMode").value = diceModeNow();
+  $("setMusic").checked = settings.musicEnabled !== false;
+  $("setMusicVol").value = Math.round((settings.musicVolume ?? 0.4)*100);
+  $("musicVolVal").textContent = $("setMusicVol").value + "%";
+  $("setMiniGames").checked = settings.miniGames !== false;
+  $("setMiniRewards").checked = settings.miniRewards !== false;
+  $("setMechSatiety").checked = settings.mechSatiety !== false;
+  $("setMechThirst").checked = settings.mechThirst !== false;
+  $("setMechDrunk").checked = settings.mechDrunk !== false;
+  $("setMechTTS").checked = settings.mechTTS !== false;
+  $("setMechBook").checked = settings.mechBook !== false;
+  $("setMechStats").checked = settings.mechStats !== false;
+  $("setMechCharGen").checked = settings.mechCharGen !== false;
+  $("setMechNPC").checked = settings.mechNPC !== false;
+  $("setMechQuests").checked = settings.mechQuests !== false;
+  $("setMechMap").checked = settings.mechMap !== false;
+  $("setMechFonts").checked = settings.mechFonts !== false;
+  $("setMechSkills").checked = settings.mechSkills !== false;
+  $("setStartGoldMode").value = settings.startGoldMode || "normal";
+  $("setStartGoldCustom").value = settings.startGoldCustom ?? 50;
+  $("setStartGoldCustom").disabled = (settings.startGoldMode !== "custom");
+  const sfEl = $("setFont"); if(sfEl) sfEl.value = settings.fontName || "";
+  $("setWorldExtra").value = settings.worldExtra || "";
+  $("setCustomPrompt").value = settings.customPrompt || "";
+  const sv = getSave(currentSaveId);
+  $("saveWorldRow").classList.toggle("hidden", !sv);
+  $("setSaveWorldNote").value = sv ? (sv.char.worldNote || "") : "";
+  $("testResult").textContent = "";
+  onProviderChange();
+  updateModelBadge();
+}
+function readSettingsUI(){
+  settings.mechTime=$("setMechTime").checked;
+  settings.secondsPerMinute=Number($("setSpeed").value)||10;
+  settings.sandbox=$("setSandbox").checked;
+  clockSeconds=0;
+  settings.provider = $("setProvider").value;
+  settings.apiKey = $("setKey").value.trim();
+  settings.customUrl = $("setCustomUrl").value.trim();
+  settings.model = $("setModel").value.trim();
+  settings.summarize = $("setSummarize").checked;
+  settings.summThreshold = parseInt($("setSummThreshold").value,10) || 30;
+  settings.diceMode = $("setDiceMode").value;
+  settings.diceEnabled = settings.diceMode !== "off";
+  settings.musicEnabled = $("setMusic").checked;
+  settings.musicVolume = (parseInt($("setMusicVol").value,10)||40)/100;
+  settings.miniGames = $("setMiniGames").checked;
+  settings.miniRewards = $("setMiniRewards").checked;
+  settings.mechSatiety = $("setMechSatiety").checked;
+  settings.mechThirst = $("setMechThirst").checked;
+  settings.mechDrunk = $("setMechDrunk").checked;
+  settings.mechTTS = $("setMechTTS").checked;
+  settings.mechBook = $("setMechBook").checked;
+  settings.mechStats = $("setMechStats").checked;
+  settings.mechCharGen = $("setMechCharGen").checked;
+  settings.mechNPC = $("setMechNPC").checked;
+  settings.mechQuests = $("setMechQuests").checked;
+  settings.mechMap = $("setMechMap").checked;
+  settings.mechFonts = $("setMechFonts").checked;
+  settings.mechSkills = $("setMechSkills").checked;
+  settings.startGoldMode = $("setStartGoldMode").value;
+  const scg2 = parseInt($("setStartGoldCustom").value, 10);
+  settings.startGoldCustom = (isFinite(scg2) && scg2>=0) ? scg2 : 50;
+  settings.fontName = $("setFont") ? $("setFont").value : "";
+  settings.worldExtra = $("setWorldExtra").value;
+  settings.customPrompt = $("setCustomPrompt").value;
+  const sv = getSave(currentSaveId);
+  if(sv){ sv.char.worldNote = $("setSaveWorldNote").value; sv.updatedAt = Date.now(); putSave(sv); }
+  applyMusicSettings();
+  applyFont();
+  applyMechVisibility();
+}
+function onProviderChange(){
+  const p = $("setProvider").value;
+  $("customUrlRow").classList.toggle("hidden", p !== "custom");
+  $("catalogRow").classList.toggle("hidden", p !== "openrouter");
+  const dl = $("modelSuggestions"); dl.innerHTML = "";
+  for(const s of (PROVIDERS[p]?.suggestions || [])){
+    const o = document.createElement("option"); o.value = s; dl.appendChild(o);
+  }
+  updateModelBadge();
+}
+$("setProvider").addEventListener("change", ()=>{ readSettingsUI(); onProviderChange(); });
+$("setShowKey").addEventListener("change", e=>{ $("setKey").type = e.target.checked ? "text" : "password"; });
+$("setModel").addEventListener("input", updateModelBadge);
+$("btnSaveSettings").addEventListener("click", ()=>{
+  readSettingsUI(); persistSettings();
+  $("testResult").innerHTML = '<span class="testok">Сохранено.</span>';
+});
+
+function updateModelBadge(){
+  const badge = $("modelBadge");
+  const id = $("setModel").value.trim();
+  const info = catalogCache && catalogCache[id];
+  let free = null;
+  if(info) free = info.free;
+  else if(id.endsWith(":free")) free = true;
+  if(!id){ badge.innerHTML=""; return; }
+  badge.className = "badge " + (free ? "free" : "paid");
+  badge.textContent = free ? "FREE · бесплатно" : "PAID · платная/неизвестно";
+}
+
+$("btnLoadCatalog").addEventListener("click", async ()=>{
+  const btn = $("btnLoadCatalog"); btn.disabled = true; btn.textContent = "Загружаем каталог…";
+  try{
+    const res = await fetch("https://openrouter.ai/api/v1/models");
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const j = await res.json();
+    catalogCache = {};
+    const freeList = [], paidList = [];
+    for(const m of (j.data||[])){
+      const p = m.pricing || {};
+      const isFree = (p.prompt === "0" || p.prompt === 0) && (p.completion === "0" || p.completion === 0);
+      catalogCache[m.id] = {name:m.name||m.id, free:isFree};
+      const per1M = v => { const n = parseFloat(v||"0")*1e6; return n===0 ? "0" : n.toFixed(2); };
+      const label = `${m.name||m.id} — $ ${per1M(p.prompt)}/$ ${per1M(p.completion)} за 1M`;
+      (isFree ? freeList : paidList).push({id:m.id, label});
+    }
+    const sel = $("catalogSelect"); sel.innerHTML = "";
+    const mk = (title, items) => {
+      const g = document.createElement("optgroup"); g.label = title;
+      for(const it of items){ const o=document.createElement("option"); o.value=it.id; o.textContent=it.label; g.appendChild(o); }
+      sel.appendChild(g);
+    };
+    mk(`Бесплатные (${freeList.length})`, freeList);
+    mk(`Платные (${paidList.length})`, paidList);
+    sel.classList.remove("hidden");
+    $("catalogHint").textContent = `Загружено моделей: ${freeList.length+paidList.length} (бесплатных ${freeList.length}). Клик по строке — выбрать; можно также вписать ID вручную.`;
+    updateModelBadge();
+  }catch(e){
+    $("catalogHint").textContent = "Каталог не загрузился (" + e.message + "). Можно вписать ID модели вручную.";
+  }finally{
+    btn.disabled = false; btn.textContent = "📚 Загрузить каталог OpenRouter (бесплатные/платные)";
+  }
+});
+$("catalogSelect").addEventListener("change", e=>{
+  if(e.target.value){ $("setModel").value = e.target.value; updateModelBadge(); }
+});
+
+function withTimeout(ms){ const c = new AbortController(); setTimeout(()=>c.abort(), ms); return c.signal; }
+$("btnTestKey").addEventListener("click", async ()=>{
+  readSettingsUI(); persistSettings();
+  const out = $("testResult");
+  out.textContent = "Проверяем…";
+  const prov = PROVIDERS[settings.provider];
+  try{
+    if(settings.provider === "openrouter"){
+      const res = await fetchOrThrow("https://openrouter.ai/api/v1/auth/key", {headers:{"Authorization":"Bearer "+settings.apiKey}, signal:withTimeout(15000)});
+      const j = await res.json().catch(()=>null);
+      const d = j?.data || {};
+      out.innerHTML = '<span class="testok">Ключ работает.</span> ' + esc(`Лимит баланса: ${d.limit ?? "—"}; использовано: ${d.usage ? "$"+Number(d.usage).toFixed(4) : "—"}`);
+    } else if(settings.provider === "openai" || settings.provider === "custom"){
+      const base = settings.provider==="custom" ? (settings.customUrl||"").replace(/\/$/,"") : prov.base;
+      if(!base) throw new Error("Укажи базовый URL.");
+      const res = await fetchOrThrow(base + "/models", {headers:{"Authorization":"Bearer "+settings.apiKey}, signal:withTimeout(15000)});
+      const j = await res.json().catch(()=>null);
+      out.innerHTML = '<span class="testok">Ключ работает</span> (моделей доступно: ' + esc(String(j?.data?.length ?? "?")) + ").";
+    } else if(settings.provider === "anthropic"){
+      const res = await fetchOrThrow("https://api.anthropic.com/v1/messages", {method:"POST",
+        headers:{"Content-Type":"application/json","x-api-key":settings.apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+        body:JSON.stringify({model:settings.model||"claude-3-5-haiku-20241022", max_tokens:1, messages:[{role:"user",content:"ping"}]}), signal:withTimeout(15000)});
+      await res.json().catch(()=>null);
+      out.innerHTML = '<span class="testok">Ключ работает.</span>';
+    } else if(settings.provider === "gemini"){
+      const res = await fetchOrThrow("https://generativelanguage.googleapis.com/v1beta/models", {headers:{"x-goog-api-key":settings.apiKey}, signal:withTimeout(15000)});
+      const j = await res.json().catch(()=>null);
+      out.innerHTML = '<span class="testok">Ключ работает</span> (моделей: ' + esc(String(j?.models?.length ?? "?")) + ").";
+    }
+  }catch(err){
+    out.innerHTML = '<span class="testbad">' + esc(humanizeError(err)) + "</span>";
+  }
+});
+
+// ---------- Stage C: лист персонажа, кубик, музыка, магазин, мини-игры, настолки ----------
+let boardCleanup = null;
+function stopBoardLoops(){ if(boardCleanup){ try{ boardCleanup(); }catch(e){} boardCleanup = null; } }
+function ensureSheet(save){
+  if(!save.sheet || typeof save.sheet!=="object") save.sheet = {hp:20,maxHp:20,gold:50,inventory:[]};
+  if(!Array.isArray(save.sheet.inventory)) save.sheet.inventory = [];
+  if(!Array.isArray(save.sheet.gear)) save.sheet.gear = [];
+  if(typeof save.sheet.hp!=="number") save.sheet.hp = 20;
+  if(typeof save.sheet.maxHp!=="number" || save.sheet.maxHp<=0) save.sheet.maxHp = 20;
+  if(typeof save.sheet.gold!=="number") save.sheet.gold = 50;
+  save.sheet.hp = Math.max(0, Math.min(save.sheet.maxHp, save.sheet.hp));
+  save.sheet.gold = Math.max(0, precise(save.sheet.gold));
+  if(typeof save.sheet.satiety!=="number") save.sheet.satiety = 75;
+  if(typeof save.sheet.thirst!=="number") save.sheet.thirst = 75;
+  if(typeof save.sheet.drunk!=="number") save.sheet.drunk = 0;
+  save.sheet.satiety = Math.max(0, Math.min(100, save.sheet.satiety));
+  save.sheet.thirst = Math.max(0, Math.min(100, save.sheet.thirst));
+  save.sheet.drunk = Math.max(0, Math.min(100, save.sheet.drunk));
+  if(typeof save.sinceMinigame!=="number") save.sinceMinigame = 0;
+  if(!save.stats || typeof save.stats !== "object") save.stats = {crits:0, fumbles:0, goldEarned:0, turns:0, deaths:0};
+  for(const k of ["crits","fumbles","goldEarned","turns","deaths"]) save.stats[k] = Math.max(0, Math.floor(Number(save.stats[k]) || 0));
+  if(!Array.isArray(save.npcs)) save.npcs = [];
+  if(!Array.isArray(save.quests)) save.quests = [];
+  if(typeof save.location !== "string") save.location = "";
+  if(save.char && typeof save.char.trait !== "string") save.char.trait = "";
+  if(!save.sheet.stats || typeof save.sheet.stats!=="object") save.sheet.stats = {str:0,con:0,dex:0,int:0,wis:0,cha:0};
+  for(const _sk of ["str","con","dex","int","wis","cha"]){ const _sv = Number(save.sheet.stats[_sk]); save.sheet.stats[_sk] = isFinite(_sv) ? Math.max(0, Math.min(100, Math.round(_sv*100)/100)) : 0; }
+  return save.sheet;
+}
+function applyFont(){
+  const ff = (settings.mechFonts !== false && settings.fontName) ? ("'" + settings.fontName + "', Georgia, serif") : "";
+  document.body.style.fontFamily = ff;
+}
+function applyMechVisibility(){
+  function setDisp(id, on){ const el = $(id); if(el) el.style.display = on ? "" : "none"; }
+  setDisp("btnBook", settings.mechBook !== false);
+  setDisp("btnStats", settings.mechStats !== false);
+  setDisp("btnNPC", settings.mechNPC !== false);
+  setDisp("btnQuests", settings.mechQuests !== false);
+  setDisp("btnMap", settings.mechMap !== false);
+  setDisp("mapPickRow", settings.mechMap !== false);
+  setDisp("traitRow", settings.mechCharGen !== false);
+  setDisp("campaignPresets", settings.mechCharGen !== false);
+  setDisp("fontSetRow", settings.mechFonts !== false);
+  setDisp("statsPickRow", settings.mechSkills !== false);
+  setDisp("sheetSkills", settings.mechSkills !== false);
+  applyFont();
+}
+function noteDeathIf(save, beforeHp){
+  const sh = ensureSheet(save);
+  if(beforeHp > 0 && sh.hp <= 0){
+    if(!save.stats || typeof save.stats !== "object") save.stats = {crits:0, fumbles:0, goldEarned:0, turns:0, deaths:0};
+    save.stats.deaths = (save.stats.deaths || 0) + 1;
+  }
+}
+function drunkStageName(d){
+  d = Number(d) || 0;
+  if(d >= 100) return "отравление";
+  if(d >= 60) return "сильно пьян";
+  if(d >= 30) return "пьян";
+  if(d >= 1) return "навеселе";
+  return "трезв";
+}
+function consumableFor(name){
+  const n = String(name || "").toLowerCase();
+  if(/джинс/.test(n)) return null;
+  if(/зелье лечения|стимулятор/.test(n)) return {kind:"heal",icon:"✚",hp:8};
+  if(/(эль|эля|элю|элем|пиво|пива|вино|вина|водка|водки|бренди|ром|виски|текил|джин)/.test(n)) return {kind:"alcohol", icon:"🍺", sat:2, thirst:10, drunk:25, hp:0};
+  if(/молоко/.test(n)) return {kind:"drink", icon:"🥤", sat:10, thirst:25, drunk:0, hp:0};
+  if(/(вода|квас|сок)/.test(n)) return {kind:"drink", icon:"🥤", sat:0, thirst:30, drunk:0, hp:0};
+  if(/хлеб/.test(n)) return {kind:"food", icon:"🍞", sat:15, hp:1, thirst:0, drunk:0};
+  if(/сыр/.test(n)) return {kind:"food", icon:"🍞", sat:12, hp:1, thirst:0, drunk:0};
+  if(/яблок/.test(n)) return {kind:"food", icon:"🍞", sat:8, hp:1, thirst:0, drunk:0};
+  if(/(мяс|вялен)/.test(n)) return {kind:"food", icon:"🍞", sat:30, hp:3, thirst:0, drunk:0};
+  if(/яйц/.test(n)) return {kind:"food", icon:"🍞", sat:10, hp:1, thirst:0, drunk:0};
+  if(/ужин/.test(n)) return {kind:"food", icon:"🍞", sat:45, hp:4, thirst:0, drunk:0};
+  if(/(мёд|мед)/.test(n)) return {kind:"food", icon:"🍞", sat:8, hp:1, thirst:0, drunk:0};
+  if(/(еда|суп|каша|пирог|колбас|окорок|рыб|творог|сметана|масло|сухпаёк|бутерброд|пирожок|лепешк|орех|сухар)/.test(n)) return {kind:"food", icon:"🍞", sat:12, hp:1, thirst:0, drunk:0};
+  return null;
+}
+function applySurvivalDecay(save){
+  const sh = ensureSheet(save);
+  const hpBeforeDecay2 = sh.hp;
+  if(settings.mechSatiety !== false){
+    sh.satiety = Math.max(0, sh.satiety - 3);
+    if(!sh.satiety) sh.hp=Math.max(0,sh.hp-1);
+  }
+  if(settings.mechThirst !== false){
+    sh.thirst = Math.max(0, sh.thirst - 5);
+    if(!sh.thirst) sh.hp=Math.max(0,sh.hp-1);
+  }
+  if(settings.mechDrunk !== false){
+    sh.drunk = Math.max(0, sh.drunk - 4);
+  }
+  noteDeathIf(save, hpBeforeDecay2);
+}
+function useConsumable(name){
+  const s = curSave(); if(!s) return;
+  const sh = ensureSheet(s);
+  const idx = sh.inventory.indexOf(name);
+  if(idx < 0) return;
+  const hpBeforeUse = sh.hp;
+  const c = consumableFor(name);
+  if(!c) return;
+  sh.inventory.splice(idx, 1);
+  const parts = [];
+  if((c.kind === "food" || c.kind === "alcohol") && settings.mechSatiety !== false && c.sat){
+    sh.satiety = Math.min(100, sh.satiety + c.sat); parts.push(`сытость +${c.sat}`);
+  }
+  if(c.hp && (c.kind==="heal"||settings.mechSatiety !== false)){
+    const before = sh.hp; sh.hp = Math.min(sh.maxHp, sh.hp + c.hp);
+    if(sh.hp > before) parts.push(`HP +${sh.hp - before}`);
+  }
+  if(c.thirst && settings.mechThirst !== false){
+    sh.thirst = Math.min(100, sh.thirst + c.thirst); parts.push(`вода +${c.thirst}`);
+  }
+  if(c.drunk && settings.mechDrunk !== false){
+    sh.drunk = Math.min(100, sh.drunk + c.drunk); parts.push(`опьянение +${c.drunk}`);
+  }
+  const death = settings.mechDrunk !== false && sh.drunk >= 100;
+  if(death) sh.hp = 0;
+  if(death && hpBeforeUse > 0){ ensureSheet(s); s.stats.deaths = (s.stats.deaths||0) + 1; }
+  let note = `${c.icon} Использовано: ${name}.` + (parts.length ? ` ${parts.join(", ")}.` : "");
+  if(death) note += " ☠ Герой умер от алкогольного отравления!";
+  else if(c.drunk && settings.mechDrunk !== false) note += ` Стадия: ${drunkStageName(sh.drunk)}.`;
+  putSave(s);
+  saveSysNote(note);
+}
+function curSave(){ return currentSaveId!=null ? getSave(currentSaveId) : null; }
+function saveSysNote(text){
+  const save = curSave(); if(!save) return;
+  ensureSheet(save);
+  text=text.replace(/\+(\d+) золота/g,(_,n)=>"+"+coins(Number(n)));
+  save.messages.push({r:"s", t:text});
+  save.updatedAt = Date.now(); putSave(save);
+  appendSys(text); renderSheet(save);
+}
+function sheetChanged(theSave){ const s = theSave || curSave(); if(!s) return; s.updatedAt = Date.now(); putSave(s); renderSheet(s); }
+function addItem(name){
+  const save = curSave(); if(!save || !name) return;
+  const sh = ensureSheet(save);
+  name = String(name).trim().slice(0,60); if(!name) return;
+  sh.inventory.push(name); sheetChanged(save);
+}
+function removeItem(name){
+  const save = curSave(); if(!save) return;
+  const sh = ensureSheet(save);
+  const i = sh.inventory.indexOf(name);
+  if(i>=0){ sh.inventory.splice(i,1); sheetChanged(save); }
+}
+function addGold(delta){
+  const save = curSave(); if(!save) return false;
+  const sh = ensureSheet(save);
+  const before = sh.gold;
+  sh.gold = Math.max(0, sh.gold + Math.floor(delta||0));
+  if(sh.gold > before){ ensureSheet(save); save.stats.goldEarned += sh.gold - before; }
+  sheetChanged(save);
+  return sh.gold !== before;
+}
+function heal(delta){
+  const save = curSave(); if(!save) return;
+  const sh = ensureSheet(save);
+  sh.hp = Math.max(0, Math.min(sh.maxHp, sh.hp + Math.floor(delta||0)));
+  sheetChanged(save);
+}
+function applyGMState(save, st){
+  if(!st || typeof st!=="object") return;
+  const sh = ensureSheet(save);
+  const oldHp = sh.hp, oldGold = sh.gold;
+  if(typeof st.hp==="number" && isFinite(st.hp)) sh.hp = Math.max(0, Math.min(sh.maxHp, Math.round(st.hp)));
+  if(typeof st.gold==="number" && Number.isSafeInteger(Math.floor(st.gold))){
+    const newGold=fromDisplay(st.gold,oldGold);
+    const q=save.quests.find(q=>q.id===st.updateQuest?.id||sameName(q.title,st.updateQuest?.title));
+    const includesPrize=settings.mechQuests && q && st.updateQuest.status==="done" && Math.abs(newGold-oldGold-questGold(q))<0.000001;
+    if(!includesPrize){
+      save.stats.goldEarned+=Math.max(0,newGold-oldGold);
+      sh.gold=newGold;
+    }
+  }
+  if(typeof st.addItem==="string" && st.addItem.trim()) sh.inventory.push(st.addItem.trim().slice(0,60));
+  if(typeof st.removeItem==="string" && st.removeItem.trim()){
+    const i = sh.inventory.indexOf(st.removeItem.trim());
+    if(i>=0) sh.inventory.splice(i,1);
+    else {
+      const index=sh.gear.findIndex(g=>g.name===st.removeItem.trim());
+      if(index>=0) sh.gear.splice(index,1);
+    }
+  }
+  if(st.addGear && typeof st.addGear==="object"){
+    const gname = String(st.addGear.name||"").trim().slice(0,60);
+    if(gname){
+      const parsed = gearBonusForName(gname);
+      const gslot = ["weapon","armor","accessory"].includes(st.addGear.slot) ? st.addGear.slot : (parsed ? parsed.slot : "accessory");
+      const bv = Number(st.addGear.bonus);
+      const gbonus = isFinite(bv) ? Math.max(0, Math.min(7, Math.round(bv))) : (parsed ? parsed.bonus : 1);
+      sh.gear.push({name:gname, slot:gslot, bonus:gbonus});
+    }
+  }
+  if(settings.mechSkills !== false && st.statsDelta && typeof st.statsDelta==="object") applyStatsDelta(save, st.statsDelta);
+  updateStory(save,st);
+  if(oldHp > 0 && sh.hp <= 0){ ensureSheet(save); save.stats.deaths = (save.stats.deaths||0) + 1; }
+}
+
+// ---------- бафы снаряжения: оружие -> атака, броня -> защита, амулеты -> удача ----------
+function gearBonusForName(name){
+  const t = String(name||"").toLowerCase();
+  let slot = null;
+  if(/доспех|броня|кольчуг|латн|панцир|нагрудник|шлем|щит|бронежилет|куртк|плащ|джинс|кроссовк|шапк|футболк|одежд/.test(t)) slot = "armor";
+  else if(/меч|кинжал|лук|стрел|топор|посох|арбалет|копь|секир|катан|шпаг|клинок|булав|молот|пистолет|винтовк|автомат|бластер|нож/.test(t)) slot = "weapon";
+  else if(/амулет|кольцо|талисман|сапог|перчатк|обод|артефакт|ожерел|браслет|цепочк|серьг|час/.test(t)) slot = "accessory";
+  if(!slot) return null;
+  let b = slot==="accessory" ? 1 : 2;
+  if(/легендар|мифич|божествен/.test(t)) b += 3;
+  else if(/зачаров|волшебн|магическ/.test(t)) b += 2;
+  else if(/стальн|превосходн|отличн|крепк/.test(t)) b += 1;
+  else if(/ржав|сломан|старый|деревянн|обычн/.test(t)) b -= 1;
+  b = Math.max(0, Math.min(7, b));
+  return b>0 ? {slot, bonus:b} : null;
+}
+function sheetBonuses(save){
+  const g=worn(save);
+  return {weapon:g.weapon?.bonus||0,armor:g.armor?.bonus||0,luck:g.accessory?.bonus||0};
+}
+const ATTACK_STEMS = ["attack","strike","fight","shoot","атак","удар","сраж","битв","бой","стрел","выстрел","напад","убить","приконч","добить","дуэл","схват","контратак","ранить","всади","руб","колющ","машу меч","машу клинком","атакую","бью"];
+const DEFENSE_STEMS = ["defend","dodge","escape","flee","защит","уворот","блокир","убега","побег","пряч","спряч","выжив","прикры","отступа","отхожу","бегу от","скрытно","незаметно"];
+function actionKindOf(text){
+  const t = String(text||"").toLowerCase();
+  if(ATTACK_STEMS.some(w=>t.includes(w))) return "attack";
+  if(DEFENSE_STEMS.some(w=>t.includes(w))) return "defense";
+  return "skill";
+}
+const STAT_KEYS = ["str","con","dex","int","wis","cha"];
+const STAT_NAMES = {str:"Сила",con:"Телосложение",dex:"Ловкость",int:"Интеллект",wis:"Мудрость",cha:"Харизма"};
+const STAT_SHORT = {str:"СИЛ",con:"ТЕЛ",dex:"ЛОВ",int:"ИНТ",wis:"МУД",cha:"ХАР"};
+function statGainFactor(v){ v = Number(v)||0; if(v<30) return 1; if(v<60) return 0.75; if(v<80) return 0.5; if(v<95) return 0.3; return 0.15; }
+function applyStatsDelta(save, delta){
+  const sh = ensureSheet(save);
+  for(const k of STAT_KEYS){
+    const raw = Number(delta[k]); if(!isFinite(raw) || raw<=0) continue;
+    const gain = Math.round(Math.min(1.0, raw) * statGainFactor(sh.stats[k]) * 100)/100;
+    if(gain>0) sh.stats[k] = Math.min(100, Math.round((sh.stats[k]+gain)*100)/100);
+  }
+}
+function rollD20(){
+  const arr = new Uint32Array(1);
+  const limit = Math.floor(4294967296/20)*20;
+  let x;
+  do{ crypto.getRandomValues(arr); x = arr[0]; }while(x>=limit);
+  return (x%20)+1;
+}
+function openInventory(){ openOverlay("🎒 Инвентарь"); buildInvPanel(); }
+// ---------- статистика / книга / NPC / квесты / карта ----------
+function panelInput(placeholder, flex){
+  const inp = document.createElement("input"); inp.type = "text"; inp.placeholder = placeholder || "";
+  inp.style.cssText = "flex:" + (flex || 1) + ";padding:7px 9px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:14px;min-width:0";
+  return inp;
+}
+function openStatsPanel(){
+  openOverlay("📊 Статистика партии");
+  const body = $("ovBody");
+  const s = curSave();
+  if(!s){ body.textContent = "Нет открытого героя."; return; }
+  ensureSheet(s);
+  const stats = s.stats;
+  const sh = s.sheet;
+  const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = "Итоги этой истории:"; body.appendChild(hint);
+  const rows = [
+    ["Ходов сыграно", stats.turns],
+    ["Критические успехи (20)", stats.crits],
+    ["Критические провалы (1)", stats.fumbles],
+    ["Всего заработано",coins(stats.goldEarned)],
+    ["Смертей", stats.deaths],
+    ["Сейчас · HP / деньги", `${sh.hp}/${sh.maxHp} · ${coins(sh.gold)}`]
+  ];
+  if(s.location) rows.push(["Сейчас находится", s.location]);
+  for(const [k, v] of rows){
+    const r = document.createElement("div"); r.className = "shopitem";
+    const a = document.createElement("span"); a.textContent = k;
+    const b = document.createElement("b"); b.textContent = String(v);
+    r.appendChild(a); r.appendChild(b); body.appendChild(r);
+  }
+}
+function downloadBook(fmt){
+  const s = curSave(); if(!s) return;
+  ensureSheet(s);
+  const c = s.char || {};
+  const transcript=[];
+  if(s.earlier) transcript.push({r:"s",t:"Ранее · "+s.earlier});
+  s.messages.forEach((m,i)=>{
+    for(const mark of s.marks.filter(x=>x.index===i)) transcript.push({r:"s",t:"◆ "+mark.label});
+    transcript.push(m);
+  });
+  s.messages=transcript;
+  const title = (c.name || "История") + " — Мастер Историй";
+  const statsLines = [];
+  if(settings.mechStats !== false && s.stats) statsLines.push(`Ходов: ${s.stats.turns} · Критов: ${s.stats.crits} · Провалов: ${s.stats.fumbles} · Заработано: ${coins(s.stats.goldEarned)} · Смертей: ${s.stats.deaths}`);
+  const meta = [`Герой: ${c.name || "—"}`, c.role ? `Роль: ${c.role}` : "", c.trait ? `Черта: ${c.trait}` : "", `Жанр: ${c.genre || "—"}`, `Дата: ${new Date().toLocaleString("ru-RU")}`].filter(Boolean).join("\n");
+  let blob;
+  if(fmt === "html"){
+    let h = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Georgia,serif;max-width:720px;margin:40px auto;padding:0 20px 60px;line-height:1.65;background:#fdf8ee;color:#241a10}h1{text-align:center}.meta{white-space:pre-line;color:#6b5636;text-align:center;margin-bottom:30px}.you{background:#e9f2e6;border-left:4px solid #3fae7a;padding:8px 14px;border-radius:6px}.sys{color:#8a7a5c;font-style:italic;text-align:center}p{margin:0 0 14px}</style></head><body><h1>${esc(title)}</h1><div class="meta">${esc(meta)}${statsLines.length ? "\n" + esc(statsLines.join("\n")) : ""}</div>`;
+    for(const m of (s.messages || [])){
+      const t = String(m.t || "");
+      if(m.r === "u") h += `<p class="you"><b>Вы:</b> ${esc(t)}</p>`;
+      else if(m.r === "s") h += `<p class="sys">${esc(t)}</p>`;
+      else if(m.r === "g") for(const p of t.split("\n\n")) if(p.trim()) h += `<p>${esc(p.trim())}</p>`;
+    }
+    h += "</body></html>";
+    blob = new Blob([h], {type: "text/html;charset=utf-8"});
+  } else {
+    let txt = title + "\n" + "=".repeat(Math.min(60, title.length)) + "\n\n" + meta + (statsLines.length ? "\n" + statsLines.join("\n") : "") + "\n\n";
+    for(const m of (s.messages || [])){
+      const t = String(m.t || "");
+      if(m.r === "u") txt += `Вы: ${t}\n\n`;
+      else if(m.r === "s") txt += `[${t}]\n\n`;
+      else if(m.r === "g") txt += t + "\n\n";
+    }
+    blob = new Blob([txt], {type: "text/plain;charset=utf-8"});
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${(c.name || "story").replace(/[^\wа-яёА-ЯЁ-]+/gi, "_")}.${fmt}`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+function openBookPanel(){
+  openOverlay("📖 Экспорт книги");
+  const body = $("ovBody");
+  const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = "История будет скачана красиво оформленной книгой: HTML — для чтения в браузере, TXT — обычным текстом."; body.appendChild(hint);
+  const row = document.createElement("div"); row.className = "shopitem";
+  const bh = document.createElement("button"); bh.type = "button"; bh.className = "iconbtn"; bh.textContent = "📖 Скачать HTML"; bh.addEventListener("click", ()=>downloadBook("html"));
+  const bt = document.createElement("button"); bt.type = "button"; bt.className = "iconbtn"; bt.textContent = "📄 Скачать TXT"; bt.addEventListener("click", ()=>downloadBook("txt"));
+  row.appendChild(bh); row.appendChild(bt); body.appendChild(row);
+  bookMarks(curSave(),body);
+}
+function attBadge(att){
+  const b = document.createElement("span");
+  const conf = {friend: ["друг", "#3fae7a"], enemy: ["враг", "#e06c5a"], neutral: ["нейтрал", "#9db8a8"]}[att] || ["нейтрал", "#9db8a8"];
+  b.textContent = conf[0];
+  b.style.cssText = `border:1px solid ${conf[1]};color:${conf[1]};border-radius:999px;padding:1px 8px;font-size:12px;margin-left:8px`;
+  return b;
+}
+function openNPCPanel(){
+  openOverlay("👥 Персонажи");
+  const body = $("ovBody");
+  const s = curSave();
+  if(!s){ body.textContent = "Нет открытого героя."; return; }
+  ensureSheet(s);
+  const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = "Ведущий помнит этих персонажей и их отношение к тебе: друзья помогают и дают скидки, враги вредят и отказывают."; body.appendChild(hint);
+  if(!s.npcs.length){ const e = document.createElement("div"); e.className = "hint"; e.textContent = "Пока никого. Добавь первого персонажа ниже — или ведущий сам заведёт карточку через сюжет."; body.appendChild(e); }
+  s.npcs.forEach((n, idx)=>{
+    const r = document.createElement("div"); r.className = "shopitem";
+    const main = document.createElement("div"); main.style.cssText = "flex:1;min-width:0";
+    const nm = document.createElement("b"); nm.textContent = n.name; main.appendChild(nm); main.appendChild(attBadge(n.attitude));
+    const det = document.createElement("div"); det.style.cssText = "font-size:13px;color:var(--muted)"; det.textContent = [n.role,n.note,n.event,n.promise].filter(Boolean).join(" · "); main.appendChild(det);
+    const x = document.createElement("button"); x.type = "button"; x.className = "iconbtn"; x.textContent = "×"; x.title = "Удалить персонажа";
+    x.addEventListener("click", ()=>{ const s2 = curSave(); if(s2){ ensureSheet(s2); s2.npcs.splice(idx, 1); s2.updatedAt = Date.now(); putSave(s2); } openNPCPanel(); });
+    r.appendChild(main); r.appendChild(x); body.appendChild(r);
+  });
+  const form = document.createElement("div"); form.className = "shopitem"; form.style.cssText = "flex-wrap:wrap;gap:8px";
+  const inpName = panelInput("Имя персонажа");
+  const inpRole = panelInput("Роль (торговец, капитан…)");
+  const selAtt = document.createElement("select");
+  selAtt.style.cssText = "padding:7px 9px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:14px";
+  for(const [v, l] of [["friend", "Друг"], ["enemy", "Враг"], ["neutral", "Нейтрал"]]){ const o = document.createElement("option"); o.value = v; o.textContent = l; selAtt.appendChild(o); }
+  const inpNote = panelInput("Заметка (необязательно)");
+  const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.className = "iconbtn"; addBtn.textContent = "＋ Добавить";
+  addBtn.addEventListener("click", ()=>{
+    const name = inpName.value.trim().slice(0, 40); if(!name){ inpName.focus(); return; }
+    const s2 = curSave(); if(!s2) return; ensureSheet(s2);
+    s2.npcs.push({id:uid(),name, role: inpRole.value.trim().slice(0, 60), attitude: selAtt.value, note: inpNote.value.trim().slice(0, 200)});
+    s2.updatedAt = Date.now(); putSave(s2); openNPCPanel();
+  });
+  form.appendChild(inpName); form.appendChild(inpRole); form.appendChild(selAtt); form.appendChild(inpNote); form.appendChild(addBtn);
+  body.appendChild(form);
+}
+function openQuestsPanel(){
+  openOverlay("📜 Журнал квестов");
+  const body = $("ovBody");
+  const s = curSave();
+  if(!s){ body.textContent = "Нет открытого героя."; return; }
+  ensureSheet(s);
+  const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = "Задания, которые ты обещал выполнить. Ведущий видит активные квесты и ведёт их через сюжет."; body.appendChild(hint);
+  if(!s.quests.length){ const e = document.createElement("div"); e.className = "hint"; e.textContent = "Пока пусто. Добавь задание сам или прими его в игре — ведущий запишет."; body.appendChild(e); }
+  s.quests.forEach((q, idx)=>{
+    const r = document.createElement("div"); r.className = "shopitem";
+    const main = document.createElement("div"); main.style.cssText = "flex:1;min-width:0";
+    const t = document.createElement("b"); t.textContent = q.title + (q.status !== "active" ? ` (${q.status === "done" ? "готово" : "провалено"})` : ""); main.appendChild(t);
+    const det = document.createElement("div"); det.style.cssText = "font-size:13px;color:var(--muted)"; det.textContent = [q.goal,q.step,q.alternative,[questGold(q)?coins(questGold(q)):q.reward,q.rewardItem].filter(Boolean).join(", "),q.paid?"Завершено":""].filter(Boolean).join(" · "); main.appendChild(det);
+    r.appendChild(main);
+    if(settings.sandbox) for(const [st, label] of [["active", "Активно"], ["done", "Готово"], ["failed", "Провалено"]]){
+      const b = document.createElement("button"); b.type = "button"; b.className = "iconbtn"; b.textContent = label; b.style.opacity = q.status === st ? "1" : "0.55";
+      b.addEventListener("click", ()=>{ const s2 = curSave(); if(s2){ ensureSheet(s2); const qq = s2.quests[idx]; if(qq){ setQuestStatus(s2,qq,st); s2.updatedAt=Date.now(); putSave(s2); refreshGame(s2); } } openQuestsPanel(); });
+      r.appendChild(b);
+    }
+    body.appendChild(r);
+  });
+  const form = document.createElement("div"); form.className = "shopitem"; form.style.cssText = "flex-wrap:wrap;gap:8px";
+  const inpTitle = panelInput("Заголовок задания");
+  const inpGoal = panelInput("Цель");
+  const inpReward = panelInput("Награда");
+  const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.className = "iconbtn"; addBtn.textContent = "＋ Добавить";
+  addBtn.addEventListener("click", ()=>{
+    const title = inpTitle.value.trim().slice(0, 80); if(!title){ inpTitle.focus(); return; }
+    const s2 = curSave(); if(!s2) return; ensureSheet(s2);
+    s2.quests.push({id:uid(),rewardGold:parseReward(inpReward.value),title, goal: inpGoal.value.trim().slice(0, 200), reward: inpReward.value.trim().slice(0, 120), status: "active"});
+    s2.updatedAt = Date.now(); putSave(s2); openQuestsPanel();
+  });
+  form.appendChild(inpTitle); form.appendChild(inpGoal); form.appendChild(inpReward); form.appendChild(addBtn);
+  body.appendChild(form);
+}
+const MAPS = [
+  {id:"world", label:"🌍 Мир", src:"../maps/world.png", cities:[["Нью-Йорк",29.4,30.6,["нью-йорк", "нью йорк", "new york"]],["Лос-Анджелес",17.2,35.1,["лос-анджелес", "лос анджелес", "los angeles"]],["Чикаго",25.7,29.7,["чикаго", "chicago"]],["Мехико",22.5,45.2,["мехико", "mexico city", "mexico"]],["Сан-Паулу",37,74.9,["сан-паулу", "сан паулу", "sao paulo"]],["Лима",28.6,66.9,["лима", "lima"]],["Буэнос-Айрес",33.8,82.5,["буэнос-айрес", "буэнос айрес", "buenos aires"]],["Лондон",50,23.1,["лондон", "london"]],["Париж",50.7,24.9,["париж", "paris"]],["Москва",60.5,20.2,["москва", "moscow"]],["Каир",58.7,37.9,["каир", "cairo"]],["Лагос",50.9,54.1,["лагос", "lagos"]],["Найроби",60.2,59.5,["найроби", "nairobi"]],["Кейптаун",55.1,82,["кейптаун", "cape town"]],["Пекин",82.3,31.1,["пекин", "beijing"]],["Токио",88.8,34,["токио", "tokyo"]],["Дели",71.4,38.9,["дели", "delhi"]],["Бангкок",77.9,49.1,["бангкок", "bangkok"]],["Сидней",92,82,["сидней", "sydney"]],["Перт",82.2,80.7,["перт", "perth"]]], seas:[["Атлантический океан",41.7,48.3,["атлантик", "atlantic"]],["Тихий океан",8.3,58.6,["тихий", "pacific"]],["Индийский океан",72.2,75.9,["индийск", "indian"]],["Средиземное море",54.2,32.4,["средиземн", "mediterranean"]],["Северный Ледовитый океан",50,2.1,["ледовитый", "arctic"]],["Карибское море",29.2,48.3,["кариб", "caribbean"]],["Южно-Китайское море",81.9,48.3,["южно-китайск", "южно китайск", "south china"]],["Берингово море",2.8,17.2,["беринг", "bering"]]], fb:{land:[60.4,20.1], sea:[8.3,58.6]}},
+  {id:"europe", label:"Европа", src:"../maps/europe.png", cities:[["Лондон",35.5,53.9,["лондон", "london"]],["Дублин",26.8,49.1,["дублин", "dublin"]],["Париж",39.1,60.9,["париж", "paris"]],["Лиссабон",22.7,87.6,["лиссабон", "lisbon"]],["Мадрид",30.4,83.1,["мадрид", "madrid"]],["Рим",53.6,79.2,["рим", "rome"]],["Берлин",54.9,51.3,["берлин", "berlin"]],["Стокгольм",61.5,33.3,["стокгольм", "stockholm"]],["Осло",51.1,31.8,["осло", "oslo"]],["Варшава",65.7,52,["варшава", "warsaw"]],["Прага",56.3,57.7,["прага", "prague"]],["Вена",59.1,62.6,["вена", "vienna"]],["Афины",69.6,89.5,["афины", "athens"]],["Москва",89.5,42.7,["москва", "moscow"]],["Киев",79.3,56.7,["киев", "kyiv", "kiev"]],["Рейкьявик",4.4,20.7,["рейкьявик", "reykjavik"]],["Амстердам",42.7,51.7,["амстердам", "amsterdam"]],["Брюссель",41.9,55.7,["брюссель", "brussels"]],["Берн",46.4,65.9,["берн", "bern"]],["Будапешт",62.9,64.5,["будапешт", "budapest"]],["Братислава",60.2,62.8,["братислава", "bratislava"]],["Любляна",56.4,68.3,["любляна", "ljubljana"]],["Загреб",58.5,68.9,["загреб", "zagreb"]],["Белград",64.9,71.5,["белград", "belgrade"]],["Сараево",62,74.1,["сараево", "sarajevo"]],["Подгорица",63.2,77.8,["подгорица", "podgorica"]],["Приштина",65.7,77.2,["приштина", "pristina"]],["Скопье",66.3,79,["скопье", "skopje"]],["Тирана",64,80.7,["тирана", "tirana"]],["София",69,77.1,["софия", "sofia"]],["Бухарест",73,72.6,["бухарест", "bucharest"]],["Кишинёв",76.9,65.8,["кишинёв", "chisinau", "kishinev"]],["Минск",75.1,47.6,["минск", "minsk"]],["Вильнюс",71.8,45.6,["вильнюс", "vilnius"]],["Рига",70.2,39.6,["рига", "riga"]],["Таллинн",71.1,33.1,["таллинн", "tallinn"]],["Хельсинки",71.3,31.1,["хельсинки", "helsinki"]],["Копенгаген",53.7,42.9,["копенгаген", "copenhagen"]]], seas:[["Балтийское море",64.3,36.8,["балтийск", "baltic"]],["Средиземное море",57.1,89.5,["средиземн", "mediterranean"]],["Атлантический океан",14.3,63.2,["атлантик", "atlantic"]],["Чёрное море",85.7,75,["чёрн", "черн", "black sea"]],["Северное море",40,42.1,["северное море", "north sea"]],["Белое море",84.3,17.1,["белое море", "white sea"]],["Баренцево море",85.7,5.3,["баренц", "barents"]]], fb:{land:[54.9,51.3], sea:[57.1,89.5]}},
+  {id:"africa", label:"Африка", src:"../maps/africa.png", cities:[["Каир",68.3,10.8,["каир", "cairo"]],["Триполи",44.3,6.9,["триполи", "tripoli"]],["Алжир",30.7,1.7,["алжир", "algiers"]],["Тунис",40.2,1.6,["тунис", "tunis"]],["Дакар",3.4,31.5,["дакар", "dakar"]],["Лагос",31.2,42.5,["лагос", "lagos"]],["Аккра",26.4,43.8,["аккра", "accra"]],["Хартум",70,30.4,["хартум", "khartoum"]],["Аддис-Абеба",78.4,39.1,["аддис-абеба", "аддис абеба", "addis ababa"]],["Найроби",75.8,53.1,["найроби", "nairobi"]],["Могадишо",87.1,48.6,["могадишо", "mogadishu"]],["Киншаса",47.1,57.2,["киншаса"]],["Луанда",44.3,63.3,["луанда", "luanda"]],["Йоханнесбург",64.1,86.8,["йоханнесбург", "johannesburg"]],["Кейптаун",51.2,97.2,["кейптаун", "cape town"]],["Мапуту",70.1,86.4,["мапуту", "maputo"]],["Антананариву",90,76.9,["антананариву", "antananarivo"]],["Рабат",17.5,5.4,["рабат"]],["Нуакшот",5.4,26.9,["нуакшот"]],["Бамако",16,34.3,["бамако"]],["Конакри",8.4,38.5,["конакри"]],["Фритаун",9,39.9,["фритаун"]],["Монровия",12.3,42.8,["монровия"]],["Ямусукро",19.6,42.1,["ямусукро"]],["Ломе",28.3,43,["ломе"]],["Порто-Ново",30.2,42.6,["порто-ново", "порто ново"]],["Абуджа",36.7,39.1,["абуджа"]],["Ниамей",29.5,33.1,["ниамей"]],["Уагадугу",24.6,34.6,["уагадугу"]],["Нджамена",46.7,35,["нджамена"]],["Джуба",68.8,44.8,["джуба"]],["Асмара",78.6,30.6,["асмара"]],["Джибути",84.2,35.7,["джибути", "djibouti"]],["Додома",74.3,59.7,["додома"]],["Кампала",70.1,50.9,["кампала"]],["Кигали",66.7,54,["кигали"]],["Гитега",66.6,56,["гитега"]],["Браззавиль",47,57.1,["браззавиль"]],["Либревиль",39.2,50.8,["либревиль"]],["Малабо",38.4,46.3,["малабо"]],["Яунде",42,46.1,["яунде"]],["Банги",51.4,45.5,["банги"]],["Виндхук",49.4,81.8,["виндхук"]],["Габороне",61.2,84.6,["габороне"]],["Претория",64.3,86.1,["претория", "pretoria"]],["Мбабане",68.2,86.9,["мбабане"]],["Масеру",64.3,91,["масеру"]],["Лусака",64.4,72.2,["лусака", "lusaka"]],["Хараре",68.1,75.4,["хараре"]]], seas:[["Средиземное море",40,5.4,["средиземн", "mediterranean"]],["Атлантический океан",6.7,51.4,["атлантик", "atlantic"]],["Индийский океан",106.7,64.9,["индийск", "indian"]],["Красное море",78.7,24.3,["красн", "red sea"]]], fb:{land:[70,30.4], sea:[6.7,51.4]}},
+  {id:"asia", label:"Азия", src:"../maps/asia.png", cities:[["Стамбул",3.2,41.1,["стамбул"]],["Тегеран",21.1,47,["тегеран", "tehran"]],["Дубай",24.2,58.7,["дубай", "dubai"]],["Дели",41.8,54.9,["дели", "delhi"]],["Мумбаи",38.3,65.5,["мумбаи", "mumbai"]],["Пекин",73.1,42.3,["пекин", "beijing"]],["Сеул",81.6,44.9,["сеул", "seoul"]],["Токио",91.8,47,["токио", "tokyo"]],["Бангкок",60.4,71.4,["бангкок", "bangkok"]],["Джакарта",65.5,93.6,["джакарта", "jakarta"]],["Улан-Батор",65.5,33.4,["улан-батор", "улан батор", "ulaanbaatar"]],["Алматы",41.5,38.6,["алматы", "almaty"]],["Анкара",6.3,42.3,["анкара", "ankara"]],["Багдад",15.5,49.7,["багдад", "baghdad"]],["Эр-Рияд",17.4,59.2,["эр-рияд", "эр рияд", "riyadh"]],["Сана",15.4,69.6,["сана", "sanaa"]],["Маскат",26.7,60.4,["маскат", "muscat"]],["Доха",21.2,58.6,["доха", "doha"]],["Кувейт",18.4,54,["кувейт", "kuwait"]],["Абу-Даби",23.5,59.5,["абу-даби", "абу даби", "abu dhabi"]],["Иерусалим",8.2,51.4,["иерусалим", "jerusalem"]],["Амман",8.8,51.2,["амман", "amman"]],["Бейрут",8.4,49,["бейрут", "beirut"]],["Дамаск",9,49.4,["дамаск", "damascus"]],["Тбилиси",15.8,40.3,["тбилиси", "tbilisi"]],["Ереван",15.6,42,["ереван", "yerevan"]],["Баку",19.9,41.8,["баку", "baku"]],["Астана",37.1,29.9,["астана", "astana"]],["Бишкек",39.7,39,["бишкек", "bishkek"]],["Душанбе",35,43.8,["душанбе", "dushanbe"]],["Ташкент",35.4,40.8,["ташкент", "tashkent"]],["Ашхабад",26.7,43.4,["ашхабад", "ashgabat"]],["Кабул",35.4,48.3,["кабул", "kabul"]],["Исламабад",38.4,49.2,["исламабад", "islamabad"]],["Дакка",52.3,60.2,["дакка", "dhaka"]],["Катманду",48.3,55.9,["катманду", "kathmandu"]],["Тхимпху",51.7,56.1,["тхимпху", "thimphu"]],["Коломбо",43.9,79,["коломбо", "colombo"]],["Пхеньян",80.6,43.3,["пхеньян", "pyongyang"]],["Тайбэй",77.2,58.9,["тайбэй", "taipei"]],["Ханой",64.7,63.3,["ханой", "hanoi"]],["Манила",76.8,70.4,["манила", "manila"]],["Куала-Лумпур",61.4,83.2,["куала-лумпур", "куала лумпур", "kuala lumpur"]],["Пномпень",63.9,73.8,["пномпень", "phnom penh"]],["Вьентьян",62.1,66.7,["вьентьян", "vientiane"]],["Нейпьидо",56.9,64.7,["нейпьидо", "naypyidaw"]],["Дили",80.5,96.2,["дили", "dili"]]], seas:[["Аравийское море",32,70,["аравийск", "arabian"]],["Бенгальский залив",50.4,70,["бенгал", "bengal"]],["Южно-Китайское море",72,70,["южно-китайск", "южно китайск", "south china"]],["Индийский океан",40,103.3,["индийск", "indian"]],["Средиземное море",2.4,46.7,["средиземн", "mediterranean"]],["Красное море",11.2,64.4,["красн", "red sea"]],["Каспийское море",20.8,40,["каспийск", "caspian"]],["Охотское море",96,25.6,["охотск", "okhotsk"]],["Филиппинское море",84,62.2,["филиппин", "philippine"]],["Тихий океан",98.4,47.8,["тихий", "pacific"]],["Персидский залив",21.6,56.7,["персидск", "persian"]],["Жёлтое море",77.6,47.8,["жёлт", "желт", "yellow sea"]]], fb:{land:[41.5,38.7], sea:[40,103.3]}},
+  {id:"north-america", label:"Сев. Америка", src:"../maps/north-america.png", cities:[["Нью-Йорк",80,51.1,["нью-йорк", "нью йорк", "new york"]],["Лос-Анджелес",43.2,60.2,["лос-анджелес", "лос анджелес", "los angeles"]],["Чикаго",68.6,49.5,["чикаго", "chicago"]],["Торонто",75.5,47.1,["торонто", "toronto"]],["Ванкувер",39.1,39.3,["ванкувер", "vancouver"]],["Мехико",59.1,80.2,["мехико", "mexico city", "mexico"]],["Гавана",73,75.2,["гавана", "havana"]],["Даллас",61,61.9,["даллас", "dallas"]],["Анкоридж",16.7,23,["анкоридж"]],["Нуук",98.6,18.9,["нуук"]],["Богота",79.9,100.4,["богота", "bogota"]]], seas:[["Тихий океан",25,65.8,["тихий", "pacific"]],["Атлантический океан",91.7,58.9,["атлантик", "atlantic"]],["Мексиканский залив",66.7,72.6,["мекск", "gulf of mexico"]],["Карибское море",79.2,86.3,["кариб", "caribbean"]],["Гудзонов залив",70.8,24.7,["гудзонов", "hudson"]]], fb:{land:[61,61.9], sea:[25,65.8]}},
+  {id:"south-america", label:"Юж. Америка", src:"../maps/south-america.png", cities:[["Богота",19.9,14.9,["богота", "bogota"]],["Каракас",32.9,7.2,["каракас", "caracas"]],["Лима",14.5,36.9,["лима", "lima"]],["Кито",11.8,21.3,["кито", "quito"]],["Ла-Пас",30.6,42.8,["ла-пас", "ла пас", "la paz"]],["Манаус",45.4,25.2,["манаус", "manaus"]],["Сан-Паулу",69.8,52,["сан-паулу", "сан паулу", "sao paulo"]],["Рио-де-Жанейро",76.1,51.2,["рио-де-жанейро", "рио де жанейро", "rio de janeiro"]],["Буэнос-Айрес",48.3,66.6,["буэнос-айрес", "буэнос айрес", "buenos aires"]],["Сантьяго",26.1,65.1,["сантьяго", "santiago"]],["Асунсьон",49.8,54.3,["асунсьон", "asuncion"]]], seas:[["Тихий океан",5.5,53.9,["тихий", "pacific"]],["Атлантический океан",109.1,53.9,["атлантик", "atlantic"]],["Карибское море",27.3,2.6,["кариб", "caribbean"]]], fb:{land:[45.5,25.1], sea:[5.5,53.9]}},
+];
+function openMapPanel(){
+  openOverlay("🗺 Карта мира");
+  const body = $("ovBody");
+  const s = curSave();
+  if(!s){ body.textContent = "Нет открытого героя."; return; }
+  ensureSheet(s);
+  routeList(s,body);
+  if(s.char.mapId==="routes") return;
+  const onlyId = (s.char && MAPS.some(m => m.id === s.char.mapId)) ? s.char.mapId : null;
+  const loc = (s.location || "").trim();
+  const locLower = loc.toLowerCase();
+  const wrap = document.createElement("div");
+  const tabs = document.createElement("div"); tabs.className = "sheetbtns"; tabs.style.cssText = "flex-wrap:wrap;gap:6px;margin-bottom:8px";
+  const mapBox = document.createElement("div"); mapBox.style.cssText = "position:relative";
+  const img = document.createElement("img"); img.alt = "Карта"; img.style.cssText = "width:100%;height:auto;display:block;border-radius:10px";
+  const labels = [];
+  const controls = document.createElement("div"); controls.className = "shopitem"; controls.style.cssText = "flex-wrap:wrap;gap:8px;margin-top:8px";
+  const fontSel = document.createElement("select");
+  fontSel.style.cssText = "padding:7px 9px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:14px";
+  for(const v of ["", "Cormorant Garamond", "Playfair Display", "PT Serif", "Marck Script"]){ const o = document.createElement("option"); o.value = v; o.textContent = v || "Системный шрифт"; if(v === (settings.fontName || "")) o.selected = true; fontSel.appendChild(o); }
+  const sizeRange = document.createElement("input"); sizeRange.type = "range"; sizeRange.min = "11"; sizeRange.max = "22"; sizeRange.value = "14";
+  const sizeVal = document.createElement("span"); sizeVal.textContent = "14px";
+  const applyLabels = ()=>{
+    for(const el of labels){
+      el.style.fontFamily = fontSel.value ? `'${fontSel.value}', Georgia, serif` : "";
+      el.style.fontSize = sizeRange.value + "px";
+    }
+    sizeVal.textContent = sizeRange.value + "px";
+  };
+  fontSel.addEventListener("change", applyLabels);
+  sizeRange.addEventListener("input", applyLabels);
+  controls.appendChild(fontSel); controls.appendChild(sizeRange); controls.appendChild(sizeVal);
+  const renderMap = (mp)=>{
+    labels.length = 0;
+    mapBox.innerHTML = "";
+    img.src = mp.src;
+    mapBox.appendChild(img);
+    let matched = null;
+    for(const [label, x, y, aliases] of mp.cities){
+      if(!matched && locLower && aliases.some(a => locLower.includes(a))) matched = {label, x, y};
+    }
+    if(!matched && mp.seas){ for(const [label, x, y, aliases] of mp.seas){
+      if(!matched && locLower && aliases.some(a => locLower.includes(a))) matched = {label, x, y};
+    } }
+    if(!matched) return;
+    const mx = matched ? matched.x : 50, my = matched ? matched.y : 45;
+    const dot = document.createElement("span");
+    dot.style.cssText = `position:absolute;left:${mx}%;top:${my}%;transform:translate(-50%,-50%);width:11px;height:11px;border-radius:50%;background:#1e6fd9;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.45);pointer-events:none`;
+    mapBox.appendChild(dot);
+    const marker = document.createElement("span");
+    marker.textContent = "Ты";
+    marker.style.cssText = `position:absolute;left:${mx}%;top:${my}%;transform:translate(-50%,-190%);background:rgba(0,0,0,.55);color:#fff;font-weight:bold;padding:1px 6px;border-radius:8px;white-space:nowrap;pointer-events:none`;
+    mapBox.appendChild(marker); labels.push(marker);
+    applyLabels();
+    for(const b of tabs.querySelectorAll("button")) b.style.opacity = (b.dataset.mapid === mp.id) ? "1" : "0.55";
+  };
+  for(const mp of MAPS){
+    const b = document.createElement("button"); b.type = "button"; b.className = "iconbtn"; b.textContent = mp.label; b.dataset.mapid = mp.id;
+    b.addEventListener("click", ()=>renderMap(mp));
+    tabs.appendChild(b);
+  }
+  wrap.appendChild(tabs); wrap.appendChild(mapBox); wrap.appendChild(controls);
+  const attr = document.createElement("div"); attr.className = "hint"; attr.textContent = "Карты построены по данным Natural Earth (public domain). Подписи городов и красные точки — в изображении карт."; wrap.appendChild(attr);
+  body.appendChild(wrap);
+  const onlyMp = onlyId ? MAPS.find(m => m.id === onlyId) : null;
+  if(onlyMp){ tabs.style.display = "none"; renderMap(onlyMp); } else { renderMap(MAPS[0]); }
+}
+$("btnBook").addEventListener("click", ()=>{ if(busy) return; openBookPanel(); });
+$("btnStats").addEventListener("click", ()=>{ if(busy) return; openStatsPanel(); });
+$("btnNPC").addEventListener("click", ()=>{ if(busy) return; openNPCPanel(); });
+$("btnQuests").addEventListener("click", ()=>{ if(busy) return; openQuestsPanel(); });
+$("btnMap").addEventListener("click", ()=>{ if(busy) return; openMapPanel(); });
+$("btnInvTab").addEventListener("click", ()=>{ if(busy) return; openInventory(); });
+$("btnDiceManual").addEventListener("click", ()=>{
+  const save = curSave(); if(!save || busy) return;
+  if(diceModeNow() === "off"){ appendSys("Кубик выключен (режим в ⚙). Поставь режим «Всегда» или «Только важные моменты», если нужен бросок."); return; }
+  const n = rollD20();
+  ensureSheet(save); if(n===20) save.stats.crits++; if(n===1) save.stats.fumbles++; putSave(save);
+  saveSysNote(`🎲 Бросок d20 вручную: ${n} из 20` + (n===20 ? " — крит! 💥" : n===1 ? " — провал! ☠" : ""));
+});
+
+// ---------- генеративная музыка (WebAudio, без файлов) ----------
+const MOOD_RU = {"спокойствие":"calm","спокойный":"calm","мир":"calm","исследование":"explore","путешествие":"explore","напряжение":"tense","бой":"battle","сражение":"battle","опасность":"danger","опасно":"danger","тайна":"mystery","загадка":"mystery","мистика":"mystery","ужас":"horror","страх":"horror","юмор":"humor","веселье":"humor","радость":"humor","победа":"triumph","триумф":"triumph","романтика":"calm","ночь":"mystery","подземелье":"explore","город":"explore"};
+const MOODCFG = {
+  calm:{root:220,scale:[0,2,4,7,9],tempo:76,density:0.35,cutoff:900,wave:"sine",bass:0.5},
+  explore:{root:196,scale:[0,2,4,7,9,11],tempo:88,density:0.5,cutoff:1400,wave:"triangle",bass:0.6},
+  tense:{root:164.81,scale:[0,1,5,7,8],tempo:104,density:0.38,cutoff:700,wave:"sawtooth",bass:0.8},
+  battle:{root:146.83,scale:[0,2,3,7,8],tempo:128,density:0.72,cutoff:2200,wave:"sawtooth",bass:1},
+  mystery:{root:174.61,scale:[0,3,5,6,10],tempo:68,density:0.28,cutoff:650,wave:"sine",bass:0.45},
+  horror:{root:130.81,scale:[0,1,4,6,7],tempo:62,density:0.3,cutoff:450,wave:"triangle",bass:0.7},
+  humor:{root:261.63,scale:[0,2,4,7,9],tempo:112,density:0.62,cutoff:2400,wave:"triangle",bass:0.55},
+  triumph:{root:196,scale:[0,4,7,11],tempo:116,density:0.66,cutoff:2600,wave:"triangle",bass:0.8},
+  danger:{root:155.56,scale:[0,1,6,7],tempo:120,density:0.55,cutoff:800,wave:"sawtooth",bass:1}
+};
+let audioCtx = null, masterGain = null, musicTimer = null, curMood = "calm", mStep = 0, mNextTime = 0, mDeg = 2;
+function normMood(m){
+  if(!m) return "calm";
+  const k = String(m).trim().toLowerCase();
+  if(MOODCFG[k]) return k;
+  return MOOD_RU[k] || "calm";
+}
+function ensureAudio(){
+  if(audioCtx) return true;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return false;
+  audioCtx = new AC();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = (settings.musicVolume ?? 0.4)*0.32;
+  const filt = audioCtx.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 1600;
+  audioCtx._filt = filt;
+  filt.connect(masterGain); masterGain.connect(audioCtx.destination);
+  return true;
+}
+function noteFreq(root, semitones){ return root*Math.pow(2, semitones/12); }
+function playTone(freq, t, dur, type, vol){
+  if(!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), t+0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(audioCtx._filt);
+  o.start(t); o.stop(t+dur+0.05);
+}
+function musicTick(){
+  if(!audioCtx || settings.musicEnabled===false) return;
+  const cfg = MOODCFG[normMood(curMood)] || MOODCFG.calm;
+  if(audioCtx._filt) audioCtx._filt.frequency.value = cfg.cutoff;
+  const stepDur = 60/cfg.tempo/2;
+  while(mNextTime < audioCtx.currentTime + 0.35){
+    const beat = mStep % 8;
+    if(beat===0){
+      [0, cfg.scale[2]||4, cfg.scale[4]||7].forEach(st=>playTone(noteFreq(cfg.root, st), mNextTime, stepDur*6, "sine", 0.05*cfg.bass));
+    }
+    if(beat===0 || beat===4) playTone(noteFreq(cfg.root/2, 0), mNextTime, stepDur*2.2, "triangle", 0.12*cfg.bass);
+    if(Math.random() < cfg.density){
+      mDeg += Math.floor(Math.random()*3)-1;
+      mDeg = Math.max(0, Math.min(cfg.scale.length*2-1, mDeg));
+      const oct = mDeg>=cfg.scale.length ? 12 : 0;
+      const st = cfg.scale[mDeg % cfg.scale.length] + oct;
+      playTone(noteFreq(cfg.root*2, st), mNextTime, stepDur*1.4, cfg.wave, 0.055);
+    }
+    mStep++; mNextTime += stepDur;
+  }
+}
+function startMusicIfEnabled(){
+  if(settings.musicEnabled===false){ updateMusicBtn(); return; }
+  if(!ensureAudio()) return;
+  if(audioCtx.state==="suspended") audioCtx.resume().catch(()=>{});
+  if(!musicTimer){ mNextTime = audioCtx.currentTime + 0.06; musicTimer = setInterval(musicTick, 160); }
+  updateMusicBtn();
+}
+function applyMusicSettings(){
+  if(masterGain && audioCtx) masterGain.gain.setTargetAtTime((settings.musicVolume ?? 0.4)*0.32, audioCtx.currentTime, 0.08);
+  updateMusicBtn();
+  if(settings.musicEnabled!==false) startMusicIfEnabled();
+}
+function setMusicMood(m){
+  const n = normMood(m);
+  if(n!==curMood){
+    curMood=n; mDeg=2;
+    if(masterGain && audioCtx){
+      const g=masterGain.gain,t=audioCtx.currentTime;
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(0.002,t,0.15);
+      g.setTargetAtTime((settings.musicVolume??0.4)*0.32,t+0.45,0.4);
+    }
+  }
+  if(settings.musicEnabled!==false) startMusicIfEnabled();
+}
+function updateMusicBtn(){
+  const b = $("btnMusicToggle"); if(!b) return;
+  b.textContent = settings.musicEnabled!==false ? "🔊 Музыка" : "🔇 Музыка";
+}
+$("btnMusicToggle").addEventListener("click", ()=>{
+  settings.musicEnabled = settings.musicEnabled===false ? true : false;
+  persistSettings(); applyMusicSettings();
+  appendSys(settings.musicEnabled ? "🎵 Музыка включена." : "🔇 Музыка выключена.");
+});
+const volEl = $("setMusicVol");
+if(volEl) volEl.addEventListener("input", e=>{
+  $("musicVolVal").textContent = e.target.value + "%";
+  settings.musicVolume = (parseInt(e.target.value,10)||0)/100;
+  applyMusicSettings();
+});
+const diceSel = $("setDiceMode");
+if(diceSel) diceSel.addEventListener("change", e=>{
+  settings.diceMode = e.target.value; settings.diceEnabled = settings.diceMode !== "off"; persistSettings();
+  const labels = {always:"перед каждым действием", important:"только в важных моментах (бой, опасность, проверки); «!» в начале действия — принудительный бросок", off:"выключен — бросков не будет"};
+  appendSys(`🎲 Кубик d20: ${labels[settings.diceMode] || settings.diceMode}.`);
+});
+[["setMechSatiety","mechSatiety","🍞 Сытость"],["setMechThirst","mechThirst","💧 Жажда"],["setMechDrunk","mechDrunk","🍺 Алкоголь"],["setMechTTS","mechTTS","🔊 Озвучка ведущего"],["setMechBook","mechBook","📖 Экспорт книги"],["setMechStats","mechStats","📊 Статистика"],["setMechCharGen","mechCharGen","🎲 Генератор героя"],["setMechNPC","mechNPC","👥 NPC"],["setMechQuests","mechQuests","📜 Квесты"],["setMechMap","mechMap","🗺 Карта"],["setMechFonts","mechFonts","🔤 Шрифты"],["setMechSkills","mechSkills","📈 Навыки"]].forEach(([id,key,label])=>{
+  const el = $(id);
+  if(el) el.addEventListener("change", e=>{
+    settings[key] = e.target.checked; persistSettings();
+    applyMechVisibility(); applyFont();
+    if(currentSaveId) appendSys(`${label}: ${e.target.checked ? "включено" : "выключено"}.`);
+  });
+});
+const goldModeSel = $("setStartGoldMode");
+if(goldModeSel) goldModeSel.addEventListener("change", e=>{
+  const inp = $("setStartGoldCustom");
+  if(inp) inp.disabled = e.target.value !== "custom";
+});
+
+// ---------- оверлей (магазин / мини-игры / настолки) ----------
+function openOverlay(title){
+  stopBoardLoops();
+  document.querySelector(".ovcard").scrollTop=0;
+  $("ovTitle").textContent = title;
+  $("ovBody").innerHTML = "";
+  $("overlay").classList.remove("hidden");
+}
+function closeOverlay(){
+  stopBoardLoops();
+  $("overlay").classList.add("hidden");
+  const b = $("ovBody"); if(b) b.innerHTML = "";
+}
+$("ovClose").addEventListener("click", closeOverlay);
+$("overlay").addEventListener("click", e=>{ if(e.target.id==="overlay") closeOverlay(); });
+
+// ---------- магазины ----------
+const SHOP_TYPES = {
+  grocery:{title:"Продуктовый магазин", items:[["Хлеб",3,"🍞"],["Молоко",4,"🥛"],["Сыр",6,"🧀"],["Яблоки",3,"🍎"],["Мясо вяленое",12,"🥩"],["Вино",15,"🍷"],["Мёд",8,"🍯"],["Яйца (дюжина)",5,"🥚"],["Вода из ключа",1,"💧"],["Квас",3,"🥤"]]},
+  weapon:{title:"Оружейная лавка", items:[["Кинжал",25,"🗡"],["Меч",60,"⚔"],["Лук",40,"🏹"],["Стрелы (20 шт)",10,"➶"],["Щит",45,"🛡"],["Топор",35,"🪓"]]},
+  magic:{title:"Лавка чародея", items:[["Зелье лечения",20,"🧪"],["Свиток огня",30,"📜"],["Амулет удачи",50,"🔮"],["Руна силы",35,"🪬"],["Мана-зелье",18,"🔵"]]},
+  inn:{title:"Постоялый двор", items:[["Комната на ночь",15,"🛏"],["Горячий ужин",8,"🍲"],["Ванна и прачечная",6,"🛁"],["Кружка эля",4,"🍺"]]},
+  market:{title:"Рыночный прилавок", items:[["Верёвка",7,"🪢"],["Факел",5,"🔥"],["Фонарь",22,"🏮"],["Карта местности",18,"🗺"],["Сухпаёк",9,"🍖"],["Отмычки",14,"🗝"],["Вода в бурдюке",2,"💧"]]},
+  smithy:{title:"Кузница", items:[["Подковать коня",12,"🐴"],["Заточить клинок",10,"⚒"],["Цепь железная",16,"⛓"],["Инструменты",28,"🔨"]]},
+  clothes:{title:"Магазин одежды", items:[["Куртка",80,"🧥"],["Джинсы",60,"👖"],["Кроссовки",55,"👟"],["Шапка",25,"🧢"],["Футболка",30,"👕"]]},
+  jewelry:{title:"Ювелирный магазин", items:[["Кольцо",120,"💍"],["Цепочка",150,"📿"],["Серьги",90,"💎"],["Браслет",70,"📿"],["Часы",180,"⌚"]]},
+  tech:{title:"Технолавка", items:[["Энергоячейка",20,"🔋"],["Нейрочип",85,"🧠"],["Платёжный чип",12,"💳"],["Стимулятор",25,"💉"],["Ремкомплект дрона",40,"🛠"],["Телефон",300,"📱"],["Наушники",45,"🎧"],["Фонарик",25,"🔦"],["Powerbank",35,"🔋"],["Ноутбук",800,"💻"]]}
+};
+function shopTypeFromText(t){
+  const s = (t||"").toLowerCase();
+  if(/продукт|бакале|съест|харч/.test(s)) return "grocery";
+  if(/кузн/.test(s)) return "smithy";
+  if(/оруж|меч|лук|щит/.test(s)) return "weapon";
+  if(/маги|чар|зель|алхим/.test(s)) return "magic";
+  if(/постоял|таверн|гостиниц|ночлег|inn/.test(s)) return "inn";
+  if(/одежд|куртк|джинс|кроссовк|шапк|футболк|плащ/.test(s)) return "clothes";
+  if(/ювелир|кольцо|цепочк|серьг|браслет|украшен/.test(s)) return "jewelry";
+  if(/техн|кибер|электрон|чип|неон|телефон|ноутбук|наушник|гаджет|фонар|powerbank/.test(s)) return "tech";
+  if(/рынок|лавк|магазин|торгов|прилавок|маркет|shop|store/.test(s)) return "market";
+  return null;
+}
+// Строгий детект: магазин только если герой СЕЙЧАС в магазине по сцене.
+// Обычные упоминания (меч/таверна/торговец вдали, проход мимо) НЕ срабатывают.
+function shopSceneType(t){
+  const s = (t||"").toLowerCase();
+  const sentences = s.split(/[\n.!?;]+/).map(x=>x.trim()).filter(Boolean);
+  const arrival = /(входишь|входит|заходишь|заходит|подходишь|подходит|останавливаешься|останавливается|остановился|оказался|оказалась|находишься|находится|сидишь|сидит|стоишь|стоит|перед тобой|перед ним|перед вами|перед глазами|у прилавка|за прилавком|за стойкой|вывеск|открывает дверь|распахивает|толкает дверь|переступает порог)/;
+  const shopOpen = /(магазин|лавк|рынок|прилавок|кузниц|оружейн|продуктов|таверн|постоял|гостиниц)[^.!?\n]{0,40}(открыт|работает|торгует|продаёт|продает|встречает|ждёт|ждет|перед тобой|перед ним|перед вами|у прилавка|за прилавком|за стойкой)/;
+  const skip = /(мимо|не заходя|не зашёл|не зашла|проходишь мимо|проходит мимо|покидаешь|уходишь от)/;
+  for(const sent of sentences){
+    const tp = shopTypeFromText(sent);
+    if(!tp || !/магазин|лавк|рынок|прилавок|кузниц|таверн|гостиниц|торговец/.test(sent)) continue;
+    if(skip.test(sent)) continue;
+    if(arrival.test(sent)) return tp;
+    if(shopOpen.test(sent) && !skip.test(sent)) return tp;
+  }
+  return null;
+}
+// ---------- мини-игры ----------
+$("btnMiniOpen").addEventListener("click", ()=>{ if(!busy && curSave()) openMiniGame(); });
+function openMiniGame(preset){
+  const kinds = ["clicks","reaction","sequence"];
+  let kind = preset && kinds.includes(preset.type) ? preset.type : kinds[Math.floor(Math.random()*kinds.length)];
+  if(kind==="clicks") miniClicks(preset);
+  else if(kind==="reaction") miniReaction(preset);
+  else miniSequence(preset);
+}
+function miniClicks(scene){
+  const tasks = [
+    {target:"☂️", label:"Зонтик", clicks:3},
+    {target:"🔑", label:"Ключ", clicks:3},
+    {target:"🚪", label:"Дверь", clicks:4},
+    {target:"🎁", label:"Ящик", clicks:5},
+    {target:"🪟", label:"Окно", clicks:3}
+  ];
+  const task = scene?{label:"препятствие",target:scene.task,clicks:5}:tasks[Math.floor(Math.random()*tasks.length)];
+  openOverlay("🎮 Мини-игра: открой!");
+  const body = $("ovBody");
+  const p = document.createElement("p"); p.textContent = `Нажми на ${task.label.toLowerCase()} ${task.clicks} раза подряд:`; body.appendChild(p);
+  const b = document.createElement("button"); b.type = "button"; b.className = "bigclick"; b.textContent = task.target;
+  const prog = document.createElement("p"); prog.className = "muted"; prog.textContent = `Нажато: 0/${task.clicks}`;
+  let n = 0;
+  b.addEventListener("click", ()=>{
+    n++; prog.textContent = `Нажато: ${n}/${task.clicks}`;
+    if(n>=task.clicks){
+      if(scene) return finishChallenge(scene,true);
+      if(settings.miniRewards !== false){
+        addGold(15); addItem(task.label);
+        saveSysNote(`🎮 Мини-игра (${task.label}): кликами открыто! Награда: +15 золота и предмет «${task.label}» в инвентарь.`);
+      } else {
+        saveSysNote(`🎮 Мини-игра (${task.label}): кликами открыто! Награды за мини-игры выключены в настройках — денег и предметов нет.`);
+      }
+      closeOverlay();
+    }
+  });
+  body.appendChild(b); body.appendChild(prog);
+}
+function miniReaction(scene){
+  openOverlay("🎮 Мини-игра: реакция");
+  const body = $("ovBody");
+  const p = document.createElement("p"); p.textContent = "Дождись, пока цель станет зелёной, и кликни как можно быстрее!"; body.appendChild(p);
+  const t = document.createElement("button"); t.type = "button"; t.className = "reacttarget"; t.textContent = "Жди…";
+  let state = "wait", t0 = 0, timer = null;
+  function schedule(){
+    timer = setTimeout(()=>{ state = "go"; t.classList.add("go"); t.textContent = "КЛИК!"; t0 = performance.now(); }, 1200 + Math.random()*2500);
+  }
+  boardCleanup = ()=>{ if(timer) clearTimeout(timer); };
+  t.addEventListener("click", ()=>{
+    if(state==="wait" && scene) return finishChallenge(scene,false);
+    if(state==="wait"){ clearTimeout(timer); state = "early"; t.textContent = "Рано! Кликни, чтобы попробовать ещё раз."; return; }
+    if(state==="early"){ state = "wait"; t.classList.remove("go"); t.textContent = "Жди…"; schedule(); return; }
+    if(state==="go"){
+      const ms = Math.round(performance.now() - t0);
+      if(scene) return finishChallenge(scene,ms<=800,ms+" мс");
+      const rewardsOff = settings.miniRewards === false;
+      if(ms<350){ if(rewardsOff){ saveSysNote(`🎮 Мини-игра (реакция ${ms} мс — отлично!): награды за мини-игры выключены в настройках.`); } else { addGold(30); addItem("Удачный талисман"); saveSysNote(`🎮 Мини-игра (реакция ${ms} мс — отлично!): +30 золота и «Удачный талисман».`); } }
+      else if(ms<650){ if(rewardsOff){ saveSysNote(`🎮 Мини-игра (реакция ${ms} мс): награды за мини-игры выключены в настройках.`); } else { addGold(10); saveSysNote(`🎮 Мини-игра (реакция ${ms} мс): +10 золота.`); } }
+      else { if(rewardsOff){ saveSysNote(`🎮 Мини-игра (реакция ${ms} мс): награды за мини-игры выключены в настройках.`); } else { addGold(5); saveSysNote(`🎮 Мини-игра (реакция ${ms} мс — маловато): утешительный приз +5 золота.`); } }
+      closeOverlay();
+    }
+  });
+  body.appendChild(t); schedule();
+}
+function miniSequence(scene){
+  openOverlay("🎮 Мини-игра: повтори последовательность");
+  const body = $("ovBody");
+  const p = document.createElement("p"); p.textContent = "Запомни порядок вспышек и повтори его кликами."; body.appendChild(p);
+  const wrap = document.createElement("div"); wrap.className = "seqbtns";
+  const emojis = ["🔴","🔵","🟢","🟡"];
+  const btns = [];
+  emojis.forEach((e,i)=>{
+    const b = document.createElement("button"); b.type = "button"; b.className = "seqbtn"; b.textContent = e;
+    b.addEventListener("click", ()=>press(i));
+    wrap.appendChild(b); btns.push(b);
+  });
+  body.appendChild(wrap);
+  const prog = document.createElement("p"); prog.className = "muted"; prog.textContent = "Смотри…";
+  body.appendChild(prog);
+  const seq = []; for(let i=0;i<3;i++) seq.push(Math.floor(Math.random()*4));
+  let idx = 0, accepting = false, timers = [];
+  boardCleanup = ()=>{ timers.forEach(clearTimeout); timers = []; };
+  function flash(i){ const b = btns[i]; b.classList.add("flash"); timers.push(setTimeout(()=>b.classList.remove("flash"), 380)); }
+  function press(i){
+    if(!accepting) return;
+    flash(i);
+    if(i!==seq[idx]){
+      if(scene) return finishChallenge(scene,false);
+      saveSysNote("🎮 Мини-игра (последовательность): неверная кнопка. Попытка не засчитана.");
+      closeOverlay(); return;
+    }
+    idx++; prog.textContent = `Твой ход: ${idx}/${seq.length}`;
+    if(idx>=seq.length){
+      if(scene) return finishChallenge(scene,true);
+      if(settings.miniRewards !== false){
+        addGold(20); addItem("Памятный амулет");
+        saveSysNote("🎮 Мини-игра (последовательность): точное повторение! +20 золота и «Памятный амулет».");
+      } else {
+        saveSysNote("🎮 Мини-игра (последовательность): точное повторение! Награды за мини-игры выключены в настройках.");
+      }
+      closeOverlay();
+    }
+  }
+  seq.forEach((v,k)=>{ timers.push(setTimeout(()=>flash(v), 550*(k+1))); });
+  timers.push(setTimeout(()=>{ accepting = true; idx = 0; prog.textContent = `Твой ход: 0/${seq.length}`; }, 550*(seq.length+1)));
+}
+
+// ---------- настолки: меню и крестики-нолики ----------
+$("btnBoardOpen").addEventListener("click", ()=>{ if(!busy && curSave()) openBoardMenu(); });
+let boardMode="normal";
+function openBoardMenu(){
+  openOverlay("Настольные игры");
+  const body=$("ovBody");
+  body.innerHTML='<label>Режим<select id="boardMode"><option value="practice">Свободная игра · без наград</option><option value="easy">Новичок · половина награды</option><option value="normal">Мастер · полная награда</option><option value="stake">Матч за информацию · ставка '+coins(5)+'</option></select></label>';
+  for(const [label,game] of [["Крестики-нолики · "+coins(10),playTTT],["Шашки · "+coins(25),playCheckers],["Шахматы · "+coins(30),playChess]]){
+    makeButton(body,label,()=>{
+      boardMode=$("boardMode").value;
+      if(boardMode==="stake"){
+        const s=curSave();
+        if(s.sheet.gold<5) return alert("Недостаточно средств.");
+        s.sheet.gold-=5;
+        recordEvent(s,"Ставка на партию · "+coins(5));
+      }
+      game();
+    });
+  }
+}
+function boardResult(txt,reward=0){
+  const s=curSave();
+  const prize=boardMode==="practice"?0:boardMode==="easy"?Math.floor(reward/2):reward;
+  s.sheet.gold+=prize;
+  s.stats.goldEarned+=prize;
+  const clue=boardMode==="stake" && reward?" Соперник обещал открыть улику.":"";
+  recordEvent(s,txt.replace(/\+\d+.*/,"")+(prize?" +"+coins(prize):"")+clue);
+  closeOverlay();
+}
+function noviceMove(){return boardMode!=="normal" && Math.random()<0.45;}
+function playTTT(){
+  openOverlay("⭕ Крестики-нолики");
+  const body = $("ovBody");
+  const st = document.createElement("p"); st.textContent = "Твой ход — кликай по клеткам (X)."; body.appendChild(st);
+  const grid = document.createElement("div"); grid.className = "board grid ttt"; body.appendChild(grid);
+  const cells = Array(9).fill("");
+  const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const win = (b,pl)=>lines.some(l=>l.every(i=>b[i]===pl));
+  function minimax(b, turn){
+    if(win(b,"O")) return 10;
+    if(win(b,"X")) return -10;
+    if(b.every(c=>c)) return 0;
+    if(turn==="O"){
+      let best = -Infinity;
+      b.forEach((c,i)=>{ if(!c){ b[i] = "O"; best = Math.max(best, minimax(b,"X")); b[i] = ""; } });
+      return best;
+    }
+    let best = Infinity;
+    b.forEach((c,i)=>{ if(!c){ b[i] = "X"; best = Math.min(best, minimax(b,"O")); b[i] = ""; } });
+    return best;
+  }
+  function aiMove(){
+    if(noviceMove()){
+      cells[pickRnd(cells.map((v,i)=>v?null:i).filter(i=>i!==null))]="O";
+      return;
+    }
+    let best = -Infinity, move = -1;
+    cells.forEach((c,i)=>{ if(!c){ cells[i] = "O"; const v = minimax(cells,"X"); cells[i] = ""; if(v>best){ best = v; move = i; } } });
+    if(move>=0) cells[move] = "O";
+  }
+  function draw(){
+    grid.innerHTML = "";
+    cells.forEach((c,i)=>{
+      const b = document.createElement("button"); b.type = "button"; b.className = "sq"; b.textContent = c;
+      b.addEventListener("click", ()=>{
+        if(cells[i] || win(cells,"X") || win(cells,"O") || cells.every(x=>x)) return;
+        cells[i] = "X";
+        if(win(cells,"X")){ draw(); boardResult("♟ Крестики-нолики: ты выиграл!",10); return; }
+        if(cells.every(x=>x)){ draw(); boardResult("♟ Крестики-нолики: ничья. Золото не начислено."); return; }
+        aiMove(); draw();
+        if(win(cells,"O")) boardResult("♟ Крестики-нолики: выиграл компьютер. В следующий раз повезёт.");
+        else if(cells.every(x=>x)) boardResult("♟ Крестики-нолики: ничья.");
+        else st.textContent = "Твой ход.";
+      });
+      grid.appendChild(b);
+    });
+  }
+  draw();
+}
+
+// ---------- Настольная игра: шашки ----------
+function playCheckers(){
+  openOverlay('Шашки');
+  const B=ovBody;
+  const st={bd:[],turn:'w',sel:null,must:null,over:false};
+  for(let r=0;r<8;r++){st.bd.push([]);for(let c=0;c<8;c++){let p=null;if((r+c)%2===1){if(r<3)p={c:'b',k:false};else if(r>4)p={c:'w',k:false};}st.bd[r].push(p);}}
+  const inside=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+  const dirsOf=p=>p.k?[[-1,-1],[-1,1],[1,-1],[1,1]]:(p.c==='w'?[[-1,-1],[-1,1]]:[[1,-1],[1,1]]);
+  function steps(bd,r,c){const p=bd[r][c];const q=[],caps=[];if(!p)return{q,caps};for(const[dr,dc]of dirsOf(p)){const r1=r+dr,c1=c+dc;if(!inside(r1,c1))continue;const mid=bd[r1][c1];if(!mid)q.push({tr:r1,tc:c1});else if(mid.c!==p.c){const r2=r+2*dr,c2=c+2*dc;if(inside(r2,c2)&&!bd[r2][c2])caps.push({tr:r2,tc:c2,cr:r1,cc:c1});}}return{q,caps};}
+  const cloneBd=bd=>bd.map(row=>row.map(p=>p?{...p}:null));
+  function hasCap(bd,color,only){for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(p&&p.c===color&&(!only||(only[0]===r&&only[1]===c))&&steps(bd,r,c).caps.length)return true;}return false;}
+  function allowedSteps(bd,r,c){const s=steps(bd,r,c);if(s.caps.length)return s.caps;if(hasCap(bd,'w',null))return[];return s.q;}
+  function applyStep(bd,fr,fc,mv){const b2=cloneBd(bd);const p=b2[fr][fc];b2[fr][fc]=null;if(mv.cr!==undefined)b2[mv.cr][mv.cc]=null;let promo=false;if(!p.k&&((p.c==='w'&&mv.tr===0)||(p.c==='b'&&mv.tr===7))){p.k=true;promo=true;}b2[mv.tr][mv.tc]=p;return{bd:b2,promo};}
+  function seqMoves(bd,color){
+    const out=[];let anyCap=false;
+    function dfs(b,r,c,path,caps){const s=steps(b,r,c);if(!s.caps.length){if(caps.length)out.push({path:path.slice(),caps:caps.slice()});return;}for(const m of s.caps){const res=applyStep(b,r,c,m);const np=path.concat([[m.tr,m.tc]]);const nc=caps.concat([[m.cr,m.cc]]);if(res.promo)out.push({path:np,caps:nc});else dfs(res.bd,m.tr,m.tc,np,nc);}}
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(p&&p.c===color){if(steps(bd,r,c).caps.length)anyCap=true;dfs(bd,r,c,[[r,c]],[]);}}
+    if(anyCap)return out;
+    const eq=[];for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(p&&p.c===color)for(const m of steps(bd,r,c).q)eq.push({path:[[r,c],[m.tr,m.tc]],caps:[]});}return eq;
+  }
+  function applySeq(bd,seq){const b=cloneBd(bd);const[sr,sc]=seq.path[0];const p=b[sr][sc];b[sr][sc]=null;for(const[cr,cc]of seq.caps)b[cr][cc]=null;const[er,ec]=seq.path[seq.path.length-1];if(!p.k&&((p.c==='w'&&er===0)||(p.c==='b'&&er===7)))p.k=true;b[er][ec]=p;return b;}
+  function evalBd(bd){let s=0;for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(!p)continue;let v=p.k?185:100;v+=p.c==='w'?(7-r)*3:r*3;s+=p.c==='w'?v:-v;}return s;}
+  function mm(bd,d,a,b,blackTurn){
+    const moves=seqMoves(bd,blackTurn?'b':'w');
+    if(!moves.length)return blackTurn?-99999:99999;
+    if(d===0)return evalBd(bd);
+    if(blackTurn){let v=Infinity;for(const m of moves){v=Math.min(v,mm(applySeq(bd,m),d-1,a,b,false));b=Math.min(b,v);if(b<=a)break;}return v;}
+    let v=-Infinity;for(const m of moves){v=Math.max(v,mm(applySeq(bd,m),d-1,a,b,true));a=Math.max(a,v);if(a>=b)break;}return v;
+  }
+  function aiPick(bd){const moves=seqMoves(bd,'b');if(moves.length && noviceMove())return pickRnd(moves);let best=Infinity,bm=null;for(const m of moves){const v=mm(applySeq(bd,m),2,-Infinity,Infinity,false);if(v<best){best=v;bm=m;}}return bm;}
+  function render(){
+    B.innerHTML='';
+    const grid=document.createElement('div');grid.className='board grid checkers';
+    let dests=[];
+    if(st.sel&&st.turn==='w'){const mvList=allowedSteps(st.bd,st.sel[0],st.sel[1]);dests=mvList.map(m=>[m.tr,m.tc]);}
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+      const btn=document.createElement('button');btn.type='button';
+      let cls='sq '+(((r+c)%2===1)?'dk':'lt');
+      if(st.sel&&st.sel[0]===r&&st.sel[1]===c)cls+=' sel';
+      if(dests.some(d=>d[0]===r&&d[1]===c))cls+=' hintmv';
+      btn.className=cls;
+      const p=st.bd[r][c];
+      btn.textContent=p?(p.k?(p.c==='w'?'♔':'♚'):(p.c==='w'?'○':'●')):'';
+      if(p)btn.style.color=p.c==='w'?'#fff':'#141414';
+      btn.addEventListener('click',()=>cell(r,c));
+      grid.appendChild(btn);
+    }
+    B.appendChild(grid);
+    const st2=document.createElement('div');st2.className='turn-note';
+    st2.textContent=st.over?'Партия окончена':(st.turn==='w'?(st.must?'Ваш ход: шашка обязана продолжить взятие':'Ваш ход (белые)'):'Ход противника…');
+    B.appendChild(st2);
+  }
+  function cell(r,c){
+    if(st.over||st.turn!=='w')return;
+    if(st.sel){
+      const mv=allowedSteps(st.bd,st.sel[0],st.sel[1]).find(m=>m.tr===r&&m.tc===c);
+      if(mv){humanStep(mv);return;}
+    }
+    const p=st.bd[r][c];
+    if(p&&p.c==='w'){
+      if(st.must&&!(st.must[0]===r&&st.must[1]===c))return;
+      if(allowedSteps(st.bd,r,c).length)st.sel=[r,c];
+    }
+    render();
+  }
+  function humanStep(mv){
+    const[fr,fc]=st.sel;
+    const res=applyStep(st.bd,fr,fc,mv);st.bd=res.bd;st.sel=null;
+    if(mv.cr!==undefined&&!res.promo&&hasCap(st.bd,'w',[mv.tr,mv.tc])){
+      st.must=[mv.tr,mv.tc];st.sel=[mv.tr,mv.tc];render();return;
+    }
+    st.must=null;endTurn();
+  }
+  function endTurn(){
+    if(!seqMoves(st.bd,'b').length){st.over=true;render();boardResult('🏆 Победа в шашках! +25 🪙',25);return;}
+    st.turn='b';render();
+    const t=setTimeout(aiTurn,450);boardCleanup=()=>clearTimeout(t);
+  }
+  function aiTurn(){
+    if(overlay.classList.contains('hidden'))return;
+    const mv=aiPick(st.bd);if(mv)st.bd=applySeq(st.bd,mv);
+    st.turn='w';
+    if(!seqMoves(st.bd,'w').length){st.over=true;render();boardResult('Поражение в шашках. Попробуйте ещё раз!',0);return;}
+    render();
+  }
+  render();
+}
+
+// ---------- Настольная игра: шахматы ----------
+function playChess(){
+  openOverlay('Шахматы');
+  const B=ovBody;
+  const GLY={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
+  const VAL={p:100,n:320,b:330,r:500,q:900,k:20000};
+  function startBd(){const back=['r','n','b','q','k','b','n','r'];const bd=[];for(let r=0;r<8;r++)bd.push(Array(8).fill(null));back.forEach((t,c)=>{bd[0][c]={t,c:'b'};bd[7][c]={t,c:'w'};});for(let c=0;c<8;c++){bd[1][c]={t:'p',c:'b'};bd[6][c]={t:'p',c:'w'};}return bd;}
+  const st={bd:startBd(),turn:'w',sel:null,over:false,cast:{wk:true,wq:true,bk:true,bq:true},ep:null};
+  const inside=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+  const cloneBd=bd=>bd.map(row=>row.map(p=>p?{...p}:null));
+  function findKing(bd,color){for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(p&&p.t==='k'&&p.c===color)return[r,c];}return null;}
+  function attacked(bd,r,c,by){
+    const pr=by==='w'?r+1:r-1;
+    for(const dc of[-1,1]){if(inside(pr,c+dc)){const p=bd[pr][c+dc];if(p&&p.c===by&&p.t==='p')return true;}}
+    for(const[dr,dc]of[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]){const rr=r+dr,cc=c+dc;if(inside(rr,cc)){const p=bd[rr][cc];if(p&&p.c===by&&p.t==='n')return true;}}
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const rr=r+dr,cc=c+dc;if(inside(rr,cc)){const p=bd[rr][cc];if(p&&p.c===by&&p.t==='k')return true;}}
+    for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]]){let rr=r+dr,cc=c+dc;while(inside(rr,cc)){const p=bd[rr][cc];if(p){if(p.c===by&&(p.t==='r'||p.t==='q'))return true;break;}rr+=dr;cc+=dc;}}
+    for(const[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1]]){let rr=r+dr,cc=c+dc;while(inside(rr,cc)){const p=bd[rr][cc];if(p){if(p.c===by&&(p.t==='b'||p.t==='q'))return true;break;}rr+=dr;cc+=dc;}}
+    return false;
+  }
+  function pseudo(bd,r,c,s){
+    const p=bd[r][c];if(!p)return[];
+    const M=[];const push=(tr,tc,extra)=>M.push({fr:r,fc:c,tr,tc,...(extra||{})});
+    const slide=drs=>{for(const[dr,dc]of drs){let rr=r+dr,cc=c+dc;while(inside(rr,cc)){const q=bd[rr][cc];if(!q)push(rr,cc);else{if(q.c!==p.c)push(rr,cc);break;}rr+=dr;cc+=dc;}}};
+    const jumps=offs=>{for(const[dr,dc]of offs){const rr=r+dr,cc=c+dc;if(inside(rr,cc)&&(!bd[rr][cc]||bd[rr][cc].c!==p.c))push(rr,cc);}};
+    if(p.t==='p'){
+      const dir=p.c==='w'?-1:1,startRow=p.c==='w'?6:1;
+      if(inside(r+dir,c)&&!bd[r+dir][c]){
+        push(r+dir,c,(r+dir===0||r+dir===7)?{promo:true}:{});
+        if(r===startRow&&!bd[r+2*dir][c])push(r+2*dir,c,{dbl:true});
+      }
+      for(const dc of[-1,1]){
+        const rr=r+dir,cc=c+dc;if(!inside(rr,cc))continue;
+        const q=bd[rr][cc];
+        if(q&&q.c!==p.c)push(rr,cc,(rr===0||rr===7)?{promo:true}:{});
+        else if(s.ep&&s.ep[0]===rr&&s.ep[1]===cc)push(rr,cc,{epCap:true});
+      }
+    }else if(p.t==='n'){jumps([[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]);}
+    else if(p.t==='b'){slide([[-1,-1],[-1,1],[1,-1],[1,1]]);}
+    else if(p.t==='r'){slide([[-1,0],[1,0],[0,-1],[0,1]]);}
+    else if(p.t==='q'){slide([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);}
+    else if(p.t==='k'){
+      jumps([[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]);
+      const home=p.c==='w'?7:0,opp=p.c==='w'?'b':'w';
+      if(r===home&&c===4){
+        const kRight=p.c==='w'?s.cast.wk:s.cast.bk,qRight=p.c==='w'?s.cast.wq:s.cast.bq;
+        const rookAt=(cc)=>bd[home][cc]&&bd[home][cc].t==='r'&&bd[home][cc].c===p.c;
+        if(kRight&&rookAt(7)&&!bd[home][5]&&!bd[home][6]&&!attacked(bd,home,4,opp)&&!attacked(bd,home,5,opp)&&!attacked(bd,home,6,opp))push(home,6,{castle:'K'});
+        if(qRight&&rookAt(0)&&!bd[home][3]&&!bd[home][2]&&!bd[home][1]&&!attacked(bd,home,4,opp)&&!attacked(bd,home,3,opp)&&!attacked(bd,home,2,opp))push(home,2,{castle:'Q'});
+      }
+    }
+    return M;
+  }
+  function apply(bd,mv,s){
+    const b2=cloneBd(bd);const s2={cast:{...s.cast},ep:null};
+    const p=b2[mv.fr][mv.fc];b2[mv.fr][mv.fc]=null;
+    if(mv.epCap)b2[mv.fr][mv.tc]=null;
+    if(mv.promo)p.t='q';
+    b2[mv.tr][mv.tc]=p;
+    if(mv.castle==='K'){b2[mv.tr][5]=b2[mv.tr][7];b2[mv.tr][7]=null;}
+    if(mv.castle==='Q'){b2[mv.tr][3]=b2[mv.tr][0];b2[mv.tr][0]=null;}
+    if(p.t==='k'){if(p.c==='w'){s2.cast.wk=false;s2.cast.wq=false;}else{s2.cast.bk=false;s2.cast.bq=false;}}
+    if(mv.fr===7&&mv.fc===0)s2.cast.wq=false;if(mv.fr===7&&mv.fc===7)s2.cast.wk=false;
+    if(mv.fr===0&&mv.fc===0)s2.cast.bq=false;if(mv.fr===0&&mv.fc===7)s2.cast.bk=false;
+    if(mv.tr===7&&mv.tc===0)s2.cast.wq=false;if(mv.tr===7&&mv.tc===7)s2.cast.wk=false;
+    if(mv.tr===0&&mv.tc===0)s2.cast.bq=false;if(mv.tr===0&&mv.tc===7)s2.cast.bk=false;
+    if(mv.dbl)s2.ep=[(mv.fr+mv.tr)/2,mv.fc];
+    return{bd:b2,st:s2};
+  }
+  function legal(bd,r,c,s){
+    const p=bd[r][c];if(!p)return[];
+    return pseudo(bd,r,c,s).filter(mv=>{const res=apply(bd,mv,s);const k=findKing(res.bd,p.c);return k&&!attacked(res.bd,k[0],k[1],p.c==='w'?'b':'w');});
+  }
+  function allLegal(bd,color,s){const out=[];for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(p&&p.c===color)out.push(...legal(bd,r,c,s));}return out;}
+  function curSt(){return{cast:st.cast,ep:st.ep};}
+  function evalBd(bd){let s=0;for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=bd[r][c];if(!p)continue;let v=VAL[p.t];if(r>=2&&r<=5&&c>=2&&c<=5)v+=12;s+=p.c==='w'?v:-v;}return s;}
+  function mm(bd,s,d,a,b,blackTurn){
+    const moves=allLegal(bd,blackTurn?'b':'w',s);
+    if(!moves.length){const k=findKing(bd,blackTurn?'b':'w');const mate=k&&attacked(bd,k[0],k[1],blackTurn?'w':'b');return mate?(blackTurn?99999:-99999):0;}
+    if(d===0)return evalBd(bd);
+    if(blackTurn){let v=Infinity;for(const m of moves){const res=apply(bd,m,s);v=Math.min(v,mm(res.bd,res.st,d-1,a,b,false));b=Math.min(b,v);if(b<=a)break;}return v;}
+    let v=-Infinity;for(const m of moves){const res=apply(bd,m,s);v=Math.max(v,mm(res.bd,res.st,d-1,a,b,true));a=Math.max(a,v);if(a>=b)break;}return v;
+  }
+  function aiPick(bd,s){const moves=allLegal(bd,'b',s);if(moves.length && noviceMove())return pickRnd(moves);let best=Infinity,bm=null;for(const m of moves){const res=apply(bd,m,s);const v=mm(res.bd,res.st,1,-Infinity,Infinity,false);if(v<best){best=v;bm=m;}}return bm;}
+  function mateStatus(color){const moves=allLegal(st.bd,color,curSt());if(moves.length)return null;const k=findKing(st.bd,color);const mate=k&&attacked(st.bd,k[0],k[1],color==='w'?'b':'w');return mate?'mate':'stalemate';}
+  function finish(status,side){
+    st.over=true;render();
+    if(status==='mate'&&side==='b')boardResult('🏆 Победа в шахматах! +30 🪙',30);
+    else if(status==='mate')boardResult('Поражение в шахматах. Попробуйте ещё раз!',0);
+    else boardResult('🤝 Ничья (пат)',0);
+  }
+  function render(){
+    B.innerHTML='';
+    const grid=document.createElement('div');grid.className='board grid chess';
+    let dests=[];
+    if(st.sel&&st.turn==='w')dests=legal(st.bd,st.sel[0],st.sel[1],curSt()).map(m=>[m.tr,m.tc]);
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+      const btn=document.createElement('button');btn.type='button';
+      let cls='sq '+(((r+c)%2===0)?'lt':'dk');
+      if(st.sel&&st.sel[0]===r&&st.sel[1]===c)cls+=' sel';
+      if(dests.some(d=>d[0]===r&&d[1]===c))cls+=' hintmv';
+      btn.className=cls;
+      const p=st.bd[r][c];
+      btn.textContent=p?GLY[p.c+p.t]:'';
+      if(p)btn.style.color=p.c==='w'?'#fff':'#141414';
+      btn.addEventListener('click',()=>cell(r,c));
+      grid.appendChild(btn);
+    }
+    B.appendChild(grid);
+    const st2=document.createElement('div');st2.className='turn-note';
+    st2.textContent=st.over?'Партия окончена':(st.turn==='w'?'Ваш ход (белые)':'Ход противника…');
+    B.appendChild(st2);
+  }
+  function doMove(mv){
+    const res=apply(st.bd,mv,curSt());
+    st.bd=res.bd;st.cast=res.st.cast;st.ep=res.st.ep;st.sel=null;
+    st.turn=st.turn==='w'?'b':'w';
+    const status=mateStatus(st.turn);
+    if(status){const side=st.turn;render();finish(status,side);return;}
+    render();
+    if(st.turn==='b'){const t=setTimeout(aiTurn,400);boardCleanup=()=>clearTimeout(t);}
+  }
+  function aiTurn(){
+    if(overlay.classList.contains('hidden'))return;
+    const mv=aiPick(st.bd,curSt());
+    if(mv)doMove(mv);
+  }
+  function cell(r,c){
+    if(st.over||st.turn!=='w')return;
+    if(st.sel){
+      const mv=legal(st.bd,st.sel[0],st.sel[1],curSt()).find(m=>m.tr===r&&m.tc===c);
+      if(mv){doMove(mv);return;}
+    }
+    const p=st.bd[r][c];
+    if(p&&p.c==='w')st.sel=[r,c];
+    render();
+  }
+  render();
+}
+
+// ---------- init ----------
+initPanels();
+initCurrency();
+renderHome();
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>

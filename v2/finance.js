@@ -1,0 +1,302 @@
+// Each contributor keeps their own balance of fractional earnings between ticks.
+const accountTypes = {business:"Бизнес", company:"Компания", guild:"Братство", other:"Объединение"};
+const signed = n => (n > 0 ? "+" : "") + coins(n);
+const gameDay = minutes => Math.floor((minutes + 480) / 1440) + 1;
+function dayPart(minutes){
+  const h=Math.floor(minutes/60+8)%24;
+  if(h<5 || h>=23) return "Ночь";
+  if(h<12) return "Утро";
+  return h<18?"День":"Вечер";
+}
+function clockLabel(minutes){
+  const hour = Math.floor(minutes / 60 + 8) % 24;
+  const two = n => String(n).padStart(2,"0");
+  return `День ${gameDay(minutes)} · ${two(hour)}:${two(minutes%60)}`;
+}
+function amount(value, max = 1000000){
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= 0 && n <= max ? n : 0;
+}
+function incomeSource(name, rate){
+  return {name, rate, fraction:0, total:0};
+}
+function occupationField(){
+  return `<label class="wide">Чем занимаюсь
+    <input type="text" class="jobName" maxlength="120" placeholder="Например, доставляю письма по городу"></label>
+    <label class="checkrow"><input type="checkbox" class="jobEnabled">Получаю доход</label>
+    <label>Доход за час<input type="number" class="jobRate" min="0" max="1000000" value="0" disabled></label>`;
+}
+function editOccupation(root,job){
+  root.querySelector(".jobName").value=job.name;
+  const enabled=root.querySelector(".jobEnabled"), rate=root.querySelector(".jobRate");
+  enabled.checked=!!job.enabled;
+  rate.value=displayAmount(job.rate);
+  const sync=()=>{
+    rate.disabled=!enabled.checked;
+    rate.required=enabled.checked;
+    rate.min=enabled.checked?0.01:0;
+    rate.step="0.01";
+  };
+  enabled.onchange=sync;
+  sync();
+}
+function readOccupation(root,job,money=activeMoney){
+  job.name=root.querySelector(".jobName").value.trim();
+  job.enabled=root.querySelector(".jobEnabled").checked;
+  job.rate=fromDisplay(root.querySelector(".jobRate").value,job.rate,money);
+}
+function showOccupation(body,s){
+  const job=s.sheet.job;
+  const box=document.createElement("details");
+  box.className="occupation";
+  box.innerHTML=`<summary>Моё занятие · ${job.enabled?"+"+coins(job.rate)+"/ч":"без дохода"}</summary>
+    <form class="formGrid">${occupationField()}
+    <div class="wide hint">Начислено за всё время · ${coins(job.total)}. Личный заработок поступает в кошелёк героя.</div>
+    <button class="btn wide">Сохранить занятие</button></form>`;
+  editOccupation(box,job);
+  box.querySelector("form").onsubmit=e=>{
+    e.preventDefault();
+    readOccupation(box,job);
+    recordEvent(s,`${s.char.name} · ${job.name||"Занятие не указано"} · ${job.enabled?coins(job.rate)+"/ч в кошелёк":"без регулярного дохода"}`);
+    openFinance();
+  };
+  body.append(box);
+}
+function makeAccount(type, name, revenue, costs){
+  return {
+    id:uid(), type, name, balance:0, sources:[], history:[], days:[],
+    sales:incomeSource("Выручка",revenue), costs:incomeSource("Расходы",costs),
+    spent:0, deposits:0, withdrawals:0
+  };
+}
+function hourly(account){
+  if(account.earning===false) return -account.costs.rate;
+  return account.sales.rate + account.sources.reduce((sum,p)=>sum+p.rate,0) - account.costs.rate;
+}
+function accrueSource(source,minutes){
+  const earned=source.fraction+source.rate*minutes;
+  const whole=activeMoney.code==="GOLD"?Math.floor(earned/60):precise(earned/60);
+  source.fraction=precise(earned-whole*60);
+  source.total=precise(source.total+whole);
+  return whole;
+}
+function ledgerEntry(account, time, label, value, category, day=gameDay(time)){
+  if(!value) return;
+  if(!Number.isFinite(value) || Math.abs(account.balance + value)>1e12) throw Error("Превышен лимит счёта");
+  account.balance=precise(account.balance+value);
+  let record = account.days.at(-1);
+  if(record?.day !== day){
+    record = {day, income:0, costs:0, transfers:0};
+    account.days.push(record);
+  }
+  if(category==="income") record.income += value;
+  else if(category==="costs") record.costs -= value;
+  else record.transfers += value;
+  account.history.push({time,label,value});
+  if(account.history.length>100) account.history.shift();
+}
+function accrue(save, minutes){
+  let remaining = minutes;
+  while(remaining > 0){
+    // Split at midnight so a long journey is reported on the correct days.
+    const span = Math.min(remaining,1440 - (save.minutes + 480)%1440);
+    const end = save.minutes + span;
+    for(const sheet of [save.sheet,save.partner?.sheet]){
+      if(!sheet?.job?.enabled || sheet.hp<=0) continue;
+      const earned=accrueSource(sheet.job,span);
+      sheet.gold+=earned;
+      save.stats.goldEarned+=earned;
+    }
+    for(const account of save.accounts){
+      for(const source of [account.sales,...account.sources,account.costs]){
+        const expense = source===account.costs;
+        if(!expense && account.earning===false) continue;
+        const whole=accrueSource(source,span);
+        ledgerEntry(account,end,source.name,expense ? -whole : whole,expense ? "costs" : "income",gameDay(end-1));
+      }
+    }
+    remaining -= span;
+    save.minutes = end;
+  }
+}
+function recordFinance(save, text, index){
+  recordEvent(save,text);
+  openFinance(index);
+}
+function makeButton(parent, text, handler, style="iconbtn"){
+  const b=document.createElement("button");
+  b.type="button";
+  b.className=style;
+  b.textContent=text;
+  b.addEventListener("click",handler);
+  parent.append(b);
+  return b;
+}
+function accountForm(save, account, offer){
+  const body=$("ovBody");
+  const a = account || offer || {};
+  const kind = a.type || "business";
+  const existing = account && save.accounts.indexOf(account);
+  const form=document.createElement("form");
+  form.className="formGrid";
+  form.innerHTML=`<label>Тип<select id="accType">${Object.entries(accountTypes).map(([k,label])=>`<option value="${k}">${label}</option>`).join("")}</select></label>
+    <label>Название<input type="text" required id="accName" maxlength="55" placeholder="Северный ветер"></label>
+    <label class="wide">Чем занимается организация<input type="text" id="accActivity" maxlength="140" placeholder="Например, перевозит грузы по реке"></label>
+    <label class="checkrow wide"><input type="checkbox" id="accEnabled">Получать выручку и взносы участников</label>
+    <label>Выручка за час<input type="number" id="accSales" required min="0" max="1000000"></label>
+    <label>Расходы за час<input type="number" id="accCost" required min="0" max="1000000"></label>
+    <p class="hint wide">Взносы прибавляются к выручке. Расходы списываются даже при отключённом доходе и могут привести к долгу.</p>
+    <button class="btn warn wide">${account?"Сохранить ставки":"Открыть счёт"}</button>`;
+  moneyInputs(form);
+  body.append(form);
+  $("accType").value=kind;
+  $("accName").value=a.name||"";
+  $("accActivity").value=a.activity||"";
+  $("accEnabled").checked=a.earning!==false;
+  $("accEnabled").onchange=()=>$("accSales").disabled=!$("accEnabled").checked;
+  $("accEnabled").onchange();
+  $("accSales").value=displayAmount(a.sales?.rate ?? a.revenue ?? 0);
+  $("accCost").value=displayAmount(a.costs?.rate ?? a.expenses ?? 0);
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const type=$("accType").value;
+    const name=$("accName").value.trim();
+    if(!name || save.accounts.some(x=>x!==account && sameName(name,x.name))) return alert("Укажи уникальное название.");
+    const rate=fromDisplay($("accSales").value,a.sales?.rate), costs=fromDisplay($("accCost").value,a.costs?.rate);
+    const target=account||makeAccount(type,name,rate,costs);
+    target.type=type;
+    target.name=name;
+    target.activity=$("accActivity").value.trim();
+    target.earning=$("accEnabled").checked;
+    target.sales.rate=rate;
+    target.costs.rate=costs;
+    if(!account) save.accounts.push(target);
+    if(offer){
+      for(const member of offer.members) addSource(save,target,member.name,member.rate);
+      delete save.offer;
+    }
+    recordFinance(save,`${account?"Новые условия":"Открыт счёт"} «${name}». Баланс ${coins(target.balance)}, прогноз ${signed(hourly(target))}/ч.`,account ? existing : save.accounts.length-1);
+  };
+}
+function addSource(save,a,name,rate){
+  if(!name || [save.char,save.partner?.char].some(h=>h&&sameName(h.name,name)) ||
+     a.sources.some(p=>sameName(p.name,name))) return false;
+  a.sources.push(incomeSource(name,rate));
+  return true;
+}
+function financeOffer(save,raw){
+  if(!raw || typeof raw.name!=="string" || save.offer) return;
+  const name=raw.name.trim().slice(0,55);
+  if(!name || save.accounts.some(x=>sameName(x.name,name))) return;
+  const members=(Array.isArray(raw.members)?raw.members:[]).slice(0,12)
+    .filter(x=>typeof x?.name==="string").map(x=>({name:x.name.trim().slice(0,40),rate:fromDisplay(x.rate)}));
+  save.offer={name,activity:clean(raw.activity,140),type:Object.hasOwn(accountTypes,raw.type)?raw.type:"business",
+    revenue:fromDisplay(raw.revenue),expenses:fromDisplay(raw.expenses),members};
+}
+function openFinance(index){
+  const s=curSave();
+  openOverlay("Финансы");
+  const body=$("ovBody");
+  body.innerHTML=`<div class="wallet"><span>${esc(s.char.name)} · кошелёк</span><b>${coins(s.sheet.gold)}</b></div>
+    <p class="hint">${settings.mechTime ? clockLabel(s.minutes)+" · "+dayPart(s.minutes)+" · Доход начисляется за игровые минуты, включая отдых и дорогу." : "Время отключено. Начисления приостановлены."}</p>`;
+  const a=s.accounts[index];
+  if(a){
+    makeButton(body,"← Все счета",()=>openFinance());
+    showReport(body,s,a,index);
+    return;
+  }
+  showOccupation(body,s);
+  currencyPanel(body,s);
+  if(s.offer){
+    const card=document.createElement("div");
+    card.className="panel";
+    card.innerHTML=`<b>Из истории · ${esc(s.offer.name)}</b><p>${esc(s.offer.members.map(m=>m.name+" +"+coins(m.rate)+"/ч").join(" · "))}</p>`;
+    makeButton(card,"Проверить условия",()=>{openOverlay("Условия из истории");accountForm(s,null,s.offer);});
+    makeButton(card,"Отклонить",()=>{delete s.offer;putSave(s);renderSheet(s);openFinance();});
+    body.append(card);
+  }
+  for(const [i,account] of s.accounts.entries()){
+    const btn=makeButton(body,"",()=>openFinance(i),"accountLine");
+    btn.innerHTML=`<span>${esc(accountTypes[account.type])} · Вкладчики · ${account.sources.length}<strong>${esc(account.name)}</strong></span>
+      <span>${signed(hourly(account))}/ч<strong>${coins(account.balance)} ›</strong></span>`;
+  }
+  if(!s.accounts.length){
+    body.insertAdjacentHTML("beforeend","<h3>Бизнес и общая казна</h3><p>Открой счёт для лавки, компании или братства. Вкладчики будут пополнять его своим заработком.</p>");
+    accountForm(s);
+  }else makeButton(body,"＋ Новый счёт",()=>{openOverlay("Новый счёт");accountForm(s);},"btn warn");
+}
+function showReport(body,s,a,index){
+  const members=a.sources.reduce((total,m)=>total+m.total,0);
+  const profit=a.sales.total + members - a.costs.total - a.spent;
+  const days=a.days.slice(-7);
+  const scale=Math.max(1,...days.map(d=>Math.max(d.income,d.costs)));
+  const metrics=[
+    ["Баланс",coins(a.balance)],["Прогноз за час",signed(hourly(a))],
+    ["Выручка",coins(a.sales.total)],["Вклады команды",coins(members)],
+    ["Все расходы",coins(a.costs.total+a.spent)],["Прибыль с взносами",signed(profit)]
+  ];
+  body.insertAdjacentHTML("beforeend",`<h2>${esc(a.name)}</h2><p>${esc(a.activity||accountTypes[a.type])}</p><section class="metrics">${metrics.map(([label,n])=>`<div>${label}<strong>${n}</strong></div>`).join("")}</section>
+    <p class="hint">${a.earning===false?"Выручка и взносы отключены":"Выручка "+coins(a.sales.rate)+"/ч"} · расходы ${coins(a.costs.rate)}/ч<br>Внесено переводами ${coins(a.deposits)} · выведено ${coins(a.withdrawals)}</p>
+    <h3>Доходы и расходы</h3>${days.map(d=>`<div class="chartLine"><span>День ${d.day}</span><div><i style="width:${100*d.income/scale}%"></i><i style="width:${100*d.costs/scale}%"></i></div><span>+${coins(d.income)} / −${coins(d.costs)}</span></div>`).join("")||'<p class="hint">График появится после первых поступлений или расходов.</p>'}`);
+  makeButton(body,"Условия счёта",()=>{openOverlay("Условия счёта");accountForm(s,a);});
+  const form=document.createElement("form");
+  form.className="formGrid";
+  form.innerHTML=`<label>Операция<select id="operation"><option value="deposit">Внести из кошелька</option>
+    <option value="withdraw">Забрать в кошелёк</option><option value="spend">Оплатить из казны</option>
+    ${s.accounts.map((target,i)=>i===index?"":`<option value="${i}">Перевести · ${esc(target.name)}</option>`).join("")}</select></label>
+    <label>Сумма<input id="money" type="number" min="1" max="1000000000" required></label>
+    <input id="purpose" type="text" maxlength="70" placeholder="Назначение платежа"><button class="btn">Провести</button>`;
+  moneyInputs(form);
+  body.append(form);
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const op=$("operation").value;
+    const deposit=op==="deposit";
+    const available=deposit?s.sheet.gold:a.balance;
+    const n=fromDisplay($("money").value,available);
+    if(n<=0 || available<n) return alert("Недостаточно средств.");
+    const destination=s.accounts[Number(op)];
+    const reason=$("purpose").value.trim();
+    if(op==="spend"&&!reason) return alert("Укажи, за что платишь.");
+    if(deposit || op==="withdraw") s.sheet.gold+=deposit?-n:n;
+    if(destination){
+      ledgerEntry(destination,s.minutes,"Из «"+a.name+"»",n,"transfer");
+      destination.deposits+=n;
+    }
+    if(deposit) a.deposits+=n;
+    else if(op==="spend") a.spent+=n;
+    else a.withdrawals+=n;
+    const label=[$("operation").selectedOptions[0].textContent,s.char.name,reason].filter(Boolean).join(" · ");
+    ledgerEntry(a,s.minutes,label,deposit?n:-n,op==="spend"?"costs":"transfer");
+    recordFinance(s,`${a.name} · ${label} · ${signed(deposit?n:-n)}`,index);
+  };
+  body.insertAdjacentHTML("beforeend",'<h3>Вкладчики</h3><p class="hint">Каждый участник вносит часть собственного заработка. Ставка 0 приостанавливает взносы.</p>');
+  for(const p of a.sources){
+    const row=document.createElement("div");
+    row.className="shopitem";
+    row.innerHTML=`<span class="nm">${esc(p.name)}<small>Внесено ${coins(p.total)}</small></span><b>+${coins(p.rate)}/ч</b>`;
+    makeButton(row,"Изменить",()=>{
+      const n=prompt("Взнос за игровой час",displayAmount(p.rate));
+      if(n===null || !n.trim()) return;
+      const input=Number(n.replace(",","."));
+      if(!Number.isFinite(input) || input<0 || input>1000000) return alert("Введи число от 0 до 1 000 000.");
+      p.rate=fromDisplay(input,p.rate);
+      recordFinance(s,`${a.name} · ${p.name} вносит ${coins(p.rate)}/ч.`,index);
+    });
+    body.append(row);
+  }
+  const add=document.createElement("form");
+  add.className="formGrid";
+  add.innerHTML=`<label>Участник<input id="memberName" list="contacts" required type="text" maxlength="40" placeholder="Имя или NPC"></label>
+    <datalist id="contacts">${s.npcs.map(n=>`<option>${esc(n.name)}</option>`).join("")}</datalist>
+    <label>Взнос за час<input id="rate" type="number" min="1" max="1000000" required></label><button class="btn wide">Добавить участника</button>`;
+  add.onsubmit=e=>{
+    e.preventDefault();
+    const name=$("memberName").value.trim(), rate=fromDisplay($("rate").value);
+    if(!addSource(s,a,name,rate)) return alert("Укажи имя нового участника. Герои вносят деньги из кошелька.");
+    recordFinance(s,`${name} теперь вносит ${coins(rate)}/ч в «${a.name}».`,index);
+  };
+  moneyInputs(add);
+  body.append(add);
+  body.insertAdjacentHTML("beforeend",`<details><summary>Операции · последние ${a.history.length}</summary>${a.history.slice().reverse().map(row=>`<div class="wallet"><span>${esc(row.label)}<small>${clockLabel(row.time)}</small></span>${signed(row.value)}</div>`).join("")}</details>`);
+}

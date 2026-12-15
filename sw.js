@@ -8,13 +8,14 @@ self.addEventListener("install", e => {
 
 self.addEventListener("activate", e => {
   e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith("master-istoriy-v1-") && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
+  if(url.href.startsWith(self.registration.scope+"v2/")) return;
   if (e.request.method !== "GET" || url.origin !== location.origin) return; // API — мимо кэша
   e.respondWith(
     fetch(e.request).then(res => {
