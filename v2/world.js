@@ -11,7 +11,22 @@ function prepareSave(s){
       (s.currency.code!=="GOLD" && !validRates(s.currency.rates))) s.currency={code:"GOLD",rate:1};
   s.currency.rate=s.currency.code==="GOLD"?1:s.currency.rates[s.currency.code];
   s.minutes ??= 0;
+  if(!s.calendar || !Number.isSafeInteger(s.calendar.base) || !Number.isInteger(s.calendar.offset) ||
+     s.calendar.offset<0 || s.calendar.offset>=1440 || !Number.isInteger(s.calendar.day)){
+    s.calendar=defaultCalendar(s.char.genre,s.createdAt);
+    for(const account of s.accounts||[]){
+      for(const row of account.history) row.stamp??=clockLabel(row.time,s.calendar);
+    }
+  }
   s.accounts ??= [];
+  s.bills ??= [];
+  s.billHistory ??= [];
+  s.billOffers ??= [];
+  s.primaryHero??=s.char.name;
+  for(const a of s.accounts){
+    a.leader??=s.primaryHero;
+    a.description??="";
+  }
   s.routes ??= [];
   s.contextStart ??= 0;
   s.marks ??= [];
@@ -148,13 +163,6 @@ function requiresRoll(s,text){
   return diceModeNow()!=="off" && (diceModeNow()==="always" || text.startsWith("!") ||
     isImportantAction(text) || /атак|убед|уговор|крадусь|переплы|прыж|почин|договор|attack|persuad|sneak|jump|dodge|escape|fight|climb|repair|hack|steal/i.test(text));
 }
-function predictTime(text){
-  if(/ночлег|ночую|спать|sleep/i.test(text)) return 480;
-  if(/путь|переход|отправля|еду в|плыву|путешеств|travel|journey/i.test(text)) return 90;
-  if(/отдых|rest/i.test(text)) return 60;
-  if(/говор|спрошу|спраш|отвеч|слуш|шепч|убежд|убед|say|talk|ask/i.test(text)) return 2;
-  return 10;
-}
 function previewAction(s,text){
   if(!text.trim()) return "";
   const parts=[];
@@ -162,7 +170,10 @@ function previewAction(s,text){
     const c=checkInfo(s,text);
     parts.push(`${STAT_NAMES[c.key]} ${c.bonus>=0?"+":""}${c.bonus} / ${c.dc}`);
   }
-  if(settings.mechTime!==false) parts.push(predictTime(text)+" мин");
+  if(settings.mechTime!==false){
+    const minutes=actionDuration(s,text.replace(/^!/,""));
+    parts.push(minutes===null?"Время по сцене":durationLabel(minutes));
+  }
   return parts.join(" · ");
 }
 function parseReward(text){
@@ -223,6 +234,7 @@ function updateStory(s,st){
     s.location=place;
   }
   financeOffer(s,st.account);
+  storyBills(s,st);
   if(st.conflict===null) delete s.conflict;
   else if(clean(st.conflict?.name)) s.conflict={name:clean(st.conflict.name),goal:clean(st.conflict.goal),
     hp:amount(st.conflict.hp,1000),danger:clean(st.conflict.danger)};
@@ -245,16 +257,19 @@ function progressThreat(s,plan){
   }
 }
 function worldRules(s){
-  const now=settings.mechTime===false?"Время отключено, заморозь часы и сроки.":clockLabel(s.minutes)+" · "+dayPart(s.minutes);
-  const accounts=s.accounts.map(a=>({name:a.name,activity:a.activity,balance:coins(a.balance),earning:a.earning!==false,net:coins(hourly(a)),members:a.sources.map(p=>p.name)}));
+  const now=storyDate(s)+(settings.mechTime===false?". Время отключено, заморозь часы и сроки.":"");
+  const accounts=s.accounts.map(a=>({
+    name:a.name,type:accountTypes[a.type],description:a.description,activity:a.activity,leader:a.leader||null,
+    balance:coins(a.balance),earning:a.earning!==false,netNextHour:coins(hourly(a,s)),members:a.sources.map(p=>p.name)
+  }));
   return `
-Правила клиента. ${now} ${s.deadline?"До парома "+(s.deadline-s.minutes)+" мин.":""}
+Календарь мира (дд.мм.гггг, время 24 ч): ${now}. Учитывай год, дату, день недели и время суток. Ручная смена даты задаёт текущий момент истории. ${s.deadline && settings.mechTime?"До парома "+(s.deadline-s.minutes)+" мин.":""}
 ${s.char.opening||""} ${s.partner?"Вместе с героем "+s.partner.char.name+" ("+s.partner.char.role+"). Действует "+s.char.name+". У каждого свой кошелёк и рюкзак.":""}
 Клиент определяет исход d20. Соблюдай его, объясни цену и продвинь сюжет даже при неудаче. Предложи разные пути, с понятными рисками. Учитывай только надетое снаряжение ${JSON.stringify(worn(s))}. Не повторяй изменения от событий интерфейса.
 В state по ситуации добавь conflict:{name,goal,hp,danger} (или null после боя), threat:{name,consequence} нарастающая угроза (null при устранении), travelMinutes и risk для перехода. Текущий конфликт ${JSON.stringify(s.conflict||null)}, угроза ${JSON.stringify(s.threat||null)} (при 4 меняй сцену). При бегстве дай путь отступления.
 ${settings.mechNPC!==false?"NPC хранят event и promise (последнее событие и обязательства). Учитывай "+JSON.stringify(s.npcs.map(n=>[n.id,n.name,n.event,n.promise]))+". Для магазина укажи shop.merchant — имя продавца.":""}
 ${settings.mechQuests!==false?"У задания задай step (следующая улика), alternative, rewardGold и rewardItem. В updateQuest обновляй step и status по id или title. Клиент сам выдаст награду, исключи её из gold и addItem. "+JSON.stringify(s.quests.map(q=>[q.id,q.title,q.status,q.step,q.alternative])):""}
 Занятие игрока: ${s.sheet.job.name||"свободное"}. ${s.sheet.job.enabled?"Доход "+coins(s.sheet.job.rate)+" за час уже учтён в кошельке.":"Нет регулярного дохода."} Учитывай занятие в сценах. Никогда не начисляй зарплату повторно.
-Кассы и взносы участников учитывает клиент отдельно от gold. ${JSON.stringify(accounts)}. При открытии бизнеса или вступлении в объединение предложи state.account={name,activity,type:"business|company|guild|other",revenue:число,expenses:число,members:[{name,rate:число}]}, ставки за час, помимо личных денег героя.
-${settings.miniGames?"При возможности испытания добавляй minigame с type и короткой конкретной задачей task. Оставь исход игроку.":"Мини-игры выключены."}`;
+Организации: ${JSON.stringify(accounts)}. Учитывай описание, цели и состав каждой. Только указанный leader руководит организацией. При null руководство коллективное. Герой управляет организацией только если выбран главой. Кассы и взносы участников учитывает клиент отдельно от gold. При открытии бизнеса или вступлении в объединение предложи state.account={name,description,activity,leader:"имя главы или пустая строка",type:"business|company|guild|other",revenue:число,expenses:число,members:[{name,rate:число}]}, ставки за час, помимо личных денег героя.
+${settings.miniGames?"При возможности испытания добавляй minigame с type и короткой конкретной задачей task. Оставь исход игроку.":"Мини-игры выключены."}${billRules(s)}`;
 }

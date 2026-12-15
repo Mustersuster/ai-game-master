@@ -192,6 +192,7 @@
     <select id="inCurrency"></select>
     <div class="hint" id="startRates"></div>
     <div id="startJob" class="formGrid"></div>
+    <button type="button" class="iconbtn" id="startCalendar">Календарь</button>
     <div id="traitRow">
       <label for="inTrait">Черта характера</label>
       <input type="text" id="inTrait" placeholder="Например: боится темноты, жадный до золота…" maxlength="80">
@@ -274,7 +275,7 @@
       <span class="sheetnums" id="sheetHpText">❤️ —</span>
       <div class="hpbar" id="sheetHpBar"><i style="width:100%"></i></div>
       <button class="sheetnums" id="sheetGold" title="Финансы"></button>
-      <span id="clock"></span>
+      <button type="button" id="clock" aria-label="Календарь"></button>
       <button class="iconbtn" id="btnMenu">Меню</button>
     </div>
     <div id="sheetSurvival"></div>
@@ -401,6 +402,14 @@
       <label for="setSpeed">Одна игровая минута проходит за</label>
       <select id="setSpeed"><option value="1">1 секунду</option><option value="5">5 секунд</option><option value="10">10 секунд</option><option value="30">30 секунд</option><option value="60">1 минуту</option></select>
       <p class="hint">Часы идут на экране истории. Путешествия и отдых ускоряют время. В меню и при ожидании ответа часы стоят. Отключение замораживает часы, выживание и периодические платежи.</p>
+      <label class="checkrow"><input id="setMechBills" type="checkbox">Регулярные платежи героя и организаций</label>
+      <label for="setAiBills">Расходы из сюжета</label>
+      <select id="setAiBills">
+        <option value="ask">С подтверждением в финансах</option>
+        <option value="auto">Применять автоматически</option>
+        <option value="off">Только вручную</option>
+      </select>
+      <p class="hint">Аренду жилья, офиса и другие платежи можно добавить в финансах. При выключении платежей сроки ставятся на паузу. Базовые почасовые расходы организаций задаются отдельно.</p>
       <label class="checkrow"><input id="setSandbox" type="checkbox">Песочница · ручная правка навыков и предметов</label>
     </div>
     <div class="panel">
@@ -481,7 +490,10 @@
 </div>
 
 <script src="currency.js"></script>
+<script src="calendar.js"></script>
+<script src="time.js"></script>
 <script src="finance.js"></script>
+<script src="bills.js"></script>
 <script src="world.js"></script>
 <script src="turns.js"></script>
 <script src="panels.js"></script>
@@ -510,7 +522,7 @@ let catalogCache = null; // id -> {name, free, price}
 
 function loadSettings(){
   const defaults = {provider:"openrouter", apiKey:"", model:"", customUrl:"",
-    summarize:true, summThreshold:30, mechTime:true, secondsPerMinute:10, sandbox:false,
+    summarize:true, summThreshold:30, mechTime:true, secondsPerMinute:10, sandbox:false, mechBills:true, aiBills:"ask",
     diceEnabled:true, diceMode:"always", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true, mechSatiety:true, mechThirst:true, mechDrunk:true, mechTTS:true, mechBook:true, mechStats:true, mechCharGen:true, mechNPC:true, mechQuests:true, mechMap:true, mechFonts:true, mechSkills:true, fontName:"", startGoldMode:"normal", startGoldCustom:50,
     customPrompt:"", worldExtra:""};
   try{
@@ -659,8 +671,8 @@ const CAMPAIGNS = [
   {label:"⛴ Последний паром",genre:"custom",customWorld:"Речной порт в тумане. Через три часа уходит последний паром.",role:"Механик",trait:"Не бросает друзей",tone:"standard",difficulty:"standard",opening:"Дай три пути — договориться с капитаном, починить двигатель или добраться до старого шлюза. Паром отправляется через три часа.",ferry:true},
   {label:"⚔ Тёмное фэнтези", genre:"fantasy", customWorld:"Мрачное королевство, где магия запрещена, а старый король мёртв", tone:"dark", difficulty:"hard", role:"Рыцарь", trait:"Не доверяет магии"},
   {label:"🚀 Дальний космос", genre:"space", customWorld:"", tone:"standard", difficulty:"standard", role:"Капитан звездолёта", trait:"Никогда не покидает корабль без бластера"},
-  {label:"🕵 Детектив нуар", genre:"custom", currency:"USD", customWorld:"Дождливый город 1940-х: коррупция, джаз и пропавший клиент", tone:"standard", difficulty:"hard", role:"Детектив", trait:"Видит ложь быстрее, чем факты"},
-  {label:"🏴 Пиратское приключение", genre:"custom", currency:"GOLD", customWorld:"Эпоха парусников. В порту пропал лоцман, знающий путь через рифы.", tone:"standard", difficulty:"standard", role:"Пират", trait:"Морская болезнь в шторм — позор для капитана"},
+  {label:"🕵 Детектив нуар", genre:"custom", currency:"USD", year:1946, customWorld:"Дождливый город 1940-х: коррупция, джаз и пропавший клиент", tone:"standard", difficulty:"hard", role:"Детектив", trait:"Видит ложь быстрее, чем факты"},
+  {label:"🏴 Пиратское приключение", genre:"custom", currency:"GOLD", year:1715, customWorld:"Эпоха парусников. В порту пропал лоцман, знающий путь через рифы.", tone:"standard", difficulty:"standard", role:"Пират", trait:"Морская болезнь в шторм — позор для капитана"},
   {label:"🧙 Академия магии", genre:"fantasy", customWorld:"", tone:"light", difficulty:"easy", role:"Маг", trait:"Вечно опаздывает на занятия"}
 ];
 (function buildCampaigns(){
@@ -672,6 +684,7 @@ const CAMPAIGNS = [
       $("campaignDetail").textContent=p.opening||p.customWorld||p.label;
       $("inGenre").value = p.genre;
       genreCurrency();
+      updateStartCalendar();
       $("inCustomWorld").value = p.customWorld || "";
       $("inCustomWorld").classList.toggle("hidden", p.genre !== "custom");
       $("inTone").value = p.tone; $("inDifficulty").value = p.difficulty;
@@ -734,6 +747,7 @@ $("btnStartGame").addEventListener("click", async () => {
   const startStats = (settings.mechSkills!==false) ? readCreationStats() : {str:0,con:0,dex:0,int:0,wis:0,cha:0};
   const save = {id:uid(), char, messages:[], summary:"", stats:{crits:0,fumbles:0,goldEarned:0,turns:0,deaths:0}, npcs:[], quests:[], location:"", sheet:{hp:20,maxHp:20,gold:resolvedStartGold(settings),inventory:[],satiety:75,thirst:75,drunk:0,stats:startStats}, sinceMinigame:0, createdAt:Date.now(), updatedAt:Date.now()};
   save.currency=startMoney;
+  save.calendar=startCalendar;
   save.sheet.gold=fromDisplay(resolvedStartGold(),null,startMoney);
   prepareSave(save);
   readOccupation($("startJob"),save.sheet.job,startMoney);
@@ -788,6 +802,12 @@ function appendMsg(kind, text, meta){
   const div = document.createElement("div");
   div.className = "msg " + kind;
   div.textContent = text;
+  if(meta?.timeLabel){
+    const elapsed=document.createElement("small");
+    elapsed.className="sceneTime";
+    elapsed.textContent=meta.timeLabel;
+    div.append(elapsed);
+  }
   if(meta && meta.usage && (meta.usage.input!=null || meta.usage.output!=null)){
     const u = document.createElement("span"); u.className="usage";
     u.textContent = `токены: вход ${meta.usage.input??"—"} · выход ${meta.usage.output??"—"}` + (meta.mood?` · настроение: ${meta.mood}`:"");
@@ -937,7 +957,7 @@ function apiMessages(save){
       msgs.push({role:"user", content});
     }
     else if(m.r==="s") msgs.push({role:"user", content:"[Событие в интерфейсе игры: " + m.t + "]"});
-    else msgs.push({role:"assistant", content: m.raw || m.t});
+    else msgs.push({role:"assistant", content: (m.raw || m.t)+(m.timeLabel?"\n["+m.timeLabel+"]":"")});
   }
   return msgs;
 }
@@ -957,7 +977,7 @@ function parseGM(text){
       const obj = JSON.parse(text.slice(start,end+1));
       if(obj && typeof obj.narration === "string" && obj.narration.trim()){
         const choices = Array.isArray(obj.choices) ? obj.choices.filter(x=>typeof x==="string"&&x.trim()).slice(0,4) : [];
-        return {narration:obj.narration.trim(), choices, mood: typeof obj.mood==="string"?obj.mood.trim():"", state:obj.state||null, shop:obj.shop||null, minigame:obj.minigame||null};
+        return {narration:obj.narration.trim(), choices, mood: typeof obj.mood==="string"?obj.mood.trim():"", state:obj.state||null, shop:obj.shop||null, minigame:obj.minigame||null, elapsedMinutes:obj.elapsedMinutes??obj.state?.elapsedMinutes};
       }
     }catch(e){ /* fallthrough to plain text */ }
   }
@@ -1116,6 +1136,10 @@ $("btnSettingsBack").addEventListener("click", ()=>{
 });
 
 function syncSettingsUI(){
+  $("setMechBills").checked=settings.mechBills;
+  $("setAiBills").value=settings.aiBills;
+  $("setMechBills").onchange=()=>$("setAiBills").disabled=!$("setMechBills").checked;
+  $("setMechBills").onchange();
   $("setMechTime").checked=settings.mechTime!==false;
   $("setSpeed").value=String(settings.secondsPerMinute);
   $("setSpeed").disabled=!$("setMechTime").checked;
@@ -1160,6 +1184,8 @@ function syncSettingsUI(){
   updateModelBadge();
 }
 function readSettingsUI(){
+  settings.mechBills=$("setMechBills").checked;
+  settings.aiBills=$("setAiBills").value;
   settings.mechTime=$("setMechTime").checked;
   settings.secondsPerMinute=Number($("setSpeed").value)||10;
   settings.sandbox=$("setSandbox").checked;
@@ -2401,6 +2427,7 @@ function playChess(){
 // ---------- init ----------
 initPanels();
 initCurrency();
+initCalendar();
 renderHome();
 if("serviceWorker" in navigator && location.protocol.startsWith("http")){
   navigator.serviceWorker.register("sw.js").catch(()=>{});

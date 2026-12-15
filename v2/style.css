@@ -75,7 +75,21 @@ input[type=text],input[type=password],input[type=number],input[type=url],select,
 .hpbar{height:8px;min-width:20px}
 #sheetHpText{color:#e4eade}
 #sheetGold{color:var(--accent);background:none;border:none;padding:3px 1px;font-weight:600;text-decoration:underline dotted;text-underline-offset:4px}
-#clock{grid-column:span 3;font-variant-numeric:tabular-nums;font-size:14px}
+#clock{grid-column:span 3;font-variant-numeric:tabular-nums;font-size:14px;text-align:left;border:0;background:none;color:var(--text);padding:5px 0;text-decoration:underline dotted var(--muted);text-underline-offset:4px}
+#startCalendar{color:var(--accent);width:100%}
+.calendarNav{display:grid;grid-template-columns:auto minmax(0,1.5fr) minmax(0,1fr) auto;align-items:end;gap:6px}
+.calendarNav label,.calendarNav .iconbtn{margin:0!important}
+.calendarNav .iconbtn{font-size:22px;min-height:46px}
+.calendarNav input,.calendarNav select{padding-inline:5px}
+.calendarDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin:18px 0}
+.calendarDays span{color:var(--muted);font-size:13px;padding-bottom:6px}
+.calendarDay{min-height:40px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font-size:15px}
+.calendarDay[aria-pressed=true]{background:var(--accent);color:var(--bg);font-weight:700}
+#dateTime{display:block;max-width:125px;border:1px solid var(--line);border-radius:9px;padding:9px 4px;font-size:16px;background:var(--bg);color:var(--text)}
+.sceneTime{color:var(--accent);margin-top:10px;font-size:13px}
+.accountHead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.accountHead b{color:var(--accent);font-weight:500}
+.orgDescription p{white-space:pre-wrap}
 #btnMenu{display:none}
 #sheetSurvival,#sheetSkills{font-size:13px;color:var(--muted);margin:8px auto;line-height:1.75}
 #sheetSkills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#0b1917;border-radius:10px;padding:10px;gap:6px}

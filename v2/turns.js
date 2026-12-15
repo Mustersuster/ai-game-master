@@ -38,7 +38,8 @@ function sendAction(rawText){
   const check=requiresRoll(s,raw)?rollCheck(s,text):null;
   $("inAction").value="";
   $("preview").textContent="";
-  return requestPlan(s,{text,check,minutes:predictTime(text)});
+  const minutes=actionDuration(s,text);
+  return requestPlan(s,{text,check,minutes});
 }
 function stageTurn(s,plan){
   const draft=plan.regen?restoreTurn(s):structuredClone(s);
@@ -55,8 +56,10 @@ function stageTurn(s,plan){
     if(check?.roll===1) draft.stats.fumbles++;
     delete draft.challenge;
     delete draft.shop;
-    passage(draft,plan.minutes);
-    progressThreat(draft,plan);
+    if(plan.minutes!=null){
+      passage(draft,plan.minutes);
+      progressThreat(draft,plan);
+    }
   }
   return draft;
 }
@@ -77,6 +80,8 @@ async function runPending(s){
   try{
     const draft=stageTurn(s,plan);
     const [system,...history]=apiMessages(draft);
+    const prior=draft.undo.state;
+    system.content+=timeInstruction(plan,clockLabel(prior.minutes,prior.calendar));
     if(plan.start) history.push({role:"user",content:plan.text});
     const fatal=draft.sheet.hp<=0;
     const {text,usage}=fatal ? {text:JSON.stringify({narration:"Сил больше не осталось. Путешествие прервалось.",mood:"danger"})} :
@@ -84,7 +89,25 @@ async function runPending(s){
         think.textContent=extractNarrationPreview(partial)||"Ведущий думает…";
       }});
     const parsed=parseGM(text);
+    if(!plan.start && plan.minutes==null){
+      const minutes=settings.mechTime?sceneMinutes(plan,parsed,draft):0;
+      draft.undo.plan.minutes=minutes;
+      // The narrator saw the pre-turn sheet. Preserve the automatic changes when it returns absolute values.
+      const {hp,gold}=draft.sheet;
+      passage(draft,minutes);
+      progressThreat(draft,draft.undo.plan);
+      const state=parsed.state;
+      if(typeof state?.gold==="number"){
+        state.gold+=displayAmount(draft.sheet.gold)-displayAmount(gold);
+      }
+      if(typeof state?.hp==="number"){
+        state.hp=draft.sheet.hp===0?0:state.hp+draft.sheet.hp-hp;
+      }
+    }
     const gm={r:"g",t:parsed.narration,c:parsed.choices,mood:parsed.mood,usage};
+    if(!plan.start && settings.mechTime){
+      gm.timeLabel="Прошло "+durationLabel(draft.minutes-prior.minutes)+" · "+clockLabel(draft.minutes,draft.calendar);
+    }
     draft.messages.push(gm);
     applyGMState(draft,parsed.state);
     planScene(draft,parsed);

@@ -6,15 +6,17 @@ function renderSheet(s){
   $("sheetHpBar").firstElementChild.style.width=100*sh.hp/sh.maxHp+"%";
   $("sheetHpBar").classList.toggle("low",sh.hp/sh.maxHp<=0.3);
   $("sheetGold").textContent=coins(sh.gold);
-  $("clock").textContent=settings.mechTime===false?"":clockLabel(s.minutes);
-  $("clock").title=settings.mechTime===false?"":dayPart(s.minutes);
+  $("clock").hidden=settings.mechTime===false;
+  $("clock").textContent=settings.mechTime===false?"":clockLabel(s.minutes,s.calendar);
+  $("clock").title=storyDate(s)+" · Открыть календарь";
   const status=[];
   if(settings.mechSatiety) status.push("Сытость "+sh.satiety);
   if(settings.mechThirst) status.push("Вода "+sh.thirst);
   if(settings.mechDrunk&&sh.drunk) status.push(drunkStageName(sh.drunk)+" "+sh.drunk);
   $("sheetSurvival").textContent=status.join(" · ");
   $("btnInvTab").textContent="Инвентарь · "+(sh.inventory.length+sh.gear.length);
-  $("btnFinance").textContent=s.offer?"Финансы · новое":s.accounts.length?"Финансы · "+s.accounts.length:"Финансы";
+  const offers=s.offer || settings.mechBills && settings.aiBills!=="off" && s.billOffers.length;
+  $("btnFinance").textContent=offers?"Финансы · новое":s.accounts.length?"Финансы · "+s.accounts.length:"Финансы";
   $("btnHero").textContent=s.growth?"Герой · улучшение":"Герой";
   $("sheetDetails").textContent=[s.char.role,s.location].filter(Boolean).join(" · ");
   $("sheetSkills").innerHTML=STAT_KEYS.map(key=>`<span>${STAT_SHORT[key]} <b>${Math.floor(sh.stats[key])}</b></span>`).join("");
@@ -91,6 +93,7 @@ function showHero(){
     recordEvent(s,"Герой отдохнул. HP "+s.sheet.hp);
     closeOverlay();
   },"btn");
+  makeButton(body,"Календарь · "+clockLabel(s.minutes,s.calendar),()=>openCalendar(s));
   body.insertAdjacentHTML("beforeend","<h3>Вдвоём на одном устройстве</h3>");
   if(s.partner){
     makeButton(body,"Передать ход · "+s.partner.char.name,()=>{
