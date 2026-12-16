@@ -93,9 +93,10 @@ async function runPending(s){
     const fatal=draft.sheet.hp<=0;
     const {text,usage}=fatal ? {text:JSON.stringify({narration:"Сил больше не осталось. Путешествие прервалось.",mood:"danger"})} :
       await callProvider({system:system.content,history,onDelta:partial=>{
-        think.textContent=extractNarrationPreview(partial)||"Ведущий думает…";
+        think.textContent=sceneText(extractNarrationPreview(partial))||"Ведущий думает…";
       }});
     const parsed=parseGM(text);
+    parsed.narration=sceneText(parsed.narration);
     if(!plan.start && plan.minutes==null){
       const minutes=settings.mechTime?sceneMinutes(plan,parsed,draft):0;
       draft.undo.plan.minutes=minutes;

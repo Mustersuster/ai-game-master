@@ -8,6 +8,7 @@ const narratorFields={
   }],
   style:["Стиль",{
     book:["Книжный","Пиши как в романе. Дай одну выразительную деталь через восприятие героя."],
+    classic:["Классический V1","Пиши живо и просто во втором лице («ты»), в настоящем времени. Разверни выбранное игроком действие в 2–3 связных абзаца (обычно 700–1100 знаков). Покажи естественные ощущения героя, бытовые детали, жесты и реакции окружающих. Вплетай прямую речь в «ёлочках» в абзацы. Сохраняй манеру речи каждого персонажа и учитывай, кто что мог видеть или слышать. Допускай спокойные концовки без обязательного вопроса и внезапного события. Не выбирай за героя новые поступки. Начинай сразу со сцены, без даты, дня недели и времени в начале, даже если в старых сообщениях они есть. Календарь учитывай про себя."],
     real:["Реалистичный","Точные бытовые детали, правдоподобные реакции, сдержанная проза."],
     film:["Кинематографичный","Показывай сцену через движение, звук и смену фокуса, без ремарок о камере."],
     casual:["Повседневный","Пиши просто, тепло, разговорно, без пафоса."]
@@ -65,10 +66,18 @@ function initNarrator(){
     field.append(select);
     $("narratorOptions").append(field);
   }
+  $("story-style").onchange=syncClassicStyle;
   $("btnMemory").onclick=openStoryMemory;
+}
+const classicFields=["length","person","dialogue","format"];
+function syncClassicStyle(){
+  const active=$("story-style").value==="classic";
+  $("classicHint").hidden=!active;
+  for(const key of classicFields) $("story-"+key).disabled=active;
 }
 function syncNarrator(){
   for(const key of Object.keys(narratorFields)) $("story-"+key).value=narratorValue(key);
+  syncClassicStyle();
 }
 function readNarrator(){
   settings.narrator={};
@@ -78,8 +87,10 @@ function choiceLimit(){
   return {auto:4,none:0,two:2,three:3,four:4}[narratorValue("choices")];
 }
 function narratorRules(){
+  const classic=narratorValue("style")==="classic";
   const instructions=[];
   for(const [key,[,options]] of Object.entries(narratorFields)){
+    if(classic&&classicFields.includes(key)) continue;
     if(key==="autonomy"&&(settings.npcInitiative===false||settings.mechNPC===false)) continue;
     if(key!=="choices") instructions.push(options[narratorValue(key)][1]);
   }
@@ -87,8 +98,8 @@ function narratorRules(){
   instructions.push(choiceLimit()
     ?"choices: "+count+" коротких разных действий с разными последствиями, без спойлеров."
     :"Верни choices:[] и оставь решение игроку без списка действий в тексте.");
+  if(!classic) instructions.push("Начни с последствия, без пересказа хода. Не придумывай решения, мысли и реплики героя. Не повторяй имя и финальный вопрос. Допускай тихие сцены. Учитывай время, погоду, место и свидетелей. У НПС свой голос по возрасту, опыту, профессии и характеру. Они могут ошибаться, перебивать, скрывать правду. Показывай мотивы поступками. Реплики с новой строки через тире.");
   return instructions.join(" ")+`
-Начни с последствия, без пересказа хода. Не придумывай решения, мысли и реплики героя. Не повторяй имя и финальный вопрос. Допускай тихие сцены. Учитывай время, погоду, место и свидетелей. У НПС свой голос по возрасту, опыту, профессии и характеру. Они могут ошибаться, перебивать, скрывать правду. Показывай мотивы поступками. Реплики с новой строки через тире.
 Новые устойчивые факты коротко в state.memory: поля hero, story, npc, finance, world — строки по необходимости. Общие тайны мира и скрытые планы в state.memory.secret={key,text}, обновляй по тому же key. При раскрытии укажи state.memory.reveal=key. До раскрытия давай лишь улики. В narration, choices и публичных полях только доступное герою.`;
 }
 
@@ -169,8 +180,16 @@ function sceneRecall(s,action,compact,lead=null){
   return (contacts?"\n"+contacts:"")+history;
 }
 
+// Old campaign notes can still explicitly request a timestamp. Strip only
+// a calendar header from new scenes, never edit the imported history.
+function sceneText(text){
+  if(narratorValue("style")!=="classic") return text;
+  const header=/^\s*(?:\*{2})?\[?(?:(?:понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)[,\s·—]+)?(?:\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+\d{4}(?:\s*г(?:ода|\.)?)?)?|\d{1,2}[./-]\d{1,2}[./-]\d{4})(?:[,\s·—|]+\d{1,2}:\d{2}(?:\s+(?:утра|дня|вечера|ночи))?)?\]?(?:\*{2})?(?:[.!]\s*|\s*[—·|]\s*|\s*\n\s*)/i;
+  return text.replace(header,"").trimStart()||text;
+}
+
 function displayScene(div,text){
-  const format=narratorValue("format");
+  const format=narratorValue("style")==="classic"?"plain":narratorValue("format");
   if(format==="plain") return;
   div.classList.add("story-"+format);
   div.replaceChildren();
