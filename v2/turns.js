@@ -114,11 +114,13 @@ async function runPending(s){
       gm.timeLabel="Прошло "+durationLabel(draft.minutes-prior.minutes)+" · "+clockLabel(draft.minutes,draft.calendar);
     }
     draft.messages.push(gm);
+    const intakeHp=draft.sheet.hp;
+    const portions=plan.start?[]:reserveIntake(draft,plan.text,parsed);
     applyGMState(draft,parsed.state);
-    if(!plan.start) applySceneIntake(draft,plan.text,parsed);
+    applySceneIntake(draft,portions,intakeHp);
     if(!plan.start) applyStress(draft,plan,parsed.state?.stress,prior.sheet.hp);
     planScene(draft,parsed);
-    if(draft.conflict?.hp===0) delete draft.conflict;
+    settleConflict(draft,prior.conflict,parsed);
     await maybeSummarize(draft);
     const latest=getSave(s.id);
     if(latest?.pending?.id!==plan.id || latest.revision!==s.revision) throw Error("Партия изменилась в другой вкладке. Открой её снова.");
@@ -162,6 +164,15 @@ function regenerate(){
   const s=curSave();
   if(s.undo && !s.pending && s.messages.length===s.undo.end) return requestPlan(s,{...s.undo.plan,regen:true});
 }
+function obstacleKind(text){
+  for(const sentence of unquotedScene(text).split(/[.!;\n]/)){
+    if(/[?]|(?:уже |был[аи]? |удалось |раньше |вчера |вспомина|рассказыва|обсужда|говорит|не нужно|не надо|обезвреж|открыта|разгадан)/.test(sentence)) continue;
+    if(/(?:нужно|предстоит|придется|попробуй|осталось|надо|требуется) (?:подобрать|ввести|разгадать|расшифровать|запомнить|повторить)|(?:замок|панель|дверь|терминал) (?:требует|просит) (?:код|пароль)|путь (?:преграждает|перекрывает) кодовый замок/.test(sentence)) return "sequence";
+    if(/(?:сработала|срабатывает) ловушка|(?:мост|пол|потолок) (?:рушится|обваливается|проваливается)|(?:успей|нужно|надо) (?:уклониться|отскочить|поймать)/.test(sentence)) return "reaction";
+    if(/(?:путь|проход|вход) (?:преграждает|перекрывает|перекрыт|завален)|(?:нужно|предстоит|придется|попробуй|надо) (?:разобрать завал|сдвинуть|поднять решетку|выбить дверь|отжать)/.test(sentence)) return "clicks";
+  }
+  return null;
+}
 function planScene(s,response){
   const shop=response.shop;
   const type=Object.hasOwn(SHOP_TYPES,shop?.type)?shop.type:shopSceneType(response.narration);
@@ -169,22 +180,27 @@ function planScene(s,response){
   if(!settings.miniGames || !s.sheet.hp) return;
   s.sinceMinigame++;
   const proposal=response.minigame;
-  const t=response.narration.toLowerCase();
-  const hint=/замок|шифр|код|рун|парол|lock|code|rune/.test(t)?"sequence":
-    /ловушк|рывок|успеть|пада|прыж|уклон|trap|fall|dodge/.test(t)?"reaction":
-    /ящик|двер|ворот|сундук|завал|door|gate|chest/.test(t)?"clicks":null;
-  if(s.sinceMinigame<3 || (!proposal && !(hint && Math.random()<0.5) && s.sinceMinigame<6)) return;
-  const kind=["clicks","reaction","sequence"].includes(proposal?.type)?proposal.type:hint||pickRnd(["sequence","reaction","clicks"]);
-  const task=clean(proposal?.task,120)||({sequence:"Запомни порядок сигналов и расшифруй подсказку",reaction:"Успей заметить опасность",clicks:"Разбери препятствие на пути"})[kind];
+  if(s.sinceMinigame<3||s.challenge) return;
+  const prompt=clean(proposal?.task,120);
+  const specified=prompt && ["clicks","reaction","sequence"].includes(proposal.type);
+  const hint=obstacleKind(response.narration);
+  if(!specified && (!hint || Math.random()>=0.5)) return;
+  const kind=specified?proposal.type:hint;
+  const task=prompt||({sequence:"Запомни порядок сигналов и расшифруй подсказку",reaction:"Успей заметить опасность",clicks:"Разбери препятствие на пути"})[kind];
   s.challenge={id:uid(),type:kind,task};
   s.sinceMinigame=0;
+}
+function trialPrize(){
+  return settings.miniRewards!==false?10:0;
 }
 function showChallenge(){
   const c=curSave().challenge;
   if(!c || !settings.miniGames) return;
   openOverlay("Испытание сцены");
   const body=$("ovBody");
-  body.innerHTML=`<h2>${esc(c.task)}</h2><p>Успех даст подсказку и снизит угрозу, промах повысит её.</p>`;
+  const prize=trialPrize();
+  const risk=curSave().threat?" Успех снижает угрозу на 1, промах повышает на 1.":" При промахе ведущий добавит осложнение.";
+  body.innerHTML=`<h2>${esc(c.task)}</h2><p>За успех — подсказка${prize?" и "+esc(coins(prize)):""}.${risk} Пропуск без последствий.</p>`;
   makeButton(body,"Сыграть",()=>openMiniGame(c),"btn warn");
   if(diceModeNow()!=="off") makeButton(body,"Бросить d20",()=>{
     const s=curSave(), check=rollCheck(s,c.task);
@@ -210,7 +226,7 @@ function finishChallenge(c,won,detail="",rolled=false){
       delete s.threat;
     }
   }
-  const prize=won && settings.miniRewards?10:0;
+  const prize=won?trialPrize():0;
   s.sheet.gold+=prize;
   s.stats.goldEarned+=prize;
   recordEvent(s,`${c.task} · ${won?"Успех. Ведущий, раскрой подсказку.":"Промах. Покажи осложнение."} ${detail}${prize?" +"+coins(prize):""}`);

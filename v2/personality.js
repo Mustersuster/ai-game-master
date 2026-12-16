@@ -141,9 +141,9 @@ function personalityRules(s){
 // Recognise unambiguous first-person actions and the infinitives used in choice buttons.
 // More complex motives, indirect speech and context are left to the narrator.
 const obviousChoices=[
-  [/^(обманываю|обмануть|лгу|вру|соврать|соврал|солгал)/,"truth","deceit"],
-  [/^(говорю правду|сказать правду|признаюсь во всем)/,"deceit","truth"],
-  [/^(раздаю|дарю|жертвую|пожертвовать|пожертвовал|отдаю бесплатно)(?!\s+(?:собой|жизнью|временем))/,"greed","generosity"],
+  [/^(?:обманываю|обмануть|обманул[аи]?|лгу|вру|соврать|солгать|соврал[аи]?|солгал[аи]?|(?:говорю|сказал[аи]?|сказать|рассказал[аи]?) (?:\S+ ){0,2}(?:неправду|ложь))(?=$|[^\p{L}])/u,"truth","deceit"],
+  [/^(?:(?:говорю|сказать|сказал[аи]?) (?:\S+ ){0,2}правду|признаюсь во всем)(?=$|[^\p{L}])/u,"deceit","truth"],
+  [/^(?:раздаю|раздать|раздал[аи]?|дарю|дарить|подарил[аи]?|подарить|жертвую|пожертвовать|пожертвовал[аи]?|отдаю|отдать|отдал[аи]?)\s+(?:[\p{L}\d-]+ ){0,6}(?:сбережени[яй]|накоплени[яй]|монет[уыа]?|золото|серебро|деньги|кошелек|зарплату|состояние|богатство|имущество|драгоценности|награду|хлеб|еду|припасы|одежду|кольцо|рубл(?:ь|я|ей)|доллар(?:а|ов)?|евро|милостыню|\d+\s*[₽$€🪙])(?=$|[^\p{L}])/u,"greed","generosity"],
   [/^(оставляю все себе|забираю все себе|присваиваю чужое)/,"generosity","greed"],
   [/^(отступаю|отступить|сбегаю|бегу от опасности)/,"courage","fear"],
   [/^(рискую собой|рискую жизнью|вызываюсь добровольцем на опасн)/,"fear","courage"],
@@ -167,11 +167,18 @@ const obviousChoices=[
   [/^(щажу поверженн|милую врага)/,"cruelty","kindness"]
 ];
 function actionWords(text){
-  return text.toLowerCase().replace(/ё/g,"е").trim().replace(/^!\s*/,"").replace(/^я\s+/,"");
+  return text.toLowerCase().replace(/ё/g,"е").trim().replace(/^!\s*/,"").replace(/^я\s+/,"").replace(/\s+/g," ");
+}
+function uncertainDecision(words){
+  return words.includes("?")||/^(?:не |если |хочу |собираюсь |планирую |думаю |спрашиваю |могу ли |вчера |(?:он|она|они) |[«"“])|(?:^| )(?:бы|если)(?: |$)/.test(words);
+}
+function figurativeGift(words){
+  return /^(?:дарю|подар\p{L}+|отда\p{L}+|жертвую|пожертв\p{L}+)\s+[^.,!]{0,45}(?:улыбк|улыба|надежд|внимани|сердце|любовь|собой|временем|жизнью|долг|сдачу|взамен|в обмен)/u.test(words);
 }
 function clearDecision(s,text){
-  if(!s.char.traits.length||text.includes("?")) return null;
+  if(!s.char.traits.length) return null;
   const words=actionWords(text);
+  if(uncertainDecision(words)||figurativeGift(words)) return null;
   for(const [pattern,against,aligned] of obviousChoices){
     if(!pattern.test(words)) continue;
     if(s.char.traits.includes(against)) return {kind:"against",trait:against};
@@ -181,6 +188,9 @@ function clearDecision(s,text){
 }
 // Only the committed turn mutates stress. The narrator describes an event, never sets the meter.
 function stressEvent(s,text,signal){
+  const t=actionWords(text);
+  if(["against","aligned"].includes(signal?.kind) && (uncertainDecision(t)||
+     (["greed","generosity"].includes(signal.trait)&&figurativeGift(t)))) return null;
   const decision=clearDecision(s,text);
   if(decision && (decision.kind!==signal?.kind||decision.trait!==signal?.trait)) signal=decision;
   const reason=clean(signal?.reason,100);
@@ -193,8 +203,7 @@ function stressEvent(s,text,signal){
   if(signal?.kind==="relief") return [-12,reason||"Облегчение"];
 
   // A few explicit decisions also work with narrators that omit optional JSON fields.
-  const t=actionWords(text);
-  if(/^(не |если |хочу |планирую |думаю |спрашиваю )/.test(t)||t.includes("?")) return null;
+  if(uncertainDecision(t)) return null;
   const hobby=s.char.hobby.toLowerCase().replace(/ё/g,"е");
   if((hobby&&(t===hobby||t.startsWith("занимаюсь "+hobby)))||/^занимаюсь любимым (делом|занятием)/.test(t))
     return [-12,"Любимое занятие"];

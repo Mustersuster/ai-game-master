@@ -23,7 +23,7 @@ function renderSheet(s){
   $("sheetSkills").innerHTML=STAT_KEYS.map(key=>`<span>${STAT_SHORT[key]} <b>${Math.floor(sh.stats[key])}</b></span>`).join("");
   const danger=s.conflict;
   const situation=[s.threat?`${s.threat.name} · ${s.threat.level}/4 · При 4 — ${s.threat.consequence}`:"",
-    danger?`${danger.name} · ${danger.hp} HP · ${danger.goal} · ${danger.danger}`:"",
+    danger?[danger.name,danger.hp==null?"":danger.hp+" HP",danger.goal,danger.danger].filter(Boolean).join(" · "):"",
     s.deadline&&settings.mechTime!==false?"Паром через "+(s.deadline-s.minutes)+" мин":""
   ].filter(Boolean);
   $("situation").textContent=situation.join(" / ");

@@ -290,7 +290,7 @@
       <button class="iconbtn" id="btnDiceManual" title="Честный бросок d20 (если кубик включён в настройках)">🎲 d20</button>
       <button class="iconbtn" id="btnMusicToggle" title="Музыка вкл/выкл">🎵 Музыка</button>
       <button class="iconbtn" id="btnBoardOpen" title="Шахматы, шашки, крестики-нолики">♟ Настольная игра</button>
-      <button class="iconbtn" id="btnMiniOpen" title="Мини-игра прямо сейчас">🎮 Мини-игра</button>
+      <button class="iconbtn" id="btnMiniOpen" title="Мини-игра без наград">🎮 Тренировка</button>
       <button class="iconbtn" id="btnInvTab" title="Инвентарь: все предметы">🎒 Инвентарь (0)</button>
       <button class="iconbtn" id="btnBook" title="Экспорт истории книгой (HTML/TXT)">📖 Книга</button>
       <button class="iconbtn" id="btnStats" title="Статистика партии">📊 Статистика</button>
@@ -398,15 +398,15 @@
       <label for="setDiceMode">Честный кубик d20 (бросок кодом, результат видит ведущий)</label>
       <select id="setDiceMode">
         <option value="always">Всегда — перед каждым действием</option>
-        <option value="important">Только в важных моментах (бой, опасность, проверка умения)</option>
+        <option value="important">Умные проверки · риск и сложные действия</option>
         <option value="off">Выключен</option>
       </select>
-      <p class="hint">В режиме «только важные моменты» обычные шаги («я иду в таверну», «зажечь факел») кубик не тратят. Чтобы бросить в любом месте, начни действие с «!» — например: «!Открываю подозрительную дверь».</p>
+      <p class="hint">«Умные проверки» пропускают обычные действия и беседы. Чтобы запросить бросок, начни действие с «!», например «!Осматриваю письмо».</p>
       <div class="checkrow"><input type="checkbox" id="setMusic" checked><label for="setMusic" style="margin:0">Генеративная музыка по настроению сцены (WebAudio, без файлов)</label></div>
       <label for="setMusicVol">Громкость музыки: <span id="musicVolVal">40</span>%</label>
       <input type="range" id="setMusicVol" min="0" max="100" value="40" style="width:100%">
-      <div class="checkrow"><input type="checkbox" id="setMiniGames" checked><label for="setMiniGames" style="margin:0">Случайные мини-игры во время приключения (клики, реакция, последовательность)</label></div>
-      <div class="checkrow"><input type="checkbox" id="setMiniRewards" checked><label for="setMiniRewards" style="margin:0">Награды за мини-игры · деньги и предметы</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMiniGames" checked><label for="setMiniGames" style="margin:0">Сюжетные испытания во время приключения</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMiniRewards" checked><label for="setMiniRewards" style="margin:0">Награды за сюжетные испытания и настольные игры</label></div>
       <p class="hint">Эти переключатели работают прямо во время игры: открой ⚙ из игры, поменяй, кнопка «← Назад» вернёт в приключение с новыми настройками. Кубик можно также бросить вручную кнопкой 🎲 на экране игры.</p>
     </div>
 
@@ -513,6 +513,7 @@
 <script src="finance.js"></script>
 <script src="bills.js"></script>
 <script src="personality.js"></script>
+<script src="intake.js"></script>
 <script src="world.js"></script>
 <script src="turns.js"></script>
 <script src="panels.js"></script>
@@ -542,11 +543,12 @@ let busy = false;
 function loadSettings(){
   const defaults = {provider:"openrouter", apiKey:"", model:"", customUrl:"",
     summarize:true, summThreshold:30, mechTime:true, secondsPerMinute:10, sandbox:false, mechBills:true, aiBills:"ask", mechStress:true,
-    diceEnabled:true, diceMode:"always", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true, mechSatiety:true, mechThirst:true, mechDrunk:true, mechTTS:true, mechBook:true, mechStats:true, mechCharGen:true, mechNPC:true, mechQuests:true, mechMap:true, mechFonts:true, mechSkills:true, fontName:"", startGoldMode:"normal", startGoldCustom:50,
+    diceEnabled:true, diceMode:"important", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true, mechSatiety:true, mechThirst:true, mechDrunk:true, mechTTS:true, mechBook:true, mechStats:true, mechCharGen:true, mechNPC:true, mechQuests:true, mechMap:true, mechFonts:true, mechSkills:true, fontName:"", startGoldMode:"normal", startGoldCustom:50,
     customPrompt:"", worldExtra:""};
   try{
     const s = Object.assign({}, defaults, JSON.parse(localStorage.getItem(SETTINGS_KEY) || localStorage.getItem("aigm_settings_v1") || "{}"));
-    if(!["always","important","off"].includes(s.diceMode)) s.diceMode = s.diceEnabled===false ? "off" : "always";
+    if(s.diceEnabled===false) s.diceMode="off";
+    if(!["always","important","off"].includes(s.diceMode)) s.diceMode="important";
     s.diceEnabled = s.diceMode !== "off";
     if(s.miniRewards === undefined) s.miniRewards = true;
     if(s.mechSatiety === undefined) s.mechSatiety = true;
@@ -898,12 +900,7 @@ $("inAction").addEventListener("keydown", e=>{
   if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); $("btnSend").click(); }
 });
 
-const IMPORTANT_STEMS = ["атак","удар","сраж","битв","бой","дракон","монстр","враг","противник","чудовищ","побег","убега","прыг","взлом","вскрыва","отмыч","красть","подкрад","пряч","спряч","убеди","уговори","обман","ловушк","опасн","упасть","спасти","защит","лечи","зель","заклина","стрел","выстрел","дуэл","схват","напад","убить","приконч","добить","ранить","выжив","карабк","удерж","плава","взрыв","отрав","пробить","проскольз","перелез","перепрыг","пропаст","обрыв","завал","поджог","шантаж","риск","скрытно","незаметно","кувырк","уворот","блокир","контратак","подж","дверь с замком","подозрительн","тайн","секретн проход","колодц","лестниц вниз","прыгаю","прыгнуть","бегу к","rush"];
-function isImportantAction(text){
-  const t = String(text||"").toLowerCase();
-  return IMPORTANT_STEMS.some(w => t.includes(w));
-}
-function diceModeNow(){ return ["always","important","off"].includes(settings.diceMode) ? settings.diceMode : (settings.diceEnabled===false ? "off" : "always"); }
+function diceModeNow(){ return ["always","important","off"].includes(settings.diceMode) ? settings.diceMode : (settings.diceEnabled===false ? "off" : "important"); }
 
 $("btnExportSave").addEventListener("click", ()=>{
   const save = getSave(currentSaveId); if(!save) return;
@@ -945,7 +942,7 @@ ${narratorRules()}
 - Необязательные поля (добавляй только когда уместно по сцене):
   "state":{"hp":число(новое HP после сцены),"gold":число(новое золото после сцены),"addItem":"предмет, который герой получил","removeItem":"предмет, который герой потратил/отдал","addGear":{"name":"название снаряжения с качеством, напр. Стальной меч","slot":"weapon|armor|accessory","bonus":число 1-7 — бонус к броскам d20},"statsDelta":{"str":0.3,"dex":0.2}},
   "shop":{"type":"grocery|weapon|magic|inn|market|smithy|tech|clothes|jewelry"} — ТОЛЬКО если герой СЕЙЧАС физически находится в магазине/у прилавка в текущей сцене и может покупать (укажи тип); НЕ указывай, если магазин/лавка/таверна лишь упомянуты, герой проходит мимо, идёт туда или уже ушёл,
-  "minigame":{"type":"clicks|reaction|sequence"} — иногда (не каждый ход), когда уместна маленькая интерактивная задача для игрока.`;
+  "minigame":{"type":"clicks|reaction|sequence","task":"конкретное препятствие"} — только для нового испытания, если мини-игры включены.`;
   if(settings.mechQuests!==false) sys += '\n- Если игрок принимает задание, добавь в state: "addQuest":{"title":"...","goal":"...","reward":"..."}. Когда задание выполнено/провалено — "updateQuest":{"title":"...","status":"done"} (статусы: active/done/failed).';
   if(settings.mechNPC!==false) sys += '\n- Если появляется важный персонаж или отношения меняются, укажи в state: "npc":{"name":"...","role":"...","attitude":"friend|enemy|neutral","note":"..."} (можно массив "npcs":[...]).';
   if(settings.mechMap!==false && save.char.mapId==="routes") sys+="\n- При смене места укажи вымышленную локацию state.place, время пути travelMinutes в минутах и риск risk.";
@@ -1392,23 +1389,6 @@ function drunkStageName(d){
   if(d >= 1) return "навеселе";
   return "трезв";
 }
-function consumableFor(name){
-  const n = String(name || "").toLowerCase();
-  if(/джинс/.test(n)) return null;
-  if(/зелье лечения|стимулятор/.test(n)) return {kind:"heal",icon:"✚",hp:8};
-  if(/(эль|эля|элю|элем|пиво|пива|вино|вина|водка|водки|бренди|ром|виски|текил|джин)/.test(n)) return {kind:"alcohol", icon:"🍺", sat:2, thirst:10, drunk:25, hp:0};
-  if(/молоко/.test(n)) return {kind:"drink", icon:"🥤", sat:10, thirst:25, drunk:0, hp:0};
-  if(/(вода|квас|сок)/.test(n)) return {kind:"drink", icon:"🥤", sat:0, thirst:30, drunk:0, hp:0};
-  if(/хлеб/.test(n)) return {kind:"food", icon:"🍞", sat:15, hp:1, thirst:0, drunk:0};
-  if(/сыр/.test(n)) return {kind:"food", icon:"🍞", sat:12, hp:1, thirst:0, drunk:0};
-  if(/яблок/.test(n)) return {kind:"food", icon:"🍞", sat:8, hp:1, thirst:0, drunk:0};
-  if(/(мяс|вялен)/.test(n)) return {kind:"food", icon:"🍞", sat:30, hp:3, thirst:0, drunk:0};
-  if(/яйц/.test(n)) return {kind:"food", icon:"🍞", sat:10, hp:1, thirst:0, drunk:0};
-  if(/ужин/.test(n)) return {kind:"food", icon:"🍞", sat:45, hp:4, thirst:0, drunk:0};
-  if(/(мёд|мед)/.test(n)) return {kind:"food", icon:"🍞", sat:8, hp:1, thirst:0, drunk:0};
-  if(/(еда|суп|каша|пирог|колбас|окорок|рыб|творог|сметана|масло|сухпаёк|бутерброд|пирожок|лепешк|орех|сухар)/.test(n)) return {kind:"food", icon:"🍞", sat:12, hp:1, thirst:0, drunk:0};
-  return null;
-}
 function applySurvivalDecay(save){
   const sh = ensureSheet(save);
   const hpBeforeDecay2 = sh.hp;
@@ -1434,20 +1414,9 @@ function useConsumable(name){
   const c = consumableFor(name);
   if(!c) return;
   sh.inventory.splice(idx, 1);
-  const parts = replenishNeeds(sh,c.sat,c.thirst);
-  if(c.hp && (c.kind==="heal"||settings.mechSatiety !== false)){
-    const before = sh.hp; sh.hp = Math.min(sh.maxHp, sh.hp + c.hp);
-    if(sh.hp > before) parts.push(`HP +${sh.hp - before}`);
-  }
-  if(c.drunk && settings.mechDrunk !== false){
-    sh.drunk = Math.min(100, sh.drunk + c.drunk); parts.push(`опьянение +${c.drunk}`);
-  }
-  const death = settings.mechDrunk !== false && sh.drunk >= 100;
-  if(death) sh.hp = 0;
-  if(death && hpBeforeUse > 0){ ensureSheet(s); s.stats.deaths = (s.stats.deaths||0) + 1; }
-  let note = `${c.icon} Использовано: ${name}.` + (parts.length ? ` ${parts.join(", ")}.` : "");
-  if(death) note += " ☠ Герой умер от алкогольного отравления!";
-  else if(c.drunk && settings.mechDrunk !== false) note += ` Стадия: ${drunkStageName(sh.drunk)}.`;
+  const parts = consumeEffects(sh,c);
+  noteDeathIf(s,hpBeforeUse);
+  const note = `${c.icon} Использовано: ${name}.` + (parts.length ? ` ${parts.join(", ")}.` : "");
   putSave(s);
   saveSysNote(note);
 }
@@ -1493,17 +1462,18 @@ function applyGMState(save, st){
   if(!st || typeof st!=="object") return;
   const sh = ensureSheet(save);
   const oldHp = sh.hp, oldGold = sh.gold;
+  const q=settings.mechQuests!==false && st.updateQuest && save.quests.find(q=>q.id===st.updateQuest.id||sameName(q.title,st.updateQuest.title));
+  const completed=q && st.updateQuest.status==="done";
   if(typeof st.hp==="number" && isFinite(st.hp)) sh.hp = Math.max(0, Math.min(sh.maxHp, Math.round(st.hp)));
   if(typeof st.gold==="number" && Number.isSafeInteger(Math.floor(st.gold))){
     const newGold=fromDisplay(st.gold,oldGold);
-    const q=save.quests.find(q=>q.id===st.updateQuest?.id||sameName(q.title,st.updateQuest?.title));
-    const includesPrize=settings.mechQuests && q && st.updateQuest.status==="done" && Math.abs(newGold-oldGold-questGold(q))<0.000001;
+    const includesPrize=completed && Math.abs(newGold-oldGold-questGold(q))<0.000001;
     if(!includesPrize){
       save.stats.goldEarned+=Math.max(0,newGold-oldGold);
       sh.gold=newGold;
     }
   }
-  if(typeof st.addItem==="string" && st.addItem.trim()) sh.inventory.push(st.addItem.trim().slice(0,60));
+  if(typeof st.addItem==="string" && st.addItem.trim() && !(completed && q.rewardItem && sameName(q.rewardItem,st.addItem))) sh.inventory.push(st.addItem.trim().slice(0,60));
   if(typeof st.removeItem==="string" && st.removeItem.trim()){
     const i = sh.inventory.indexOf(st.removeItem.trim());
     if(i>=0) sh.inventory.splice(i,1);
@@ -1546,14 +1516,6 @@ function gearBonusForName(name){
 function sheetBonuses(save){
   const g=worn(save);
   return {weapon:g.weapon?.bonus||0,armor:g.armor?.bonus||0,luck:g.accessory?.bonus||0};
-}
-const ATTACK_STEMS = ["attack","strike","fight","shoot","атак","удар","сраж","битв","бой","стрел","выстрел","напад","убить","приконч","добить","дуэл","схват","контратак","ранить","всади","руб","колющ","машу меч","машу клинком","атакую","бью"];
-const DEFENSE_STEMS = ["defend","dodge","escape","flee","защит","уворот","блокир","убега","побег","пряч","спряч","выжив","прикры","отступа","отхожу","бегу от","скрытно","незаметно"];
-function actionKindOf(text){
-  const t = String(text||"").toLowerCase();
-  if(ATTACK_STEMS.some(w=>t.includes(w))) return "attack";
-  if(DEFENSE_STEMS.some(w=>t.includes(w))) return "defense";
-  return "skill";
 }
 const STAT_KEYS = ["str","con","dex","int","wis","cha"];
 const STAT_NAMES = {str:"Сила",con:"Телосложение",dex:"Ловкость",int:"Интеллект",wis:"Мудрость",cha:"Харизма"};
@@ -1820,7 +1782,7 @@ $("btnMap").addEventListener("click", ()=>{ if(busy) return; openMapPanel(); });
 $("btnInvTab").addEventListener("click", ()=>{ if(busy) return; openInventory(); });
 $("btnDiceManual").addEventListener("click", ()=>{
   const save = curSave(); if(!save || busy) return;
-  if(diceModeNow() === "off"){ appendSys("Кубик выключен (режим в ⚙). Поставь режим «Всегда» или «Только важные моменты», если нужен бросок."); return; }
+  if(diceModeNow() === "off"){ appendSys("Кубик выключен (режим в ⚙). Поставь режим «Всегда» или «Умные проверки», если нужен бросок."); return; }
   const n = rollD20();
   ensureSheet(save); if(n===20) save.stats.crits++; if(n===1) save.stats.fumbles++; putSave(save);
   saveSysNote(`🎲 Бросок d20 вручную: ${n} из 20` + (n===20 ? " — крит! 💥" : n===1 ? " — провал! ☠" : ""));
@@ -1933,7 +1895,7 @@ if(volEl) volEl.addEventListener("input", e=>{
 const diceSel = $("setDiceMode");
 if(diceSel) diceSel.addEventListener("change", e=>{
   settings.diceMode = e.target.value; settings.diceEnabled = settings.diceMode !== "off"; persistSettings();
-  const labels = {always:"перед каждым действием", important:"только в важных моментах (бой, опасность, проверки); «!» в начале действия — принудительный бросок", off:"выключен — бросков не будет"};
+  const labels = {always:"перед каждым действием", important:"умные проверки · «!» в начале действия для ручного броска", off:"выключен — бросков не будет"};
   appendSys(`🎲 Кубик d20: ${labels[settings.diceMode] || settings.diceMode}.`);
 });
 [["setMechSatiety","mechSatiety","🍞 Сытость"],["setMechThirst","mechThirst","💧 Жажда"],["setMechDrunk","mechDrunk","🍺 Алкоголь"],["setMechTTS","mechTTS","🔊 Озвучка ведущего"],["setMechBook","mechBook","📖 Экспорт книги"],["setMechStats","mechStats","📊 Статистика"],["setMechCharGen","mechCharGen","🎲 Генератор героя"],["setMechNPC","mechNPC","👥 NPC"],["setMechQuests","mechQuests","📜 Квесты"],["setMechMap","mechMap","🗺 Карта"],["setMechFonts","mechFonts","🔤 Шрифты"],["setMechSkills","mechSkills","📈 Навыки"]].forEach(([id,key,label])=>{
@@ -2018,6 +1980,23 @@ function openMiniGame(preset){
   else if(kind==="reaction") miniReaction(preset);
   else miniSequence(preset);
 }
+function openTrial(title,scene){
+  openOverlay((scene?"Испытание":"Тренировка")+" · "+title);
+  const hint=document.createElement("p");
+  hint.className="muted";
+  hint.textContent=scene?scene.task:"Тренировка не влияет на историю, деньги и предметы.";
+  $("ovBody").appendChild(hint);
+}
+function practiceResult(message){
+  stopBoardLoops();
+  const body=$("ovBody");
+  body.replaceChildren();
+  const result=document.createElement("p");
+  result.textContent=message;
+  body.appendChild(result);
+  makeButton(body,"Ещё раз",()=>openMiniGame());
+  makeButton(body,"Готово",closeOverlay);
+}
 function miniClicks(scene){
   const tasks = [
     {target:"☂️", label:"Зонтик", clicks:3},
@@ -2026,10 +2005,10 @@ function miniClicks(scene){
     {target:"🎁", label:"Ящик", clicks:5},
     {target:"🪟", label:"Окно", clicks:3}
   ];
-  const task = scene?{label:"препятствие",target:scene.task,clicks:5}:tasks[Math.floor(Math.random()*tasks.length)];
-  openOverlay("🎮 Мини-игра: открой!");
+  const task = scene?{label:"препятствие",target:"✋",clicks:5}:tasks[Math.floor(Math.random()*tasks.length)];
+  openTrial("Действие",scene);
   const body = $("ovBody");
-  const p = document.createElement("p"); p.textContent = `Нажми на ${task.label.toLowerCase()} ${task.clicks} раза подряд:`; body.appendChild(p);
+  const p = document.createElement("p"); p.textContent = `Нажми на ${task.label.toLowerCase()} ${task.clicks} ${task.clicks===5?"раз":"раза"} подряд.`; body.appendChild(p);
   const b = document.createElement("button"); b.type = "button"; b.className = "bigclick"; b.textContent = task.target;
   const prog = document.createElement("p"); prog.className = "muted"; prog.textContent = `Нажато: 0/${task.clicks}`;
   let n = 0;
@@ -2037,21 +2016,15 @@ function miniClicks(scene){
     n++; prog.textContent = `Нажато: ${n}/${task.clicks}`;
     if(n>=task.clicks){
       if(scene) return finishChallenge(scene,true);
-      if(settings.miniRewards !== false){
-        addGold(15); addItem(task.label);
-        saveSysNote(`🎮 Мини-игра (${task.label}): кликами открыто! Награда: +15 золота и предмет «${task.label}» в инвентарь.`);
-      } else {
-        saveSysNote(`🎮 Мини-игра (${task.label}): кликами открыто! Награды за мини-игры выключены в настройках — денег и предметов нет.`);
-      }
-      closeOverlay();
+      practiceResult("Готово! Все нажатия засчитаны.");
     }
   });
   body.appendChild(b); body.appendChild(prog);
 }
 function miniReaction(scene){
-  openOverlay("🎮 Мини-игра: реакция");
+  openTrial("Реакция",scene);
   const body = $("ovBody");
-  const p = document.createElement("p"); p.textContent = "Дождись, пока цель станет зелёной, и кликни как можно быстрее!"; body.appendChild(p);
+  const p = document.createElement("p"); p.textContent = scene?"Дождись зелёного сигнала и нажми за 800 мс. Раннее нажатие считается промахом.":"Дождись зелёного сигнала и нажми как можно быстрее!"; body.appendChild(p);
   const t = document.createElement("button"); t.type = "button"; t.className = "reacttarget"; t.textContent = "Жди…";
   let state = "wait", t0 = 0, timer = null;
   function schedule(){
@@ -2065,17 +2038,13 @@ function miniReaction(scene){
     if(state==="go"){
       const ms = Math.round(performance.now() - t0);
       if(scene) return finishChallenge(scene,ms<=800,ms+" мс");
-      const rewardsOff = settings.miniRewards === false;
-      if(ms<350){ if(rewardsOff){ saveSysNote(`🎮 Мини-игра (реакция ${ms} мс — отлично!): награды за мини-игры выключены в настройках.`); } else { addGold(30); addItem("Удачный талисман"); saveSysNote(`🎮 Мини-игра (реакция ${ms} мс — отлично!): +30 золота и «Удачный талисман».`); } }
-      else if(ms<650){ if(rewardsOff){ saveSysNote(`🎮 Мини-игра (реакция ${ms} мс): награды за мини-игры выключены в настройках.`); } else { addGold(10); saveSysNote(`🎮 Мини-игра (реакция ${ms} мс): +10 золота.`); } }
-      else { if(rewardsOff){ saveSysNote(`🎮 Мини-игра (реакция ${ms} мс): награды за мини-игры выключены в настройках.`); } else { addGold(5); saveSysNote(`🎮 Мини-игра (реакция ${ms} мс — маловато): утешительный приз +5 золота.`); } }
-      closeOverlay();
+      practiceResult("Время реакции · "+ms+" мс");
     }
   });
   body.appendChild(t); schedule();
 }
 function miniSequence(scene){
-  openOverlay("🎮 Мини-игра: повтори последовательность");
+  openTrial("Память",scene);
   const body = $("ovBody");
   const p = document.createElement("p"); p.textContent = "Запомни порядок вспышек и повтори его кликами."; body.appendChild(p);
   const wrap = document.createElement("div"); wrap.className = "seqbtns";
@@ -2098,19 +2067,12 @@ function miniSequence(scene){
     flash(i);
     if(i!==seq[idx]){
       if(scene) return finishChallenge(scene,false);
-      saveSysNote("🎮 Мини-игра (последовательность): неверная кнопка. Попытка не засчитана.");
-      closeOverlay(); return;
+      return practiceResult("Порядок нарушен. Верных сигналов · "+idx+" из "+seq.length);
     }
     idx++; prog.textContent = `Твой ход: ${idx}/${seq.length}`;
     if(idx>=seq.length){
       if(scene) return finishChallenge(scene,true);
-      if(settings.miniRewards !== false){
-        addGold(20); addItem("Памятный амулет");
-        saveSysNote("🎮 Мини-игра (последовательность): точное повторение! +20 золота и «Памятный амулет».");
-      } else {
-        saveSysNote("🎮 Мини-игра (последовательность): точное повторение! Награды за мини-игры выключены в настройках.");
-      }
-      closeOverlay();
+      practiceResult("Все сигналы повторены верно!");
     }
   }
   seq.forEach((v,k)=>{ timers.push(setTimeout(()=>flash(v), 550*(k+1))); });
@@ -2119,15 +2081,30 @@ function miniSequence(scene){
 
 // ---------- настолки: меню и крестики-нолики ----------
 $("btnBoardOpen").addEventListener("click", ()=>{ if(!busy && curSave()) openBoardMenu(); });
-let boardMode="normal";
+let boardMode="practice";
 function openBoardMenu(){
   openOverlay("Настольные игры");
   const body=$("ovBody");
-  body.innerHTML='<label>Режим<select id="boardMode"><option value="practice">Свободная игра · без наград</option><option value="easy">Новичок · половина награды</option><option value="normal">Мастер · полная награда</option><option value="stake">Матч за информацию · ставка '+coins(5)+'</option></select></label>';
-  for(const [label,game] of [["Крестики-нолики · "+coins(10),playTTT],["Шашки · "+coins(25),playCheckers],["Шахматы · "+coins(30),playChess]]){
+  const paid=settings.miniRewards!==false;
+  body.innerHTML='<label>Режим<select id="boardMode"><option value="practice">Свободная игра · без наград</option><option value="easy">Новичок</option><option value="normal">Мастер</option>'+
+    (paid?'<option value="stake">Матч за информацию · ставка '+coins(5)+'</option>':'')+'</select></label>';
+  const hint=document.createElement("p");
+  hint.className="muted";
+  hint.textContent=paid?"У новичка награда вдвое меньше. При ничьей ставка возвращается.":"Награды и ставки отключены в настройках.";
+  body.appendChild(hint);
+  const games=[["Крестики-нолики",playTTT,10],["Шашки",playCheckers,25],["Шахматы",playChess,30]];
+  const refresh=()=>{
+    const mode=$("boardMode").value;
+    body.querySelectorAll("button").forEach((button,i)=>{
+      const [name,,reward]=games[i];
+      button.textContent=name+(!paid||mode==="practice"?"":" · "+coins(mode==="easy"?Math.floor(reward/2):reward));
+    });
+  };
+  $("boardMode").onchange=refresh;
+  for(const [label,game] of games){
     makeButton(body,label,()=>{
       boardMode=$("boardMode").value;
-      if(boardMode==="stake"){
+      if(boardMode==="stake"&&paid){
         const s=curSave();
         if(s.sheet.gold<5) return alert("Недостаточно средств.");
         s.sheet.gold-=5;
@@ -2139,11 +2116,12 @@ function openBoardMenu(){
 }
 function boardResult(txt,reward=0){
   const s=curSave();
-  const prize=boardMode==="practice"?0:boardMode==="easy"?Math.floor(reward/2):reward;
-  s.sheet.gold+=prize;
+  const prize=settings.miniRewards===false||boardMode==="practice"?0:boardMode==="easy"?Math.floor(reward/2):reward;
+  const refund=boardMode==="stake" && /ничья/i.test(txt)?5:0;
+  s.sheet.gold+=prize+refund;
   s.stats.goldEarned+=prize;
-  const clue=boardMode==="stake" && reward?" Соперник обещал открыть улику.":"";
-  recordEvent(s,txt.replace(/\+\d+.*/,"")+(prize?" +"+coins(prize):"")+clue);
+  const clue=boardMode==="stake" && prize?" Соперник обещал открыть улику.":"";
+  recordEvent(s,txt.replace(/\+\d+.*/,"").trim()+(prize?" +"+coins(prize):"")+clue+(refund?" Ставка возвращена.":""));
   closeOverlay();
 }
 function noviceMove(){return boardMode!=="normal" && Math.random()<0.45;}
@@ -2185,7 +2163,7 @@ function playTTT(){
         if(cells[i] || win(cells,"X") || win(cells,"O") || cells.every(x=>x)) return;
         cells[i] = "X";
         if(win(cells,"X")){ draw(); boardResult("♟ Крестики-нолики: ты выиграл!",10); return; }
-        if(cells.every(x=>x)){ draw(); boardResult("♟ Крестики-нолики: ничья. Золото не начислено."); return; }
+        if(cells.every(x=>x)){ draw(); boardResult("♟ Крестики-нолики: ничья."); return; }
         aiMove(); draw();
         if(win(cells,"O")) boardResult("♟ Крестики-нолики: выиграл компьютер. В следующий раз повезёт.");
         else if(cells.every(x=>x)) boardResult("♟ Крестики-нолики: ничья.");

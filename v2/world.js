@@ -81,54 +81,6 @@ function replenishNeeds(sheet,food,water){
   if(settings.mechThirst!==false) restore("thirst","вода",water);
   return changes;
 }
-function intakeRules(){
-  if(!settings.mechSatiety&&!settings.mechThirst) return "";
-  return `
-Если действующий герой ел или пил на этом ходу, укажи state.intake. Пример для завтрака с водой: {"food":"meal","drink":true}. Для перекуса food="snack". Отмечай только состоявшиеся действия. Если еда или питьё сорвались, явно верни food=false или drink=false соответственно. Покупка, планы, чужие действия и уже учтённые события инвентаря не считаются. Шкалы восстанавливает игра.`;
-}
-// Fallback for narrators that omit structured state. Match actions of the player,
-// not menu options, NPC dialogue or mentions of supplies.
-function describedIntake(text,narrator){
-  let food=0, water=0;
-  const clauses=text.toLowerCase().replace(/ё/g,"е").replace(/«[^»]*»|"[^"]*"/g,"")
-    .split(/[.!;,\n]+|\s+(?:и|затем|потом|после чего|а также)\s+/);
-  let hero=!narrator;
-  for(const clause of clauses){
-    const words=clause.trim();
-    if(!words) continue;
-    if(/^(?:ты|вы)\s/.test(words)||(!narrator&&/^(?:я|мы)\s/.test(words))) hero=true;
-    if(!hero||words.includes("?")) continue;
-    const action=words.replace(/^(?:ты|вы|я|мы)\s+/,"").replace(/^(?:сначала|потом|затем|наконец|немного|быстро|спокойно|на завтрак|на обед|на ужин)\s+/,"");
-    if(/^(?:позавтрака|завтрака|пообеда|обеда|поужина|ужина)(?:л[аи]?|ю|ем|ешь|ете|ть|й)(?:\s|$)/.test(action)){
-      food=35;
-    }else if(/^(?:ем|ешь|едим|едите|ел[аи]?|поел[аи]?|съел[аи]?|съедаю|съесть|поесть|перекусил[аи]?|перекусить|перекусываю|кушаю|покушал[аи]?)(?:\s|$)/.test(action)){
-      const item=consumableFor(action);
-      const gain=action.startsWith("перекус")?12:item?.kind==="food"?item.sat:30;
-      food=Math.max(food,gain);
-    }else if(/^(?:пью|пьешь|пьем|пьете|пил[аи]?|выпил[аи]?|попил[аи]?|выпиваю|выпиваешь|выпить|попить|запиваю|запил[аи]?|напился|напилась|утоляю жажду|делаю глоток)(?:\s|$)/.test(action)){
-      if(!/(?:зель|лекарств|таблет|яд(?:\s|$))/.test(action)) water=30;
-    }else if(narrator||!/^(?:иду|захожу|сажусь|сел|села|беру|заказываю|покупаю|купил[аи]?|открываю|готовлю|приготовил[аи]?|достаю)\s/.test(action)){
-      hero=false;
-    }
-  }
-  return {food,water};
-}
-function applySceneIntake(s,text,scene){
-  if(!settings.mechSatiety&&!settings.mechThirst) return;
-  const reported=scene.state?.intake;
-  const player=describedIntake(text,false);
-  const outcome=describedIntake(scene.narration,true);
-  let food=player.food||outcome.food;
-  let water=player.water||outcome.water;
-  if(reported?.food==="meal") food=35;
-  if(reported?.food==="snack") food=12;
-  if(reported?.drink===true) water=30;
-  const failed=scene.narration.toLowerCase().replace(/не (?:смог[лаи]*|успел[аи]?|получилось|удалось)\s+/g,"не ");
-  if(reported?.food===false||/не (?:поел|съел|поесть|съесть|позавтрака|пообеда|поужина)/.test(failed)) food=0;
-  if(reported?.drink===false||/не (?:выпил|попил|выпить|попить|напиться|напился|напилась)/.test(failed)) water=0;
-  const gains=replenishNeeds(s.sheet,food,water);
-  if(gains.length) s.messages.push({r:"s",t:s.char.name+" · "+gains.join(", ")});
-}
 function timeTick(){
   const active = $("screen-game").classList.contains("active") && !document.hidden &&
     !busy && settings.mechTime!==false && $("overlay").classList.contains("hidden") &&
@@ -156,17 +108,41 @@ function roleSkill(role){
   if(/страж|защит|охран/.test(text)) return "con";
   return "wis";
 }
+// Look for an attempted action. A risk mentioned in dialogue is not a check.
+function riskyMove(text){
+  const words=actionWords(unquotedScene(text).replace(/^!\s*/,""));
+  if(uncertainDecision(words)) return null;
+  for(let action of words.split(/[.!;]\s*|,?\s+(?:и|затем|потом)\s+/)){
+    action=action.replace(/^(?:я |мы )?(?:(?:пытаюсь|пробую|решаю|быстро|осторожно|ловко|тихо|молча|изо всех сил) )*/,"").trim();
+    if(/^(?:лгу|вру|солг|совр|обман|убежда|убед|уговор|уговар|торгуюсь|торговаться|договарива|договори|запуг|шантажир|блефу|подкуп|переубежд|persuad|deceive|bluff)|^(?:говорю|сказал[аи]?|сказать) (?:\S+ ){0,2}(?:ложь|неправду)/.test(action)) return "cha";
+    if(/^(?:взлом|взламыв).*(?:компьютер|систем|терминал|сервер)/.test(action)) return "int";
+    if(/^(?:взлом|взламыв|вскры[тв].*(?:замок|сейф|двер)|отпереть|отмыч|крадусь|краст[ьу]|украсть|ворую|пряч|спряч|проскольз|подкрад|перелез|прыг|перепрыг|уклон|сбега|убега|бегу от|уворач|отступа|незаметно|скрытно|steal|dodge|escape|sneak|jump|lockpick)/.test(action)) return "dex";
+    if(/^(?:чиню|почин|ремонтир|расшифр|разгад|разгадыв|колдую|наложить заклин|произношу заклин|обезвреж|repair|hack|cast )/.test(action)) return "int";
+    if(/^(?:карабк|взбира|переплы|удерживаю|держу оборону|блокир|защища|защитить|прикрыв|climb|defend)/.test(action)) return "con";
+    if(/^(?:выламыв|выбиваю дверь|проламыв|ломаю|сдвигаю (?:глыбу|валун|завал)|прорываюсь|борюсь)/.test(action)) return "str";
+    if(/^(?:проверяю|проверить|ищу|осматриваю|осмотреть|пытаюсь понять).*(?:ловуш|засад|улик|тайник|лжет|врет|честн|след[ыа]? |секретн|скрыт)|^(?:спасаю|спасти|лечу ранен|лечить ранен|останавливаю кровотеч)/.test(action)) return "wis";
+    if(/^(?:откры|пройти|иду|шагаю|бегу|лезу|спускаюсь|перехожу|пробираюсь).*(?:опасн|подозрительн|заперт|ловушк|пропаст|обрыв|ущель|по льду|под огнем)/.test(action)) return "dex";
+    if(actionKindOf(action)==="attack") return /^(?:стрел|выстрел|метаю|shoot)/.test(action)?"dex":"str";
+  }
+  return null;
+}
+function actionKindOf(text){
+  const t=actionWords(text).replace(/^(?:(?:пытаюсь|пробую|быстро|ловко|молча) )+/,"");
+  if(/^(?:атаку|атакова|напада|напасть|ударю|ударить|ударя|сража|вступаю в бой|стреля|выстрел|метаю|убить|приконч|добить|контратак|ранить|бью|руба|рублю|attack|strike|fight|shoot)/.test(t)) return "attack";
+  if(/^(?:защи|уклон|уворач|блокир|убега|сбега|пряч|спряч|прикры|отступа|бегу от|скрытно|незаметно|defend|dodge|escape|flee)/.test(t)) return "defense";
+  return "skill";
+}
 function skillFor(text){
-  const t=text.toLowerCase();
-  if(/взлом|отмыч|уклон|ловк|крад|проскольз|прыг|пряч|бегу от|скрыт|незамет|убег|отступ|dodge|sneak|lockpick/.test(t)) return "dex";
-  if(/уговор|убед|торг|прода|куп|прош|обман|договор|переговор|поговор|обая|persuad|trade|talk/.test(t)) return "cha";
+  const t=actionWords(text);
+  const risk=riskyMove(t);
+  if(risk) return risk;
+  if(/^(?:прошу|просить|поговор|говорю|заговар|спрашиваю|прода|покуп|обая|trade|talk)/.test(t)) return "cha";
   if(/заклин|книг|чита|учусь|знан|изуч|исслед|разгад|загад|расшифр|язык|документ|текст|ремонт|почин|magic|repair|hack/.test(t)) return "int";
-  if(/подним|тащ|бег|выносл|терп|выжив|защит|блокир|endure|defend/.test(t)) return "con";
-  if(/стрел|кинжал|мета|shoot/.test(t)) return "dex";
-  if(actionKindOf(t)==="attack" || /вскры|толк|лома|борьб/.test(t)) return "str";
+  if(/^(?:подним|тащ|бег|выносл|терп|выжив|защит|блокир|endure|defend)/.test(t)) return "con";
   return "wis";
 }
 function itemGear(name){
+  if(consumableFor(name)) return null;
   if(/стрелы|репчат|зелёный лук|луковиц|лук[- ]порей|джинс.*напиток|услуга|заточить/i.test(name)) return null;
   return gearBonusForName(name);
 }
@@ -225,8 +201,8 @@ function rollText(c){
   return `d20 · ${STAT_NAMES[c.key]} · ${c.roll} ${c.bonus<0?"−":"+"} ${Math.abs(c.bonus)} = ${c.total} / ${c.dc} · ${c.outcome}${c.sources?" ("+c.sources+")":""}`;
 }
 function requiresRoll(s,text){
-  return diceModeNow()!=="off" && (diceModeNow()==="always" || text.startsWith("!") ||
-    isImportantAction(text) || /атак|убед|уговор|крадусь|переплы|прыж|почин|договор|attack|persuad|sneak|jump|dodge|escape|fight|climb|repair|hack|steal/i.test(text));
+  const mode=diceModeNow();
+  return mode!=="off" && (mode==="always" || text.trimStart().startsWith("!") || !!riskyMove(text));
 }
 function previewAction(s,text){
   if(!text.trim()) return "";
@@ -306,14 +282,47 @@ function updateStory(s,st){
   financeOffer(s,st.account);
   storyBills(s,st);
   if(st.conflict===null) delete s.conflict;
-  else if(clean(st.conflict?.name)) s.conflict={name:clean(st.conflict.name),goal:clean(st.conflict.goal),
-    hp:amount(st.conflict.hp,1000),danger:clean(st.conflict.danger)};
+  else if(st.conflict&&typeof st.conflict==="object"){
+    const data=st.conflict, name=clean(data.name)||s.conflict?.name;
+    const old=name && sameName(s.conflict?.name,name)?s.conflict:null;
+    if(name) s.conflict={name,goal:clean(data.goal)||old?.goal||"",danger:clean(data.danger)||old?.danger||"",
+      hp:data.hp!=null&&data.hp!==""&&Number.isFinite(Number(data.hp))?amount(data.hp,1000):old?.hp};
+  }
   if(st.threat===null) delete s.threat;
   else if(clean(st.threat?.name)){
     const old=s.threat;
     const name=clean(st.threat.name);
     s.threat={name,consequence:clean(st.threat.consequence)||old?.consequence||"Ситуация меняется",
       level:old?.name===name?old.level:0};
+  }
+}
+// A bare mention, an offer to surrender or a quoted line is not a resolution.
+function narratedResolution(name,narration){
+  const text=unquotedScene(narration);
+  const actor=intakeWords(name).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const subject=new RegExp("(?:^|[^а-яa-z])(?:"+actor+"|соперник|противник|враг|оппонент)\\s+(?:(?:наконец|все же|молча|окончательно)\\s+)?","u");
+  for(const sentence of text.split(/[.!;\n]/)){
+    if(/[?]|(?:^|\s)(?:если|бы|может|возможно|кажется|хочет|предлагает|говорит|думаешь|вчера|раньше)(?:\s|,)|(?:бой|схватка|конфликт) продолжа|продолжа\S* (?:бой|атак)/.test(sentence)) continue;
+    if(/(?:бой|конфликт|поединок|спор|схватка|битва|погоня) (?:окончен[ао]?|завершен[ао]?|завершил(?:ся|ась)|закончило?с[ья]|закончилась|прекратил(?:ся|ась))(?=$|[\s,])|(?:вы|обе стороны) (?:помирились|заключили (?:мир|перемирие)|разошлись мирно)|(?:ты|вы) (?:признал[аи]? поражение|сдал(?:ся|ась|ись)|скрыл(?:ся|ась|ись) от погони|оторвал(?:ся|ась|ись) от преследователей)|(?:тебе|вам) удалось (?:сбежать|скрыться|уйти от погони)/.test(sentence)) return true;
+    const match=subject.exec(sentence);
+    if(!match) continue;
+    const result=sentence.slice(match.index+match[0].length);
+    if(/^(?:признал[аи]? (?:свое )?поражение|сдал(?:ся|ась|ись)|повержен[аы]?|побежден[аы]?|отступил[аи]?|прекратил[аи]? (?:бой|погоню|преследование)|сбежал[аи]?|обратил(?:ся|ась|ись) в бегство|согласил(?:ся|ась|ись) на (?:мир|перемирие)|отпустил[аи]? (?:тебя|вас))(?=$|[\s,])/.test(result)&&
+      !/на шаг|на пару шагов|чтобы|в сторону|готов\S* (?:к |снова )?атак/.test(result)) return true;
+  }
+  return false;
+}
+function settleConflict(s,prior,scene){
+  const data=scene.state?.conflict;
+  const status=intakeWords(data?.status||data?.outcome||data);
+  const ended=data===null||data===false||data?.active===false||data?.resolved===true||data?.ended===true||data?.finished===true||
+    /^(?:resolved|ended|done|won|lost|victory|defeat|peace|truce|surrender|surrendered|escape|escaped|fled|победа|поражение|мир|перемирие|завершен)$/.test(status);
+  const active=data?.active===true||status==="active"||status==="ongoing";
+  const same=prior&&s.conflict&&sameName(prior.name,s.conflict.name);
+  if(ended||s.conflict?.hp===0||(same&&!active&&narratedResolution(prior.name,scene.narration))){
+    const name=prior?.name||s.conflict?.name;
+    delete s.conflict;
+    if(name) s.messages.push({r:"s",t:"Конфликт завершён · "+name});
   }
 }
 function progressThreat(s,plan){
@@ -336,10 +345,10 @@ function worldRules(s){
 Календарь мира (дд.мм.гггг, время 24 ч): ${now}. Учитывай год, дату, день недели и время суток. Ручная смена даты задаёт текущий момент истории. ${s.deadline && settings.mechTime?"До парома "+(s.deadline-s.minutes)+" мин.":""}
 ${s.char.opening||""} ${s.partner?"Вместе с героем "+s.partner.char.name+" ("+s.partner.char.role+"). Действует "+s.char.name+". У каждого свой кошелёк и рюкзак.":""}
 Клиент определяет исход d20. Соблюдай его, объясни цену и продвинь сюжет даже при неудаче. Учитывай только надетое снаряжение ${JSON.stringify(worn(s))}. Не повторяй изменения от событий интерфейса.
-В state по ситуации добавь conflict:{name,goal,hp,danger} (или null после боя), threat:{name,consequence} нарастающая угроза (null при устранении), travelMinutes и risk для перехода. Текущий конфликт ${JSON.stringify(s.conflict||null)}, угроза ${JSON.stringify(s.threat||null)} (при 4 меняй сцену). При бегстве дай путь отступления.
+В state по ситуации добавь conflict:{name,goal,hp,danger} (обязательно null после победы, поражения, сдачи, примирения или успешного ухода), threat:{name,consequence} нарастающая угроза (null при устранении), travelMinutes и risk для перехода. Текущий конфликт ${JSON.stringify(s.conflict||null)}, угроза ${JSON.stringify(s.threat||null)} (при 4 меняй сцену). При бегстве дай путь отступления.
 ${settings.mechNPC!==false?"NPC: id, имя, последнее событие, обещание, черты характера. Учитывай "+JSON.stringify(s.npcs.map(n=>[n.id,n.name,n.event,n.promise,traitNames(n)]))+". Для магазина укажи shop.merchant — имя продавца.":""}
 ${settings.mechQuests!==false?"У задания задай step (следующая улика), alternative, rewardGold и rewardItem. В updateQuest обновляй step и status по id или title. Клиент сам выдаст награду, исключи её из gold и addItem. "+JSON.stringify(s.quests.map(q=>[q.id,q.title,q.status,q.step,q.alternative])):""}
 Занятие игрока: ${s.sheet.job.name||"свободное"}. ${s.sheet.job.enabled?"Доход "+coins(s.sheet.job.rate)+" за час уже учтён в кошельке.":"Нет регулярного дохода."} Учитывай занятие в сценах. Никогда не начисляй зарплату повторно.
 Организации: ${JSON.stringify(accounts)}. Учитывай описание, цели и состав каждой. Только указанный leader руководит организацией. При null руководство коллективное. Герой управляет организацией только если выбран главой. Кассы и взносы участников учитывает клиент отдельно от gold. При открытии бизнеса или вступлении в объединение предложи state.account={name,description,activity,leader:"имя главы или пустая строка",type:"business|company|guild|other",revenue:число,expenses:число,members:[{name,rate:число}]}, ставки за час, помимо личных денег героя.
-${settings.miniGames?"При возможности испытания добавляй minigame с type и короткой конкретной задачей task. Оставь исход игроку.":"Мини-игры выключены."}${billRules(s)}`;
+${settings.miniGames?"Только при новом нерешённом препятствии предложи minigame с type и конкретной задачей task. Обычные беседы и уже разыгранные проверки пропускай.":"Мини-игры выключены."}${billRules(s)}`;
 }
