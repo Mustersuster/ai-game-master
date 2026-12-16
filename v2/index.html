@@ -342,7 +342,8 @@
     <div class="panel">
       <label for="setProvider">Провайдер</label>
       <select id="setProvider">
-        <option value="openrouter">OpenRouter — рекомендуется (один ключ, сотни моделей, есть бесплатные)</option>
+        <option value="openrouter">OpenRouter · каталог моделей</option>
+        <option value="groq">Groq · GPT-OSS и Qwen</option>
         <option value="openai">OpenAI напрямую</option>
         <option value="anthropic">Anthropic (Claude) напрямую</option>
         <option value="gemini">Google Gemini напрямую</option>
@@ -363,10 +364,16 @@
       <input type="text" id="setModel" list="modelSuggestions" placeholder="Например: openai/gpt-4o-mini или …:free" autocomplete="off">
       <datalist id="modelSuggestions"></datalist>
 
+      <div id="recommendedModels" class="presetrow" role="group" aria-label="Рекомендуемые модели"></div>
+      <p id="providerQuota" class="hint" hidden>Бесплатная квота зависит от тарифа и лимитов твоего аккаунта.</p>
       <div id="catalogRow">
-        <button class="btn ghost small" id="btnLoadCatalog" style="margin-top:10px">📚 Загрузить каталог OpenRouter (бесплатные/платные)</button>
-        <select id="catalogSelect" size="6" class="hidden" style="margin-top:8px"></select>
-        <p class="hint" id="catalogHint">Каталог подтягивается из публичного API OpenRouter, ключ для этого не нужен. Бесплатные отмечены FREE.</p>
+        <div class="catalogControls">
+          <label for="catalogSelect" id="catalogLabel">Бесплатные модели OpenRouter</label>
+          <button type="button" class="iconbtn" id="btnLoadCatalog">Обновить</button>
+        </div>
+        <select id="catalogSelect" aria-describedby="catalogHint"></select>
+        <div class="checkrow"><input type="checkbox" id="showPaid"><label for="showPaid" style="margin:0">Показать также платные модели</label></div>
+        <p class="hint" id="catalogHint" role="status"></p>
       </div>
 
       <div class="row" style="margin-top:14px">
@@ -478,6 +485,7 @@
       • <b>OpenRouter</b> — openrouter.ai → Settings → Keys. Есть бесплатные модели с суффиксом <b>:free</b>.<br>
       • <b>OpenAI</b> — platform.openai.com → API keys (нужен баланс).<br>
       • <b>Anthropic</b> — console.anthropic.com → API Keys (нужен баланс).<br>
+      • <b>Groq</b> — <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Создать ключ Groq</a>.<br>
       • <b>Gemini</b> — aistudio.google.com → API keys (есть бесплатный тариф).</p>
     </div>
   </div>
@@ -494,6 +502,7 @@
   </div>
 </div>
 
+<script src="models.js"></script>
 <script src="currency.js"></script>
 <script src="calendar.js"></script>
 <script src="time.js"></script>
@@ -511,7 +520,8 @@ const SAVES_KEY = "aigm_saves_v2";
 
 const PROVIDERS = {
   openrouter:{name:"OpenRouter", type:"openai", base:"https://openrouter.ai/api/v1",
-    suggestions:["openai/gpt-4o-mini","google/gemini-2.0-flash-001","anthropic/claude-sonnet-4","meta-llama/llama-3.3-70b-instruct:free","deepseek/deepseek-chat-v3-0324:free"]},
+    suggestions:["openai/gpt-4o-mini","google/gemini-2.0-flash-001","anthropic/claude-sonnet-4"]},
+  groq:{name:"Groq", type:"openai", base:"https://api.groq.com/openai/v1"},
   openai:{name:"OpenAI", type:"openai", base:"https://api.openai.com/v1",
     suggestions:["gpt-4o-mini","gpt-4o","gpt-4.1-mini","o4-mini"]},
   anthropic:{name:"Anthropic", type:"anthropic",
@@ -524,7 +534,6 @@ const PROVIDERS = {
 let settings = loadSettings();
 let currentSaveId = null;
 let busy = false;
-let catalogCache = null; // id -> {name, free, price}
 
 function loadSettings(){
   const defaults = {provider:"openrouter", apiKey:"", model:"", customUrl:"",
@@ -1052,12 +1061,17 @@ async function callOpenAICompat(prov, system, history, onDelta){
   }
   const body = {model:settings.model, stream:true, stream_options:{include_usage:true},
     messages:[{role:"system",content:system}, ...history]};
+  if(settings.provider==="groq"){
+    delete body.stream_options;
+    if(settings.model==="qwen/qwen3.8-27b") body.reasoning_format="hidden";
+  }
   const res = await fetchOrThrow(base + "/chat/completions", {method:"POST", headers, body:JSON.stringify(body)});
   let text = "", usage = {};
   await readSSE(res, j => {
     const delta = j.choices?.[0]?.delta?.content || j.choices?.[0]?.message?.content || "";
     if(delta){ text += delta; onDelta && onDelta(text); }
-    if(j.usage) usage = {input:j.usage.prompt_tokens, output:j.usage.completion_tokens};
+    const counts=j.usage||j.x_groq?.usage;
+    if(counts) usage={input:counts.prompt_tokens,output:counts.completion_tokens};
   });
   if(!text) throw new Error("Провайдер вернул пустой ответ. Попробуй другую модель.");
   return {text, usage};
@@ -1192,8 +1206,7 @@ function syncSettingsUI(){
   $("saveWorldRow").classList.toggle("hidden", !sv);
   $("setSaveWorldNote").value = sv ? (sv.char.worldNote || "") : "";
   $("testResult").textContent = "";
-  onProviderChange();
-  updateModelBadge();
+  modelPicker.open();
 }
 function readSettingsUI(){
   settings.mechBills=$("setMechBills").checked;
@@ -1239,71 +1252,11 @@ function readSettingsUI(){
   applyFont();
   applyMechVisibility();
 }
-function onProviderChange(){
-  const p = $("setProvider").value;
-  $("customUrlRow").classList.toggle("hidden", p !== "custom");
-  $("catalogRow").classList.toggle("hidden", p !== "openrouter");
-  const dl = $("modelSuggestions"); dl.innerHTML = "";
-  for(const s of (PROVIDERS[p]?.suggestions || [])){
-    const o = document.createElement("option"); o.value = s; dl.appendChild(o);
-  }
-  updateModelBadge();
-}
-$("setProvider").addEventListener("change", ()=>{ readSettingsUI(); onProviderChange(); });
+const modelPicker=setupModelPicker();
 $("setShowKey").addEventListener("change", e=>{ $("setKey").type = e.target.checked ? "text" : "password"; });
-$("setModel").addEventListener("input", updateModelBadge);
 $("btnSaveSettings").addEventListener("click", ()=>{
   readSettingsUI(); persistSettings();
   $("testResult").innerHTML = '<span class="testok">Сохранено.</span>';
-});
-
-function updateModelBadge(){
-  const badge = $("modelBadge");
-  const id = $("setModel").value.trim();
-  const info = catalogCache && catalogCache[id];
-  let free = null;
-  if(info) free = info.free;
-  else if(id.endsWith(":free")) free = true;
-  if(!id){ badge.innerHTML=""; return; }
-  badge.className = "badge " + (free ? "free" : "paid");
-  badge.textContent = free ? "FREE · бесплатно" : "PAID · платная/неизвестно";
-}
-
-$("btnLoadCatalog").addEventListener("click", async ()=>{
-  const btn = $("btnLoadCatalog"); btn.disabled = true; btn.textContent = "Загружаем каталог…";
-  try{
-    const res = await fetch("https://openrouter.ai/api/v1/models");
-    if(!res.ok) throw new Error("HTTP " + res.status);
-    const j = await res.json();
-    catalogCache = {};
-    const freeList = [], paidList = [];
-    for(const m of (j.data||[])){
-      const p = m.pricing || {};
-      const isFree = (p.prompt === "0" || p.prompt === 0) && (p.completion === "0" || p.completion === 0);
-      catalogCache[m.id] = {name:m.name||m.id, free:isFree};
-      const per1M = v => { const n = parseFloat(v||"0")*1e6; return n===0 ? "0" : n.toFixed(2); };
-      const label = `${m.name||m.id} — $ ${per1M(p.prompt)}/$ ${per1M(p.completion)} за 1M`;
-      (isFree ? freeList : paidList).push({id:m.id, label});
-    }
-    const sel = $("catalogSelect"); sel.innerHTML = "";
-    const mk = (title, items) => {
-      const g = document.createElement("optgroup"); g.label = title;
-      for(const it of items){ const o=document.createElement("option"); o.value=it.id; o.textContent=it.label; g.appendChild(o); }
-      sel.appendChild(g);
-    };
-    mk(`Бесплатные (${freeList.length})`, freeList);
-    mk(`Платные (${paidList.length})`, paidList);
-    sel.classList.remove("hidden");
-    $("catalogHint").textContent = `Загружено моделей: ${freeList.length+paidList.length} (бесплатных ${freeList.length}). Клик по строке — выбрать; можно также вписать ID вручную.`;
-    updateModelBadge();
-  }catch(e){
-    $("catalogHint").textContent = "Каталог не загрузился (" + e.message + "). Можно вписать ID модели вручную.";
-  }finally{
-    btn.disabled = false; btn.textContent = "📚 Загрузить каталог OpenRouter (бесплатные/платные)";
-  }
-});
-$("catalogSelect").addEventListener("change", e=>{
-  if(e.target.value){ $("setModel").value = e.target.value; updateModelBadge(); }
 });
 
 function withTimeout(ms){ const c = new AbortController(); setTimeout(()=>c.abort(), ms); return c.signal; }
@@ -1318,7 +1271,7 @@ $("btnTestKey").addEventListener("click", async ()=>{
       const j = await res.json().catch(()=>null);
       const d = j?.data || {};
       out.innerHTML = '<span class="testok">Ключ работает.</span> ' + esc(`Лимит баланса: ${d.limit ?? "—"}; использовано: ${d.usage ? "$"+Number(d.usage).toFixed(4) : "—"}`);
-    } else if(settings.provider === "openai" || settings.provider === "custom"){
+    } else if(prov.type === "openai"){
       const base = settings.provider==="custom" ? (settings.customUrl||"").replace(/\/$/,"") : prov.base;
       if(!base) throw new Error("Укажи базовый URL.");
       const res = await fetchOrThrow(base + "/models", {headers:{"Authorization":"Bearer "+settings.apiKey}, signal:withTimeout(15000)});

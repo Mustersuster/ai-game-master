@@ -62,6 +62,12 @@ input[type=text],input[type=password],input[type=number],input[type=url],select,
 #screen-settings .panel label,#screen-create label{font-size:14px}
 .checkrow input{flex-shrink:0}
 #screen-settings .wrap{padding-bottom:72px}
+#recommendedModels button{font-size:14px;min-height:40px;padding:8px 12px;border-radius:12px}
+#recommendedModels button[aria-pressed=true]{background:#234337;border-color:var(--accent2);color:var(--accent2)}
+#catalogRow{border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+.catalogControls{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+#catalogLabel{margin:0}
+#catalogSelect{min-width:0;max-width:100%;text-overflow:ellipsis}
 #screen-game.active{
   display:grid;height:100dvh;min-height:0;overflow:hidden;
   grid-template-columns:clamp(255px,25vw,340px) minmax(0,1fr);
