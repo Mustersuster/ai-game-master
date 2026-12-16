@@ -425,7 +425,7 @@ function usePastime(id){
   if(item.cost) sh.gold=precise(sh.gold-item.cost);
   if(item.penalty) sh.habitPenalty=item.penalty;
   sh.relaxedTurn=s.stats.turns;
-  passage(s,item.time||0);
+  passage(s,item.time||0,"fun");
   const note=changeStress(sh,-item.points,title)+(item.cost?" · расход "+coins(item.cost):"")+
     (item.time&&settings.mechTime?" · "+durationLabel(item.time):"");
   recordEvent(s,note);

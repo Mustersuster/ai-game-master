@@ -10,6 +10,7 @@ function groqSystem(s,recall=""){
     "Герой "+c.name+", "+c.role+". "+clip(c.trait,90)+" "+traitNames(c)+". Мир "+clip(c.customWorld||GENRE_TEXT[c.genre],320)+". Тон "+c.tone+", сложность "+c.difficulty+".",
     languageRules(c.lang),
     narratorRules(),
+    lifeSummary(s,true),
     "Место "+clip(s.location,100)+". "+storyDate(s)+(settings.mechTime?"":" Время заморожено.")+" HP "+sh.hp+"/"+sh.maxHp+", деньги "+coins(sh.gold)+", сытость "+sh.satiety+", вода "+sh.thirst+", опьянение "+sh.drunk+".",
     "Вещи "+clip(sh.inventory.join(", "),240)+". Надето "+clip(JSON.stringify(worn(s)),180)+". Навыки "+JSON.stringify(sh.stats),
     "Конфликт и угроза "+clip(JSON.stringify([s.conflict,s.threat]),330),

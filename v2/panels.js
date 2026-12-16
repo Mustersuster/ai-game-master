@@ -11,6 +11,8 @@ function renderSheet(s){
   $("clock").textContent=settings.mechTime===false?"":clockLabel(s.minutes,s.calendar);
   $("clock").title=storyDate(s)+" · Открыть календарь";
   renderDashboard(s,locked||dead);
+  const next=lifeOn("agenda")&&agendaRows(sh.life,lifeNow(s))[0];
+  $("btnLife").textContent=lifeOn("agenda")&&sh.life.offer?"Жизнь · новое":next&&next.time-lifeNow(s)<=15?"Жизнь · скоро":"Жизнь";
   $("btnInvTab").textContent="Инвентарь · "+(sh.inventory.length+sh.gear.length);
   const offers=s.offer || settings.mechBills && settings.aiBills!=="off" && s.billOffers.length;
   $("btnFinance").textContent=offers?"Финансы · новое":s.accounts.length?"Финансы · "+s.accounts.length:"Финансы";
@@ -31,6 +33,7 @@ function renderSheet(s){
   $("btnRetry").textContent=s.pending?"Повторить запрос":"Начать историю";
   $("btnUndo").disabled=busy||!(s.pending||s.undo);
   $("btnUndo").textContent=s.pending?"Отменить запрос":"↶ Отменить ход";
+  $("btnHistory").disabled=locked||!s.undo;
   $("btnRegen").disabled=locked||!s.undo||s.undo.end!==s.messages.length;
   $("btnGameBack").disabled=busy;
   $("btnSettingsGame").disabled=busy;
@@ -87,7 +90,7 @@ function showHero(){
   for(const g of Object.values(worn(s))) body.insertAdjacentHTML("beforeend",`<p>${slotNames[g.slot]} · ${esc(g.name)} +${g.bonus}</p>`);
   makeButton(body,settings.mechTime?"Отдых · 1 ч · +3 HP":"Отдых · +3 HP",()=>{
     if(s.conflict) return alert("Сначала заверши конфликт.");
-    passage(s,60);
+    passage(s,60,"rest");
     if(s.sheet.hp>0) s.sheet.hp=Math.min(s.sheet.maxHp,s.sheet.hp+3);
     recordEvent(s,"Герой отдохнул. HP "+s.sheet.hp);
     closeOverlay();
@@ -226,7 +229,7 @@ function openShop(){
       if(trade) sh.inventory.splice(sh.inventory.indexOf(exchange),1);
       else sh.gold-=price;
       if(name==="Комната на ночь"){
-        passage(s,480);
+        passage(s,480,"sleep",75);
         if(sh.hp>0) sh.hp=sh.maxHp;
       }else if(name==="Ванна и прачечная") sh.hp=Math.min(sh.maxHp,sh.hp+2);
       else if(name==="Заточить клинок"){
@@ -297,6 +300,8 @@ function initPanels(){
   $("sheetbar").addEventListener("click",e=>{
     if(e.target.closest("button")&&e.target.id!=="btnMenu") $("sheetbar").classList.remove("expanded");
   });
+  lifeSettings();
+  $("btnLife").onclick=()=>openLife();
   $("btnHero").onclick=showHero;
   $("btnStress").onclick=openStress;
   $("btnShop").onclick=openShop;
@@ -305,6 +310,7 @@ function initPanels(){
   $("btnTrial").onclick=showChallenge;
   $("btnFlee").onclick=()=>sendAction("!Отступаю, ищу путь к спасению");
   $("btnUndo").onclick=undoTurn;
+  $("btnHistory").onclick=showTurnHistory;
   $("btnRegen").onclick=regenerate;
   $("btnRetry").onclick=()=>{const s=curSave(); if(s.pending) runPending(s); else beginAdventure(s);};
   $("btnRecover").onclick=()=>{

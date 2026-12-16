@@ -184,7 +184,7 @@ function applyReading(){
   if(bottom) log.scrollTop=log.scrollHeight;
 }
 function initDashboard(){
-  for(const [id,label] of [["btnHero","Герой"],["btnInvTab","Рюкзак"],["btnNPC","НПС"],["btnFinance","Финансы"],["btnMemory","Память"]]){
+  for(const [id,label] of [["btnHero","Герой"],["btnInvTab","Рюкзак"],["btnNPC","НПС"],["btnFinance","Финансы"],["btnLife","Жизнь"]]){
     const key=makeButton($("fastNav"),label,()=>$(id).click(),"fastKey");
     key.dataset.link=id;
   }
@@ -216,12 +216,14 @@ function initDashboard(){
 function renderDashboard(s,locked){
   for(const b of $("fastNav").children){
     b.disabled=locked;
+    if(b.dataset.link==="btnLife") b.classList.toggle("pendingLife",!!s.sheet.life.offer&&lifeOn("agenda"));
     b.hidden=b.dataset.link==="btnNPC"&&settings.mechNPC===false;
   }
   const sh=s.sheet, meters=[];
   function bar(label,value,max,danger){
     meters.push(`<span class="vital${danger?" low":""}">${label} <b>${Number(value)}</b><i style="width:${Math.max(0,Math.min(100,value/max*100))}%"></i></span>`);
   }
+  if(lifeOn("energy")) bar("Силы",effectiveEnergy(sh.life),100,effectiveEnergy(sh.life)<40);
   if(settings.mechSatiety) bar("Сытость",sh.satiety,100,sh.satiety<=25);
   if(settings.mechThirst) bar("Вода",sh.thirst,100,sh.thirst<=25);
   if(stressActive(s)) bar("Стресс",sh.stress,300,sh.stress>=100);

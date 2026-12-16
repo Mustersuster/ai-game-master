@@ -84,6 +84,7 @@ function storyBills(s,st){
     const payer=payerKey(s,account);
     const item={payer,name,cancel:raw.cancel===true};
     const old=findBill(s,item);
+    if(old?.home) continue;
     if(item.cancel){
       if(!old?.active) continue;
     }else{
@@ -172,8 +173,9 @@ function openBills(index,editId){
     const row=document.createElement("div");
     row.className="shopitem";
     row.innerHTML=`<span class="nm">${esc(bill.name)} · ${coins(bill.amount)}<small>${periods[bill.period]} · ${bill.active?clockLabel(bill.next,s.calendar):"Остановлено"}</small>${bill.owed?`<small>Долг · ${coins(bill.owed)}</small>`:""}</span>`;
-    makeButton(row,"Изменить",()=>openBills(index,bill.id));
-    makeButton(row,bill.active?"Остановить":"Возобновить",()=>{
+    if(bill.home) makeButton(row,"Жильё",()=>openLife("housing"));
+    else makeButton(row,"Изменить",()=>openBills(index,bill.id));
+    if(!bill.home) makeButton(row,bill.active?"Остановить":"Возобновить",()=>{
       if(bill.active) bill.active=false;
       else saveBill(s,bill,bill);
       recordEvent(s,`${payerFor(s,payer).name} · ${bill.name} · ${bill.active?"платёж возобновлён":"платёж остановлен"}`);

@@ -1,14 +1,69 @@
 // Only the request is saved before the network call. Commit the world and the answer together.
 function checkpoint(s,plan){
-  const {messages,undo,pending,sheetBefore,...state}=s;
+  const {messages,undo,pastTurns,pending,sheetBefore,...state}=s;
   return {state:structuredClone(state),length:messages.length,plan};
 }
-function restoreTurn(s){
-  const {state,length}=s.undo;
+// Only the newest checkpoint needs a full world. Older ones store reverse
+// changes relative to the next checkpoint, never a second copy of the log.
+function undoChanges(before,after){
+  const changes=[];
+  const array=Array.isArray(before);
+  if(array&&before.length>5&&after.length&&before.length===after.length){
+    // Capped ledgers often shift by one or more entries per turn.
+    const first=JSON.stringify(after[0]);
+    const offset=before.findIndex(item=>JSON.stringify(item)===first);
+    if(offset>0&&before.slice(offset).every((item,i)=>JSON.stringify(item)===JSON.stringify(after[i]))){
+      return {prefix:before.slice(0,offset)};
+    }
+  }
+  for(const key of Object.keys(before)){
+    const a=before[key],b=after[key];
+    if(Object.hasOwn(after,key)&&a===b) continue;
+    if(a&&b&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)){
+      const nested=undoChanges(a,b);
+      if(nested.prefix||nested.length) changes.push([key,null,nested]);
+    }else changes.push([key,a]);
+  }
+  if(array){
+    if(before.length!==after.length) changes.push(["length",before.length]);
+  }else for(const key of Object.keys(after)) if(!Object.hasOwn(before,key)) changes.push([key]);
+  return changes;
+}
+function rewindChanges(state,changes){
+  if(Array.isArray(state)&&Array.isArray(changes.prefix)){
+    return changes.prefix.concat(state.slice(0,state.length-changes.prefix.length));
+  }
+  const out=Array.isArray(state)?state.slice():{...state};
+  for(const entry of changes){
+    const [key,value,nested]=entry;
+    if(typeof key!=="string"||key==="__proto__"||key==="constructor"||key==="prototype") throw Error("Неверная запись хода");
+    if(Array.isArray(out)&&(!Number.isSafeInteger(key==="length"?value:+key)||(key==="length"?value:+key)>1000000)) throw Error("Неверный список");
+    if(entry.length===1) delete out[key];
+    else if(entry.length===2) out[key]=value;
+    else if(Object.hasOwn(out,key)) out[key]=rewindChanges(out[key],nested);
+    else throw Error("Неверная история");
+  }
+  return out;
+}
+function restoreTurn(s,count=1){
+  const past=s.pastTurns?.slice()||[];
+  let target=s.undo,previous;
+  for(let step=0;step<count;step++){
+    if(step) target=previous;
+    if(!target) throw Error("Нет сохранённого хода");
+    previous=undefined;
+    if(past.length){
+      const {changes,...meta}=past.pop();
+      previous={...meta,state:rewindChanges(target.state,changes)};
+    }
+  }
+  const {state,length}=target;
   const copy=structuredClone(state);
   copy.id=s.id;
   copy.char.worldNote=s.char.worldNote;
   copy.messages=s.messages.slice(0,length);
+  if(previous) copy.undo=previous;
+  if(past.length) copy.pastTurns=past;
   return prepareSave(copy);
 }
 function refreshGame(s){
@@ -46,7 +101,13 @@ function stageTurn(s,plan){
   delete draft.pending;
   delete draft.sheetBefore;
   const {regen,id,...action}=plan;
-  draft.undo=checkpoint(draft,action);
+  const next=checkpoint(draft,action);
+  if(draft.undo){
+    const {state,...meta}=draft.undo;
+    draft.pastTurns??=[];
+    draft.pastTurns.push({...meta,changes:undoChanges(state,next.state)});
+  }
+  draft.undo=next;
   if(!plan.start){
     const check=plan.check;
     const t=(draft.partner?draft.char.name+" · ":"")+plan.text;
@@ -58,7 +119,7 @@ function stageTurn(s,plan){
     delete draft.challenge;
     delete draft.shop;
     if(plan.minutes!=null){
-      passage(draft,plan.minutes);
+      passage(draft,plan.minutes,"pending");
       progressThreat(draft,plan);
     }
   }
@@ -102,7 +163,7 @@ async function runPending(s){
       draft.undo.plan.minutes=minutes;
       // The narrator saw the pre-turn sheet. Preserve the automatic changes when it returns absolute values.
       const {hp,gold}=draft.sheet;
-      passage(draft,minutes);
+      passage(draft,minutes,"pending");
       progressThreat(draft,draft.undo.plan);
       const state=parsed.state;
       if(typeof state?.gold==="number"){
@@ -112,6 +173,7 @@ async function runPending(s){
         state.hp=draft.sheet.hp===0?0:state.hp+draft.sheet.hp-hp;
       }
     }
+    if(!plan.start) lifeElapsed(draft,draft.minutes-prior.minutes,sceneActivity(plan,parsed));
     const gm={r:"g",t:parsed.narration,c:parsed.choices,mood:parsed.mood,usage};
     rememberScene(gm,parsed.state?.memory);
     if(!plan.start && settings.mechTime){
@@ -121,6 +183,19 @@ async function runPending(s){
     const intakeHp=draft.sheet.hp;
     const portions=plan.start?[]:reserveIntake(draft,plan.text,parsed);
     applyGMState(draft,parsed.state);
+    const home=currentHome(draft.sheet.life);
+    if(lifeOn("housing")&&lifeOn("narrate")&&home?.temporary&&home.term&&!home.ready&&parsed.state?.life?.endStay===true){
+      home.ready=true;
+      draft.messages.push({r:"s",t:"Условие выезда выполнено · "+home.term+". В разделе «Жизнь → Жильё» можно завершить проживание или остаться."});
+    }
+    const proposed=parsed.state?.life?.plan;
+    if(lifeOn("agenda")&&lifeOn("narrate")&&clean(proposed?.name)&&Number.isInteger(proposed.inMinutes)&&proposed.inMinutes>=0&&proposed.inMinutes<=525600){
+      const name=clean(proposed.name,100);
+      if(!draft.sheet.life.offer&&!draft.sheet.life.events.some(e=>sameName(e.name,name))){
+        draft.sheet.life.offer={name,start:lifeNow(draft)+proposed.inMinutes,duration:amount(proposed.duration,1440)||60};
+        draft.messages.push({r:"s",t:"Встреча · "+name+" · подтверди в разделе «Жизнь → Планы»."});
+      }
+    }
     applySceneIntake(draft,portions,intakeHp);
     if(!plan.start) applyStress(draft,plan,parsed.state?.stress,prior.sheet.hp);
     planScene(draft,parsed);
@@ -160,10 +235,61 @@ function undoTurn(){
   }
   if(!s.undo) return;
   if(s.messages.length>s.undo.end && !confirm("Откатить также покупки, переводы и другие действия после этого хода?")) return;
-  const prior=restoreTurn(s);
+  rewindTo(s,1);
+}
+function rewindTo(s,count){
+  if(busy||s.pending||curSave()?.revision!==s.revision) return;
+  let prior;
+  try{prior=restoreTurn(s,count);}
+  catch{
+    alert("Не удалось прочитать историю ходов. Текущая партия не изменена.");
+    return;
+  }
   prior.updatedAt=Date.now();
   putSave(prior);
+  $("preview").textContent="";
   refreshGame(prior);
+  setMusicMood(prior.messages.findLast(m=>m.r==="g")?.mood);
+  if(needsHabit(prior)) showHabitChoice();
+}
+function showTurnHistory(){
+  const s=curSave();
+  if(!s?.undo||busy||s.pending) return;
+  const turns=[s.undo,...(s.pastTurns||[]).slice().reverse()];
+  openOverlay("Вернуться к ходу");
+  const body=$("ovBody");
+  const label=document.createElement("label");
+  label.textContent="Какой ход отменить вместе со всеми последующими?";
+  const select=document.createElement("select");
+  select.id="rewindTarget";
+  let n=s.stats.turns;
+  for(const [i,turn] of turns.entries()){
+    const text=turn.plan.start?"До первой сцены":n--+" · "+turn.plan.text;
+    select.add(new Option(text.slice(0,100),String(i+1)));
+  }
+  label.append(select);
+  body.append(label);
+  const detail=document.createElement("p");
+  detail.className="rewindDetail";
+  body.append(detail);
+  const hint=document.createElement("p");
+  hint.className="hint";
+  hint.textContent="Вместе с ходами отменятся покупки, переводы и другие изменения после выбранной точки."+
+    (n>0?" Более ранние ходы записаны без состояния мира. Их нельзя отменить.":"");
+  body.append(hint);
+  const apply=makeButton(body,"Вернуться",()=>{
+    const count=Number(select.value);
+    if(!confirm("Отменить выбранные ходы ("+count+") и все изменения после них? Вернуть эту ветку уже не получится.")) return;
+    closeOverlay();
+    rewindTo(s,count);
+  },"btn warn");
+  select.onchange=()=>{
+    const turn=turns[select.selectedIndex];
+    detail.textContent=turn.plan.start?"Начало приключения":turn.plan.text;
+    apply.textContent="Отменить ходов · "+select.value;
+  };
+  select.onchange();
+  makeButton(body,"Назад",closeOverlay);
 }
 function regenerate(){
   const s=curSave();

@@ -351,6 +351,13 @@ input.traitSearch{margin:10px 0;width:100%}
 
 #fastNav{display:none}
 #toLatest.iconbtn{flex:0 0 38px;color:var(--accent);font-size:20px}
+#rewindTarget{display:block;width:100%;min-width:0;margin-top:10px;text-overflow:ellipsis}
+.rewindDetail{overflow-wrap:anywhere;white-space:pre-wrap;max-height:28vh;overflow:auto}
+@media(max-width:480px){
+  .actionsrow{gap:3px}
+  #btnHistory{flex:0 0 20%}
+  #toLatest.iconbtn{flex-basis:30px}
+}
 #log .msg.gm,#log .msg.gm p{font-size:var(--storySize,18px);line-height:var(--leading,1.7)}
 #log.quietLog .msg.sys[data-story-index]{display:none}
 .moneyIn{color:var(--accent2)}
@@ -390,4 +397,28 @@ input.traitSearch{margin:10px 0;width:100%}
   .fastKey{font-size:12px}
   .staffForm label,.occupation .formGrid label{grid-column:1/-1}
   .vital{font-size:10px}
+}
+
+/* Life dashboard */
+#btnLife,.pendingLife{color:var(--accent)!important;border-color:#956f42!important}
+#lifeSettings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:4px 14px}
+.lifeNav{display:flex;gap:5px;margin-bottom:12px;flex-wrap:wrap}
+.lifeTab{flex:1;padding:10px 7px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);font-size:14px;border-radius:10px}
+.lifeTab[aria-pressed=true]{color:#0a2018;background:var(--accent2);font-weight:700}
+.lifeCard{background:linear-gradient(140deg,#1d3931,#122922);border:1px solid #355449;border-radius:14px;padding:15px;margin:12px 0}
+.lifeCard strong{font:600 19px Georgia,serif;color:var(--accent)}
+.lifeCard p{font-size:14px;line-height:1.6;white-space:pre-line;margin:8px 0;color:#cde2d7}
+.needRow{display:grid;grid-template-columns:minmax(86px,auto) 1fr 30px;gap:9px;align-items:center;font-size:14px;margin-top:12px}
+.needRow meter{width:100%;height:14px;accent-color:var(--accent2)}
+.needRow b{text-align:right;color:var(--accent2)}
+.lifeForm input[type=date],.lifeForm input[type=time]{background:#0b1917;color:var(--text);border:1px solid var(--line);border-radius:10px;width:100%;padding:10px 6px;font:inherit}
+.lifeForm input:read-only:not([type=checkbox]){color:var(--muted)}
+.lifeForm .wide{grid-column:1/-1}
+@media(max-width:480px){
+ .lifeForm{grid-template-columns:minmax(0,1fr)}
+ .lifeForm label{font-size:15px}
+ .lifeForm input,.lifeForm select{font-size:16px}
+ .lifeTab{font-size:13px;padding:10px 6px;min-width:28%}
+ #sheetSurvival:not([hidden]){column-gap:6px}
+ .vital{font-size:11px}
 }

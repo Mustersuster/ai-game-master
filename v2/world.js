@@ -38,6 +38,8 @@ function prepareSave(s){
   });
   sh.loadout ??= {};
   sh.talents ??= {};
+  prepareLife(sh);
+  if(s.partner) prepareLife(s.partner.sheet);
   sh.job ??= incomeSource("",0);
   preparePersonality(s);
   if(s.partner) preparePersonality(s.partner);
@@ -51,10 +53,11 @@ function recordEvent(s,note){
   appendSavedEvent(s,s.messages.length-1);
   renderSheet(s);
 }
-function passage(s,minutes){
+function passage(s,minutes,kind="other",comfort){
   if(settings.mechTime===false || !minutes) return;
   const hours=Math.floor((s.minutes+minutes)/60)-Math.floor(s.minutes/60);
   accrue(s,minutes);
+  if(kind!=="pending") lifeElapsed(s,minutes,kind,comfort);
   for(let i=0;i<hours;i++){
     applySurvivalDecay(s);
     if(s.partner) applySurvivalDecay({sheet:s.partner.sheet,stats:s.stats});
@@ -170,6 +173,7 @@ function checkInfo(s,text){
   const pieces=[];
   const add=(name,value)=>{if(value) pieces.push([name,value]);};
   personalityCheck(s,key,add,text);
+  if(s.sheet.life) lifeCheck(s,key,add);
   if(key==="cha") socialBonus(s,text,add);
   if(settings.mechSkills!==false){
     add(STAT_NAMES[key],Math.floor(s.sheet.stats[key]/20));

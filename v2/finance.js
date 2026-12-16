@@ -72,6 +72,7 @@ function showOccupation(body,s){
   box.querySelector("form").onsubmit=e=>{
     e.preventDefault();
     readOccupation(box,job,activeMoney,s);
+    if(job.enabled&&s.sheet.life.career.status==="ended") s.sheet.life.career.status="active";
     recordEvent(s,`${s.char.name} · ${job.name||"Занятие не указано"} · ${job.enabled?rateLabel(job)+" в кошелёк":"без регулярного дохода"}`);
     openFinance();
   };
@@ -100,7 +101,7 @@ function payroll(a,s){
 }
 function hourly(account,save){
   const income=account.earning===false?0:nextHour(save,account.sales)+staffFlows(account).reduce((sum,p)=>sum+(p.paused?0:nextHour(save,p)),0);
-  const due=settings.mechBills?save.bills.filter(b=>b.active && b.payer===payerKey(save,account) && b.next<=save.minutes+60):[];
+  const due=settings.mechBills?save.bills.filter(b=>b.active && (!b.home||lifeOn("housing")&&(b.until==null||b.next<=b.until)) && b.payer===payerKey(save,account) && b.next<=save.minutes+60):[];
   return income-nextHour(save,account.costs)-payroll(account,save)-due.reduce((sum,b)=>sum+b.amount,0);
 }
 function accrueSource(source,minutes,s){
@@ -142,8 +143,13 @@ function ledgerEntry(account, time, label, value, category, calendar, scheduled=
 }
 function accrue(save, minutes){
   let remaining = minutes;
-  const active=save.bills.filter(b=>b.active);
-  const charges=new Map();
+  const active=save.bills.filter(b=>b.active&&(!b.home||lifeOn("housing")));
+  if(save.bills.some(b=>b.home&&!lifeOn("housing"))){
+    for(const b of save.bills) if(b.home&&b.active) b.next+=minutes;
+  }
+  const passive=[save,save.partner].filter(h=>h?.sheet.life).flatMap(h=>
+    lifeIncome(h).map(row=>({...row,sheet:h.sheet})));
+  const charges=new Map(), proceeds=new Map();
   if(!settings.mechBills){
     for(const bill of active) bill.next+=minutes;
   }
@@ -160,6 +166,7 @@ function accrue(save, minutes){
       if(paused) frozen.push(source);
       else span=Math.min(span,Math.max(1,source.next-save.minutes));
     }
+    for(const {flow,key} of passive) schedule(flow,!flow.enabled||!lifeOn(key));
     for(const sh of [save.sheet,save.partner?.sheet]) schedule(sh?.job,!sh?.job?.enabled||sh.hp<=0);
     for(const a of save.accounts){
       schedule(a.sales,a.earning===false);
@@ -176,6 +183,13 @@ function accrue(save, minutes){
       const earned=accrueSource(sheet.job,span,save);
       sheet.gold+=earned;
       save.stats.goldEarned+=earned;
+    }
+    for(const {flow,key,sheet} of passive){
+      if(!flow.enabled||!lifeOn(key)) continue;
+      const earned=accrueSource(flow,span,save);
+      sheet.gold=precise(sheet.gold+earned);
+      save.stats.goldEarned=precise(save.stats.goldEarned+earned);
+      if(earned) proceeds.set(flow,precise((proceeds.get(flow)||0)+earned));
     }
     for(const account of save.accounts){
       for(const source of [account.sales,...staffFlows(account),account.costs]){
@@ -196,12 +210,17 @@ function accrue(save, minutes){
     if(settings.mechBills){
       for(const bill of active){
         if(bill.next>end) continue;
+        if(bill.home&&bill.until!=null&&bill.next>bill.until){bill.active=false;bill.next=end+remaining+1;continue;}
         bill.owed=precise(bill.owed+bill.amount);
         const paid=payDue(save,bill);
         charges.set(bill,precise((charges.get(bill)||0)+paid));
         bill.next=nextPayment(save,bill,end);
       }
     }
+  }
+  for(const [flow,earned] of proceeds){
+    const school=passive.some(x=>x.flow===flow&&x.key==="school");
+    save.messages.push({r:"s",t:(school?"Стипендия":"Аренда · "+flow.name)+" · +"+coins(earned)});
   }
   for(const [bill,paid] of charges){
     const payer=payerFor(save,bill.payer);

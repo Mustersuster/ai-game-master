@@ -286,6 +286,7 @@
     <div id="sheetSkills"></div>
     <div class="sheetbtns">
       <button class="iconbtn" id="btnHero">Герой</button>
+      <button class="iconbtn" id="btnLife">Жизнь</button>
       <button class="iconbtn" id="btnFinance">Финансы</button>
       <button class="iconbtn" id="btnMemory">★ Память</button>
       <button class="iconbtn" id="btnDiceManual" title="Честный бросок d20 (если кубик включён в настройках)">🎲 d20</button>
@@ -323,6 +324,7 @@
       <nav id="fastNav" aria-label="Быстрый доступ"></nav>
       <div class="actionsrow">
         <button class="iconbtn" id="btnUndo">↩ Отменить ход</button>
+        <button class="iconbtn" id="btnHistory">К ходу…</button>
         <button class="iconbtn" id="btnRegen">↻ Новый ответ</button>
         <button class="iconbtn" id="toLatest" aria-label="К последней сцене">↓</button>
       </div>
@@ -452,6 +454,11 @@
     </div>
 
     <div class="panel">
+      <h3>Жизнь · 2.7</h3>
+      <div id="lifeSettings"></div>
+      <p class="hint">Дополнительные потребности по умолчанию отключены. Если выключить жильё или учёбу, их платежи и поступления приостановятся. Настройки действуют для всех партий в этом браузере.</p>
+    </div>
+    <div class="panel">
       <h3>Живые персонажи · 2.3</h3>
       <div class="checkrow"><input type="checkbox" id="setMechNPC" checked><label for="setMechNPC" style="margin:0">👥 НПС · отношения, цели и тайны</label></div>
       <div class="checkrow"><input type="checkbox" id="setNpcInitiative" checked><label for="setNpcInitiative" style="margin:0">НПС могут первыми начинать разговор и действовать ради своей цели</label></div>
@@ -529,6 +536,8 @@
 <script src="contacts.js"></script>
 <script src="world.js"></script>
 <script src="turns.js"></script>
+<script src="life.js"></script>
+<script src="living.js"></script>
 <script src="dashboard.js"></script>
 <script src="panels.js"></script>
 <script>
@@ -983,7 +992,7 @@ ${narratorRules()}
     sys=sys.replace(/золото|золота/gi,activeMoney.code);
     sys+="\nВсе цены и денежные поля gold, rewardGold, revenue, expenses, rate указывай в "+activeMoney.code+".";
   }
-  return sys+worldRules(save)+personalityRules(save)+intakeRules();
+  return sys+worldRules(save)+lifeSummary(save)+personalityRules(save)+intakeRules();
 }
 
 // ---------- providers ----------
