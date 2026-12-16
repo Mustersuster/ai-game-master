@@ -86,6 +86,27 @@ function readNarrator(){
 function choiceLimit(){
   return {auto:4,none:0,two:2,three:3,four:4}[narratorValue("choices")];
 }
+function languageRules(lang){
+  const target=lang==="en"?"английском":"русском";
+  return "Все видимые тексты (рассказ, диалоги, варианты действий, заметки и задания) пиши на "+target+" языке. Перед ответом переведи случайные слова и фразы из любых других языков, сохраняя смысл и грамматику. Сохраняй имена, бренды и намеренные цитаты. Не выводи команды, теги, ключи JSON, внутренние рассуждения и отчёты о параметрах в тексте сцены. Служебные поля JSON оставь по схеме.";
+}
+
+// Strip explicit model control syntax, never filter prose by alphabet.
+function cleanStoryText(text){
+  return text
+    .replace(/<(think|analysis|tool_call|function_call)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,"")
+    .replace(/<\|[a-z_]+(?:\s+[^|<>]*)?\|>/gi,"")
+    .replace(/\[(?:state(?:\.\w+)?|system|tool_call|addItem|removeItem|statsDelta|elapsedMinutes|updateQuest|addQuest|инвентарь|система|команда)\s*[:=][^\]\n]*\]/gi,"")
+    .replace(/^[ \t]*(?:state\.\w+|addItem|removeItem|elapsedMinutes|statsDelta|updateQuest|addQuest|tool_call|function_call|system|система|команда)\s*[:=][^\n]*$/gim,"")
+    .replace(/(?:\bstate\.)?\b(?:addItem|removeItem|addQuest|updateQuest|rollDice|updateStats)\([^()\n]*\)/gi,"")
+    .replace(/[ \t]+([,.!?;])/g,"$1").replace(/[ \t]+$/gm,"").replace(/\n{3,}/g,"\n\n").trim();
+}
+function cleanScene(scene){
+  scene.narration=sceneText(cleanStoryText(scene.narration));
+  if(!scene.narration) throw Error("Ведущий вернул только служебный текст. Повтори запрос.");
+  scene.choices=scene.choices.map(cleanStoryText).filter(Boolean);
+}
+
 function narratorRules(){
   const classic=narratorValue("style")==="classic";
   const instructions=[];

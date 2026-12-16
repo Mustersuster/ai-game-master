@@ -8,6 +8,7 @@ function groqSystem(s,recall=""){
     'Ответ строго JSON {"narration":"текст сцены","choices":[],"mood":"calm","state":{}}.',
     "В state только изменения: hp и gold — новые значения, addItem/removeItem — название, place, conflict:{name,goal,hp,danger}, после боя, мира или ухода conflict:null, threat:{name,consequence}, statsDelta. Не дублируй события интерфейса.",
     "Герой "+c.name+", "+c.role+". "+clip(c.trait,90)+" "+traitNames(c)+". Мир "+clip(c.customWorld||GENRE_TEXT[c.genre],320)+". Тон "+c.tone+", сложность "+c.difficulty+".",
+    languageRules(c.lang),
     narratorRules(),
     "Место "+clip(s.location,100)+". "+storyDate(s)+(settings.mechTime?"":" Время заморожено.")+" HP "+sh.hp+"/"+sh.maxHp+", деньги "+coins(sh.gold)+", сытость "+sh.satiety+", вода "+sh.thirst+", опьянение "+sh.drunk+".",
     "Вещи "+clip(sh.inventory.join(", "),240)+". Надето "+clip(JSON.stringify(worn(s)),180)+". Навыки "+JSON.stringify(sh.stats),

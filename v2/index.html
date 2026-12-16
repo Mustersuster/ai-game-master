@@ -946,6 +946,7 @@ function buildSystem(save){
 Правила:
 - Пиши продолжение истории на ${langName}. Отвечай СТРОГО валидным JSON и ничем больше (без markdown, без пояснений вокруг):
 {"narration":"текст сцены и последствий действий игрока","choices":[],"mood":"одно слово-тег настроения"}
+${languageRules(c.lang)}
 ${narratorRules()}
 - mood: одно слово из списка: calm, explore, tense, battle, mystery, horror, humor, triumph, danger.
 - Не решай за игрока его обязательные выборы; дай ему действовать. Помни всё, что было в истории.
