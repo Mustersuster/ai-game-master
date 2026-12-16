@@ -286,6 +286,7 @@
     <div class="sheetbtns">
       <button class="iconbtn" id="btnHero">Герой</button>
       <button class="iconbtn" id="btnFinance">Финансы</button>
+      <button class="iconbtn" id="btnMemory">★ Память</button>
       <button class="iconbtn" id="btnDiceManual" title="Честный бросок d20 (если кубик включён в настройках)">🎲 d20</button>
       <button class="iconbtn" id="btnMusicToggle" title="Музыка вкл/выкл">🎵 Музыка</button>
       <button class="iconbtn" id="btnBoardOpen" title="Шахматы, шашки, крестики-нолики">♟ Настольная игра</button>
@@ -384,10 +385,12 @@
     </div>
 
     <div class="panel">
-      <div class="checkrow"><input type="checkbox" id="setSummarize" checked><label for="setSummarize" style="margin:0">Авто-сжатие длинной истории (суммаризация)</label></div>
+      <h3>Ведущий · 2.2</h3>
+      <div class="formGrid" id="narratorOptions"></div>
+      <div class="checkrow"><input type="checkbox" id="setSummarize" checked><label for="setSummarize" style="margin:0">Краткий пересказ длинной истории</label></div>
       <label for="setSummThreshold">Сжимать, когда ходов больше чем</label>
       <input type="number" id="setSummThreshold" value="30" min="8" max="200">
-      <p class="hint">Старые ходы модель свернёт в краткий пересказ отдельным вызовом — так приключение не упирается в лимит контекста. Последние ходы остаются как есть.</p>
+      <p class="hint">Для пересказа нужен отдельный запрос. В Groq игра сама отбирает выдержки из прошлых ходов. Полный журнал хранится в сейве.</p>
     </div>
 
     <div class="panel">
@@ -502,6 +505,7 @@
   </div>
 </div>
 
+<script src="narrator.js"></script>
 <script src="models.js"></script>
 <script src="currency.js"></script>
 <script src="calendar.js"></script>
@@ -803,25 +807,35 @@ $("btnGameBack").addEventListener("click", ()=>{ currentSaveId=null; renderHome(
 $("btnSettingsGame").addEventListener("click", ()=>openSettings("game"));
 
 function renderLog(save){
-  const log = $("log"); log.innerHTML = "";
+  const log=$("log"), rows=document.createDocumentFragment();
   if(save.earlier){
-    appendSys("Ранее: " + save.earlier);
+    appendSys("Ранее: " + save.earlier,rows);
   }
   let lastChoices = [];
-  for(const m of save.messages){
-    if(m.check) appendMsg("user",m.t+"\n"+rollText(m.check));
-    else if(m.r === "u") appendMsg("user", (m.t||"") + (m.roll!=null ? `  🎲 ${m.roll}` + (m.bonus>0 ? `+${m.bonus}=${m.roll+m.bonus}` : m.bonus<0 ? `${m.bonus}=${m.roll+m.bonus}` : "") : ""));
-    else if(m.r === "s") appendSys(m.t);
-    else { appendMsg("gm", m.t, m); lastChoices = m.c || []; }
+  for(const [index,m] of save.messages.entries()){
+    if(m.r==="u"){
+      let text=m.t||"";
+      if(m.check) text+="\n"+rollText(m.check);
+      else if(m.roll!=null){
+        text+="  🎲 "+m.roll;
+        if(m.bonus) text+=(m.bonus>0?"+":"")+m.bonus+"="+(m.roll+m.bonus);
+      }
+      appendMsg("user",text,null,rows);
+    }else if(m.r==="s") appendSys(m.t,rows);
+    else { appendMsg("gm",m.t,m,rows); lastChoices=m.c||[]; }
+    const row=rows.lastElementChild;
+    row.dataset.storyIndex=index;
+    pinControl(row,m,index);
   }
+  log.replaceChildren(rows);
   renderChoices(lastChoices);
   log.scrollTop = log.scrollHeight;
 }
-function appendMsg(kind, text, meta){
-  const log = $("log");
+function appendMsg(kind, text, meta, log=$("log")){
   const div = document.createElement("div");
   div.className = "msg " + kind;
   div.textContent = text;
+  if(kind==="gm") displayScene(div,text);
   if(meta?.timeLabel){
     const elapsed=document.createElement("small");
     elapsed.className="sceneTime";
@@ -852,21 +866,21 @@ function appendMsg(kind, text, meta){
     div.appendChild(b);
   }
   log.appendChild(div);
-  log.scrollTop = log.scrollHeight;
+  if(log.isConnected) log.scrollTop=log.scrollHeight;
   return div;
 }
-function appendSys(text){
-  const log = $("log");
+function appendSys(text,log=$("log")){
   const div = document.createElement("div");
   div.className = "msg sys"; div.textContent = text;
-  log.appendChild(div); log.scrollTop = log.scrollHeight;
+  log.appendChild(div);
+  if(log.isConnected) log.scrollTop=log.scrollHeight;
   return div;
 }
 function renderChoices(choices){
   const box = $("choices"); box.innerHTML = "";
   if(busy || !choices || !choices.length) return;
   const save=curSave();
-  for(const c of choices){
+  for(const c of choices.slice(0,choiceLimit())){
     const b = document.createElement("button"); b.className="chip"; b.textContent=c;
     const details=document.createElement("small");
     details.textContent=previewAction(save,c);
@@ -924,9 +938,8 @@ function buildSystem(save){
 
 Правила:
 - Пиши продолжение истории на ${langName}. Отвечай СТРОГО валидным JSON и ничем больше (без markdown, без пояснений вокруг):
-{"narration":"текст сцены и последствий действий игрока","choices":["короткий вариант действия 1","вариант 2"],"mood":"одно слово-тег настроения"}
-- narration: 1-3 абзаца, живо, от второго лица («ты…») или третьего — последовательно.
-- choices: 2-4 коротких разных варианта следующего действия игрока (повелительное наклонение), которые вытекают из сцены.
+{"narration":"текст сцены и последствий действий игрока","choices":[],"mood":"одно слово-тег настроения"}
+${narratorRules()}
 - mood: одно слово из списка: calm, explore, tense, battle, mystery, horror, humor, triumph, danger.
 - Не решай за игрока его обязательные выборы; дай ему действовать. Помни всё, что было в истории.
 - Необязательные поля (добавляй только когда уместно по сцене):
@@ -967,9 +980,10 @@ function buildSystem(save){
 }
 
 // ---------- providers ----------
-function apiMessages(save){
+function apiMessages(save,action=""){
   const groq=settings.provider==="groq";
-  const msgs = [{role:"system", content: groq?groqSystem(save):buildSystem(save)}];
+  const recall=sceneRecall(save,action,groq);
+  const msgs = [{role:"system", content: groq?groqSystem(save,recall):buildSystem(save)+recall}];
   const start=groq?Math.max(save.contextStart,save.messages.length-32):save.contextStart;
   for(const m of save.messages.slice(start)){
     if(m.r==="u"){
@@ -987,9 +1001,10 @@ function apiMessages(save){
 function extractNarrationPreview(partial){
   const m = partial.match(/"narration"\s*:\s*"/);
   if(!m) return "";
-  let s = partial.slice(partial.indexOf(m[0]) + m[0].length);
-  s = s.replace(/",?\s*"(choices|mood)":[\s\S]*$/, "");
-  try{ return JSON.parse('"' + s.replace(/\\$/,"") + '"'); }catch(e){ return s; }
+  // Only the narration string may appear during streaming, regardless of field order.
+  const tail=partial.slice(m.index+m[0].length);
+  const scene=tail.match(/^(?:[^"\\]|\\.)*/)[0];
+  try{ return JSON.parse('"'+scene+'"'); }catch{ return scene; }
 }
 
 function parseGM(text){
@@ -1093,7 +1108,7 @@ async function callOpenAICompat(prov, system, history, onDelta){
 async function callAnthropic(system, history, onDelta){
   const headers = {"Content-Type":"application/json", "x-api-key":settings.apiKey,
     "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true"};
-  const body = {model:settings.model, max_tokens:1500, system, stream:true,
+  const body = {model:settings.model, max_tokens:narratorValue("length")==="long"?3000:2000, system, stream:true,
     messages: history.map(m=>({role:m.role==="assistant"?"assistant":"user", content:m.content}))};
   const res = await fetchOrThrow("https://api.anthropic.com/v1/messages", {method:"POST", headers, body:JSON.stringify(body)});
   let text = "", usage = {};
@@ -1112,7 +1127,7 @@ async function callGemini(system, history, onDelta){
   const headers = {"Content-Type":"application/json", "x-goog-api-key":settings.apiKey};
   const contents = history.map(m=>({role: m.role==="assistant" ? "model" : "user", parts:[{text:m.content}]}));
   const mkBody = jsonMode => ({systemInstruction:{parts:[{text:system}]}, contents,
-    generationConfig:{maxOutputTokens:1500, ...(jsonMode?{responseMimeType:"application/json"}:{})}});
+    generationConfig:{maxOutputTokens:narratorValue("length")==="long"?3000:2000, ...(jsonMode?{responseMimeType:"application/json"}:{})}});
   let res = await fetchOrThrow(url, {method:"POST", headers, body:JSON.stringify(mkBody(true))});
   let text = "", usage = {};
   const absorb = j => {
@@ -1145,13 +1160,16 @@ async function maybeSummarize(save){
   const threshold = Math.max(8, parseInt(settings.summThreshold,10) || 30);
   const turns=save.messages.slice(save.contextStart).filter(m=>m.r==="u").length;
   if(turns <= threshold) return;
-  const keepLast = 10; // пар ходов
-  const cut = save.messages.length - keepLast*2;
+  const keepLast = Math.min(10,Math.floor(threshold/2));
+  let cut=save.messages.length, remaining=keepLast;
+  while(cut>save.contextStart&&remaining){
+    if(save.messages[--cut].r==="u") remaining--;
+  }
   if(cut <= save.contextStart) return;
   const old = save.messages.slice(save.contextStart,cut);
   const transcript = (save.summary ? "РАНЕЕ: " + save.summary + "\n\n" : "") +
     old.map(m => (m.r==="u" ? "Игрок: " : "Ведущий: ") + m.t).join("\n");
-  const sys = "Ты — архивариус текстовой RPG. Составь краткий пересказ событий (до 250 слов) на русском: герои, принятые решения игроков, ключевые места, предметы, обещания и открытые линии. Без markdown-заголовков, одним связным текстом.";
+  const sys = "Ты архивариус RPG. Перескажи до 250 слов. Удержи имена, родство, принятые решения и последствия, место и время, долги и обещания, изменения мира и открытые цели. Отличай слухи от фактов, намерения от произошедшего. Не продолжай сцену. Только известное герою. Язык: "+(save.char.lang==="en"?"английский":"русский");
   try{
     const {text} = await callProvider({system:sys, history:[{role:"user", content:transcript}], onDelta:null});
     if(text && text.trim()){
@@ -1176,6 +1194,7 @@ $("btnSettingsBack").addEventListener("click", ()=>{
 });
 
 function syncSettingsUI(){
+  syncNarrator();
   $("setMechBills").checked=settings.mechBills;
   $("setAiBills").value=settings.aiBills;
   $("setMechBills").onchange=()=>$("setAiBills").disabled=!$("setMechBills").checked;
@@ -1224,6 +1243,7 @@ function syncSettingsUI(){
   modelPicker.open();
 }
 function readSettingsUI(){
+  readNarrator();
   settings.mechBills=$("setMechBills").checked;
   settings.aiBills=$("setAiBills").value;
   settings.mechTime=$("setMechTime").checked;
@@ -1438,7 +1458,8 @@ function saveSysNote(text){
   text=text.replace(/\+(\d+) золота/g,(_,n)=>"+"+coins(Number(n)));
   save.messages.push({r:"s", t:text});
   save.updatedAt = Date.now(); putSave(save);
-  appendSys(text); renderSheet(save);
+  appendSavedEvent(save,save.messages.length-1);
+  renderSheet(save);
 }
 function sheetChanged(theSave){ const s = theSave || curSave(); if(!s) return; s.updatedAt = Date.now(); putSave(s); renderSheet(s); }
 function addItem(name){
@@ -2406,6 +2427,7 @@ function playChess(){
 
 // ---------- init ----------
 const creationTraits=traitPicker($("startTraits"));
+initNarrator();
 initPanels();
 initCurrency();
 initCalendar();

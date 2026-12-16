@@ -114,6 +114,24 @@ input[type=text],input[type=password],input[type=number],input[type=url],select,
 .msg.gm button{background:none;color:var(--muted);border:0;padding:4px 0}
 .msg.user{margin-left:auto;width:fit-content;font-size:15px;max-width:86%}
 .msg.sys{border:0;margin:0 auto;padding:8px 10px;color:#c7b994}
+#narratorOptions label{min-width:0;color:var(--muted)}
+#narratorOptions select{width:100%;min-width:0;text-overflow:ellipsis}
+#log .pinStory,.memoryRow .pinStory{float:right;border:0;background:transparent;color:var(--muted);font:20px/1 system-ui;padding:4px;width:34px;height:34px;margin:-5px -6px 0 6px}
+#log .pinStory[aria-pressed=true],.memoryRow .pinStory[aria-pressed=true]{color:var(--accent)}
+#log .msg:has(.pinStory){display:flow-root}
+#log .msg.sys .pinStory{font-size:16px}
+.msg.gm p{margin:0 0 .7em}
+.msg.gm p:last-of-type{margin-bottom:0}
+.msg.gm.story-book p{font-family:"PT Serif",Georgia,serif;line-height:1.8}
+.story-book p+p:not(.spoken){text-indent:1.35em}
+.story-speech .spoken{border-left:2px solid var(--accent2);color:#b3f2d4;padding-left:14px}
+.memoryRow{display:flex;gap:8px;border-top:1px solid var(--line);padding:12px 0}
+.memoryRow .pinStory{flex-shrink:0}
+.memoryJump{color:var(--text);font:inherit;text-align:left;background:none;border:0;overflow-wrap:anywhere;min-width:0;padding:0}
+.memoryJump:hover{color:var(--accent)}
+@media(max-width:480px){
+  #narratorOptions{grid-template-columns:1fr;gap:12px}
+}
 .gamebottom{grid-area:type;position:static;padding:12px 22px max(12px,env(safe-area-inset-bottom));min-width:0}
 .gamebottom .inner{max-width:810px}
 #choices{max-height:22dvh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}

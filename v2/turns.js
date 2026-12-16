@@ -30,7 +30,7 @@ function beginAdventure(s){
     appendSys("Чтобы получить первую сцену, укажи ключ и модель в настройках ИИ, затем нажми «Начать историю».");
     return;
   }
-  return requestPlan(s,{start:true,text:"Начни приключение, опиши первую сцену и предложи варианты действий.",minutes:0});
+  return requestPlan(s,{start:true,text:"Начни приключение с первой сцены согласно настройкам ведущего.",minutes:0});
 }
 function sendAction(rawText){
   const s=curSave(), raw=rawText.trim(), text=raw.replace(/^!/,"").trim();
@@ -79,7 +79,7 @@ async function runPending(s){
   let committed=false;
   try{
     const draft=stageTurn(s,plan);
-    const [system,...history]=apiMessages(draft);
+    const [system,...history]=apiMessages(draft,plan.start?"":plan.text);
     const prior=draft.undo.state;
     const timing=timeInstruction(plan,clockLabel(prior.minutes,prior.calendar));
     if(settings.provider==="groq"&&timing){
@@ -109,6 +109,7 @@ async function runPending(s){
       }
     }
     const gm={r:"g",t:parsed.narration,c:parsed.choices,mood:parsed.mood,usage};
+    rememberScene(gm,parsed.state?.memory);
     if(!plan.start && settings.mechTime){
       gm.timeLabel="Прошло "+durationLabel(draft.minutes-prior.minutes)+" · "+clockLabel(draft.minutes,draft.calendar);
     }

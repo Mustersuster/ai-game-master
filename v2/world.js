@@ -48,7 +48,7 @@ function recordEvent(s,note){
   s.messages.push({r:"s",t:note});
   s.updatedAt=Date.now();
   putSave(s);
-  appendSys(note);
+  appendSavedEvent(s,s.messages.length-1);
   renderSheet(s);
 }
 function passage(s,minutes){
@@ -143,7 +143,7 @@ function timeTick(){
   const before=s.messages.length;
   passage(s,1);
   putSave(s);
-  for(const note of s.messages.slice(before)) appendSys(note.t);
+  for(let i=before;i<s.messages.length;i++) appendSavedEvent(s,i);
   renderSheet(s);
 }
 let clockSeconds=0;
@@ -335,7 +335,7 @@ function worldRules(s){
   return `
 Календарь мира (дд.мм.гггг, время 24 ч): ${now}. Учитывай год, дату, день недели и время суток. Ручная смена даты задаёт текущий момент истории. ${s.deadline && settings.mechTime?"До парома "+(s.deadline-s.minutes)+" мин.":""}
 ${s.char.opening||""} ${s.partner?"Вместе с героем "+s.partner.char.name+" ("+s.partner.char.role+"). Действует "+s.char.name+". У каждого свой кошелёк и рюкзак.":""}
-Клиент определяет исход d20. Соблюдай его, объясни цену и продвинь сюжет даже при неудаче. Предложи разные пути, с понятными рисками. Учитывай только надетое снаряжение ${JSON.stringify(worn(s))}. Не повторяй изменения от событий интерфейса.
+Клиент определяет исход d20. Соблюдай его, объясни цену и продвинь сюжет даже при неудаче. Учитывай только надетое снаряжение ${JSON.stringify(worn(s))}. Не повторяй изменения от событий интерфейса.
 В state по ситуации добавь conflict:{name,goal,hp,danger} (или null после боя), threat:{name,consequence} нарастающая угроза (null при устранении), travelMinutes и risk для перехода. Текущий конфликт ${JSON.stringify(s.conflict||null)}, угроза ${JSON.stringify(s.threat||null)} (при 4 меняй сцену). При бегстве дай путь отступления.
 ${settings.mechNPC!==false?"NPC: id, имя, последнее событие, обещание, черты характера. Учитывай "+JSON.stringify(s.npcs.map(n=>[n.id,n.name,n.event,n.promise,traitNames(n)]))+". Для магазина укажи shop.merchant — имя продавца.":""}
 ${settings.mechQuests!==false?"У задания задай step (следующая улика), alternative, rewardGold и rewardItem. В updateQuest обновляй step и status по id или title. Клиент сам выдаст награду, исключи её из gold и addItem. "+JSON.stringify(s.quests.map(q=>[q.id,q.title,q.status,q.step,q.alternative])):""}

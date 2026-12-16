@@ -1,20 +1,22 @@
 // Bound dynamic fields independently so a large save cannot crowd out the turn rules.
-function groqSystem(s){
+function groqSystem(s,recall=""){
   const c=s.char, sh=s.sheet;
   const clip=(value,size)=>String(value||"").slice(0,size);
   const recent=rows=>clip(JSON.stringify(rows.slice(-5)),450);
   const rules=[
     "Ты ведущий текстовой RPG. Язык "+(c.lang==="en"?"английский":"русский")+". Опиши последствия хода, соблюдай итог d20, не решай за игрока.",
-    'Ответ строго JSON {"narration":"1–3 абзаца","choices":["2–4 разных действия"],"mood":"calm","state":{}}.',
+    'Ответ строго JSON {"narration":"текст сцены","choices":[],"mood":"calm","state":{}}.',
     "В state только изменения: hp и gold — новые значения, addItem/removeItem — название, place, conflict:{name,goal,hp,danger} или null, threat:{name,consequence}, statsDelta. Не дублируй события интерфейса.",
     "Герой "+c.name+", "+c.role+". "+clip(c.trait,90)+" "+traitNames(c)+". Мир "+clip(c.customWorld||GENRE_TEXT[c.genre],320)+". Тон "+c.tone+", сложность "+c.difficulty+".",
+    narratorRules(),
     "Место "+clip(s.location,100)+". "+storyDate(s)+(settings.mechTime?"":" Время заморожено.")+" HP "+sh.hp+"/"+sh.maxHp+", деньги "+coins(sh.gold)+", сытость "+sh.satiety+", вода "+sh.thirst+", опьянение "+sh.drunk+".",
     "Вещи "+clip(sh.inventory.join(", "),240)+". Надето "+clip(JSON.stringify(worn(s)),180)+". Навыки "+JSON.stringify(sh.stats),
     "Конфликт и угроза "+clip(JSON.stringify([s.conflict,s.threat]),330),
+    recall,
     clip(c.opening,160),clip(c.worldNote,200),clip(settings.worldExtra,200),clip(settings.customPrompt,350)
   ];
   if(s.partner) rules.push("Напарник "+s.partner.char.name+" · "+s.partner.char.role);
-  if(settings.mechNPC) rules.push("state.npc:{name,role,attitude,note,event,promise}. Знакомые "+recent(s.npcs.map(n=>[n.name,n.role,n.attitude,traitNames(n),n.event,n.promise,n.note])));
+  if(settings.mechNPC) rules.push("state.npc:{name,role,attitude,note,event,promise}.");
   if(settings.mechQuests) rules.push("state.addQuest:{title,goal,reward} или updateQuest:{title,status}. Задания "+recent(s.quests.filter(q=>q.status==="active")));
   if(settings.miniGames) rules.push("Иногда minigame:{type:clicks|reaction|sequence,task}. В магазине shop:{type,merchant}.");
   if(stressActive(s)) rules.push("Стресс "+sh.stress+"/300. state.stress:{kind:against|aligned|shock|relief,trait:ID,reason}. Черты "+s.char.traits.join(", ")+". Хобби "+c.hobby+". Привычки "+sh.habits.map(id=>pastimes[id].name).join(", "));

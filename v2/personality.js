@@ -130,7 +130,7 @@ function personalityRules(s){
   if(s.partner?.char.traits?.length) rules+="\nХарактер напарника "+s.partner.char.name+": "+traitNames(s.partner.char)+".";
   if(!traits.length) return rules;
   rules+="\nХарактер действующего героя: "+traits.map(t=>t.id+" — "+t.name+". "+t.tension).join(" ")+
-    " Предлагай решения в духе героя и иногда трудные альтернативы. Выбирает игрок.";
+    " Показывай, чем поступки важны для героя. Выбирает игрок.";
   if(!stressActive(s)) return rules;
   const sh=s.sheet;
   return rules+`
