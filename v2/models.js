@@ -21,7 +21,7 @@ function groqSystem(s,recall=""){
   if(settings.miniGames) rules.push("Только для нового препятствия minigame:{type:clicks|reaction|sequence,task}. В магазине shop:{type,merchant}.");
   if(stressActive(s)) rules.push("Стресс "+sh.stress+"/300. state.stress:{kind:against|aligned|shock|relief,trait:ID,reason}. Черты "+s.char.traits.join(", ")+". Хобби "+c.hobby+". Привычки "+sh.habits.map(id=>pastimes[id].name).join(", "));
   rules.push("Только за еду и питьё героя state.intake:{food:meal|snack,drink:true,foodItem,drinkItem}. Item — название из рюкзака или external для угощения. При срыве укажи false. Расход и лечение учтёт игра.");
-  rules.push("Работа "+sh.job.name+". Доходы и платежи учтёт игра. Организации "+recent(s.accounts.map(a=>[a.name,a.leader,coins(a.balance),a.description]))+". Новая организация state.account:{name,type,leader,revenue,expenses,members}.");
+  rules.push("Работа "+sh.job.name+". Доходы и платежи учтёт игра. Организации "+recent(s.accounts.map(a=>[a.name,a.leader,coins(a.balance),"Штат "+headcount(a),a.description]))+". Новая организация state.account:{name,type,leader,revenue,expenses,members}.");
   if(settings.mechBills&&settings.aiBills!=="off") rules.push("Регулярные расходы state.expense:{name,payer,period,amount}.");
   if(s.summary) rules.push("Ранее "+clip(s.summary,500));
   if(settings.summarize&&s.messages.length>12){

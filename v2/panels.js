@@ -10,11 +10,7 @@ function renderSheet(s){
   $("clock").hidden=settings.mechTime===false;
   $("clock").textContent=settings.mechTime===false?"":clockLabel(s.minutes,s.calendar);
   $("clock").title=storyDate(s)+" · Открыть календарь";
-  const status=[];
-  if(settings.mechSatiety) status.push("Сытость "+sh.satiety);
-  if(settings.mechThirst) status.push("Вода "+sh.thirst);
-  if(settings.mechDrunk&&sh.drunk) status.push(drunkStageName(sh.drunk)+" "+sh.drunk);
-  $("sheetSurvival").textContent=status.join(" · ");
+  renderDashboard(s,locked||dead);
   $("btnInvTab").textContent="Инвентарь · "+(sh.inventory.length+sh.gear.length);
   const offers=s.offer || settings.mechBills && settings.aiBills!=="off" && s.billOffers.length;
   $("btnFinance").textContent=offers?"Финансы · новое":s.accounts.length?"Финансы · "+s.accounts.length:"Финансы";
@@ -290,6 +286,7 @@ function bookMarks(s,body){
   });
 }
 function initPanels(){
+  initDashboard();
   $("startJob").innerHTML=occupationField();
   editOccupation($("startJob"),incomeSource("",0));
   $("btnMenu").onclick=()=>{

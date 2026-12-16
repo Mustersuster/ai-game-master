@@ -327,7 +327,7 @@ function worldRules(s){
   const now=storyDate(s)+(settings.mechTime===false?". Время отключено, заморозь часы и сроки.":"");
   const accounts=s.accounts.map(a=>({
     name:a.name,type:accountTypes[a.type],description:a.description,activity:a.activity,leader:a.leader||null,
-    balance:coins(a.balance),earning:a.earning!==false,netNextHour:coins(hourly(a,s)),members:a.sources.map(p=>p.name)
+    balance:coins(a.balance),earning:a.earning!==false,netNextHour:coins(hourly(a,s)),headcount:headcount(a),unnamed:a.staff?.count||0,members:a.sources.map(p=>[p.name,p.role||"",p.paused?"пауза":rateLabel(p),rateLabel(p.salary)])
   }));
   return `
 Календарь мира (дд.мм.гггг, время 24 ч): ${now}. Учитывай год, дату, день недели и время суток. Ручная смена даты задаёт текущий момент истории. ${s.deadline && settings.mechTime?"До парома "+(s.deadline-s.minutes)+" мин.":""}
@@ -336,7 +336,7 @@ ${s.char.opening||""} ${s.partner?"Вместе с героем "+s.partner.char
 В state по ситуации добавь conflict:{name,goal,hp,danger} (обязательно null после победы, поражения, сдачи, примирения или успешного ухода), threat:{name,consequence} нарастающая угроза (null при устранении), travelMinutes и risk для перехода. Текущий конфликт ${JSON.stringify(s.conflict||null)}, угроза ${JSON.stringify(s.threat||null)} (при 4 меняй сцену). При бегстве дай путь отступления.
 Для магазина укажи shop.merchant — имя продавца.
 ${settings.mechQuests!==false?"У задания задай step (следующая улика), alternative, rewardGold и rewardItem. В updateQuest обновляй step и status по id или title. Клиент сам выдаст награду, исключи её из gold и addItem. "+JSON.stringify(s.quests.map(q=>[q.id,q.title,q.status,q.step,q.alternative])):""}
-Занятие игрока: ${s.sheet.job.name||"свободное"}. ${s.sheet.job.enabled?"Доход "+coins(s.sheet.job.rate)+" за час уже учтён в кошельке.":"Нет регулярного дохода."} Учитывай занятие в сценах. Никогда не начисляй зарплату повторно.
-Организации: ${JSON.stringify(accounts)}. Учитывай описание, цели и состав каждой. Только указанный leader руководит организацией. При null руководство коллективное. Герой управляет организацией только если выбран главой. Кассы и взносы участников учитывает клиент отдельно от gold. При открытии бизнеса или вступлении в объединение предложи state.account={name,description,activity,leader:"имя главы или пустая строка",type:"business|company|guild|other",revenue:число,expenses:число,members:[{name,rate:число}]}, ставки за час, помимо личных денег героя.
+Занятие игрока: ${s.sheet.job.name||"свободное"}. ${s.sheet.job.enabled?"Доход "+rateLabel(s.sheet.job)+" уже учтён в кошельке.":"Нет регулярного дохода."} Учитывай занятие в сценах. Никогда не начисляй зарплату повторно.
+Организации: ${JSON.stringify(accounts)}. Учитывай описание, цели и состав каждой. Только указанный leader руководит организацией. При null руководство коллективное. Герой управляет организацией только если выбран главой. headcount включает именных и остальных сотрудников. Не придумывай полный список. Участники указаны как имя, роль, взнос и зарплата с периодами. Взносы и зарплаты уже учтены в счёте организации, не меняй gold героя из-за них. При открытии бизнеса или вступлении в объединение предложи state.account={name,description,activity,leader:"имя главы или пустая строка",type:"business|company|guild|other",revenue:число,expenses:число,members:[{name,rate:число}]}, ставки за час, помимо личных денег героя.
 ${settings.miniGames?"Только при новом нерешённом препятствии предложи minigame с type и конкретной задачей task. Обычные беседы и уже разыгранные проверки пропускай.":"Мини-игры выключены."}${billRules(s)}`;
 }

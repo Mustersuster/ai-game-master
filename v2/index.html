@@ -270,6 +270,7 @@
     <button class="iconbtn" id="btnGameBack">← К списку</button>
     <div class="title" id="gameTitle">Приключение</div>
     <button class="iconbtn" id="btnExportSave" title="Экспорт сейва JSON">⬇ JSON</button>
+    <button class="iconbtn" id="btnReading" aria-label="Настройки чтения">Аа</button>
     <button class="iconbtn" id="btnSettingsGame" title="Настройки ИИ">⚙</button>
   </div>
   <aside class="sheetbar" id="sheetbar">
@@ -319,9 +320,11 @@
         <textarea id="inAction" rows="1" placeholder="Что делает твой герой?.." maxlength="2000"></textarea>
         <button class="btn" id="btnSend" aria-label="Отправить">➤</button>
       </div>
+      <nav id="fastNav" aria-label="Быстрый доступ"></nav>
       <div class="actionsrow">
         <button class="iconbtn" id="btnUndo">↩ Отменить ход</button>
         <button class="iconbtn" id="btnRegen">↻ Новый ответ</button>
+        <button class="iconbtn" id="toLatest" aria-label="К последней сцене">↓</button>
       </div>
     </div>
   </div>
@@ -526,6 +529,7 @@
 <script src="contacts.js"></script>
 <script src="world.js"></script>
 <script src="turns.js"></script>
+<script src="dashboard.js"></script>
 <script src="panels.js"></script>
 <script>
 "use strict";
@@ -785,7 +789,7 @@ $("btnStartGame").addEventListener("click", async () => {
   save.calendar=startCalendar;
   save.sheet.gold=fromDisplay(resolvedStartGold(),null,startMoney);
   prepareSave(save);
-  readOccupation($("startJob"),save.sheet.job,startMoney);
+  readOccupation($("startJob"),save.sheet.job,startMoney,save);
   if(campaign?.ferry){
     save.deadline=180;
     save.location="Речной порт";
