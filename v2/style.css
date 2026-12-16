@@ -288,3 +288,63 @@ input.traitSearch{margin:10px 0;width:100%}
   .traitCard{flex-direction:row;justify-content:space-between}
   .traitCard small{flex-basis:100%}
 }
+
+/* NPC directory and the active hero's relationships */
+.ovcard:has(.contactList){max-width:860px}
+.contactsHeading,.contactCard header,.contactButtons{display:flex;align-items:center;gap:10px}
+.contactsHeading{justify-content:space-between;font-size:14px;color:var(--muted)}
+.contactsHeading b{color:var(--text)}
+.contactsHeading button{flex:none}
+.contactHelp,.contactHistory{color:var(--muted);font-size:14px;line-height:1.5}
+.contactHelp{margin:4px 0 12px}
+.contactHistory{margin:8px 0 2px}
+.contactHistory summary,.contactHelp summary{padding:6px 0;color:var(--accent2)}
+.contactList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(325px,100%),1fr));gap:14px;margin-top:14px}
+.contactList:not(:has(article:not([hidden]))){display:none}
+.contactCard{display:flex;flex-direction:column;min-width:0;padding:17px;border-radius:16px;background:linear-gradient(150deg,#1b3630,#112622);border:1px solid #35544a}
+.contactCard header>div{min-width:0;flex:1}
+.contactCard header strong{font:600 21px/1.2 "PT Serif",Georgia,serif}
+.contactCard small,.contactForm small{display:block;color:var(--muted);font-size:13px}
+.contactAvatar{flex:none;display:grid;place-items:center;width:43px;height:43px;color:var(--accent);background:#393527;border-radius:50%;box-shadow:inset 0 0 0 1px #967945,inset 0 0 0 4px #1d2a21;font:600 22px Georgia,serif}
+.attitude{flex:none;border-radius:20px;border:1px solid currentColor;color:var(--muted);font-size:12px;padding:2px 9px}
+.attitude.friend{color:var(--accent2)}
+.attitude.enemy,.contactButtons .deleteContact{color:#ffac96}
+.bondRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:17px 0}
+.trust{--tone:var(--accent2)}
+.respect{--tone:var(--accent)}
+.fear{--tone:#f79f87}
+.bond{display:flex;justify-content:space-between;flex-wrap:wrap;gap:1px 3px;align-items:baseline;color:#cee0d8;font-size:13px}
+.bond b,.bondAdjust output{color:var(--tone);font-weight:700;font-variant-numeric:tabular-nums}
+.bond>i,.bond i i{display:block;background:#071a16;height:5px;border-radius:4px}
+.bond>i{flex-basis:100%;margin-top:4px}
+.bond i i{background:var(--tone)}
+.contactFacts,.contactHistory[open]{font-size:14px}
+.contactFacts p,.contactHistory p{margin:0 0 6px}
+.contactFacts b,.contactHistory b{display:inline-block;margin-right:8px;color:var(--muted);font-size:12px}
+.contactHistory p{border-left:2px solid #426354;padding-left:10px;color:var(--text)}
+.contactButtons{gap:6px;flex-wrap:wrap;margin-top:auto}
+.contactButtons .traitSummary{width:100%;padding-top:10px;border-top:1px solid var(--line)}
+#ovBody .contactButtons button{margin:0;flex:auto;font-size:13px;padding:8px 10px}
+.contactButtons .contactTalk{width:100%;background:#245242;color:#c3f6db;border:1px solid #427962}
+.contactForm{display:grid;gap:12px;margin-top:22px;border-top:1px solid var(--line);padding-top:16px;scroll-margin-top:90px}
+.contactForm.editing{margin-top:0;border:none}
+.contactForm h3,.contactForm label,.contactForm .hint{margin:0}
+.contactPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.contactForm input,.contactForm select,.contactForm textarea{width:100%;margin:4px 0 0}
+.contactForm input:not([type=range]),#ovBody input[type=search]{width:100%;border:1px solid var(--line);border-radius:11px;background:#0b1b19;color:var(--text);padding:12px;font:inherit;font-size:16px}
+.contactForm .bondAdjust{display:grid;grid-template-columns:1fr auto;align-items:center;color:var(--text);font-size:15px}
+.contactForm .bondAdjust input{grid-column:1/-1;padding:0;accent-color:var(--tone);height:28px;margin:0}
+#btnNpcReply{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:520px){
+  .contactCard{padding:13px}
+  .bondRow{gap:9px}
+  .bond{font-size:12px}
+  .contactPair{grid-template-columns:minmax(0,1fr)}
+  .contactForm{grid-template-columns:minmax(0,1fr)}
+  .contactForm input,.contactForm select,.contactForm textarea{font-size:16px}
+}
+@media(max-width:365px){
+  .bond span{flex-basis:100%}
+  .contactCard header{gap:7px}
+  .contactAvatar{width:34px;height:34px;font-size:18px}
+}

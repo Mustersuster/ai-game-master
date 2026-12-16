@@ -54,6 +54,7 @@ function stageTurn(s,plan){
     draft.stats.turns++;
     if(check?.roll===20) draft.stats.crits++;
     if(check?.roll===1) draft.stats.fumbles++;
+    delete draft.npcMoment;
     delete draft.challenge;
     delete draft.shop;
     if(plan.minutes!=null){
@@ -79,7 +80,9 @@ async function runPending(s){
   let committed=false;
   try{
     const draft=stageTurn(s,plan);
-    const [system,...history]=apiMessages(draft,plan.start?"":plan.text);
+    const action=plan.start?"":plan.text;
+    const lead=nextContact(draft,action);
+    const [system,...history]=apiMessages(draft,action,lead);
     const prior=draft.undo.state;
     const timing=timeInstruction(plan,clockLabel(prior.minutes,prior.calendar));
     if(settings.provider==="groq"&&timing){
@@ -121,6 +124,7 @@ async function runPending(s){
     if(!plan.start) applyStress(draft,plan,parsed.state?.stress,prior.sheet.hp);
     planScene(draft,parsed);
     settleConflict(draft,prior.conflict,parsed);
+    contactInitiative(draft,lead,parsed);
     await maybeSummarize(draft);
     const latest=getSave(s.id);
     if(latest?.pending?.id!==plan.id || latest.revision!==s.revision) throw Error("Партия изменилась в другой вкладке. Открой её снова.");

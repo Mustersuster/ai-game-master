@@ -9,13 +9,13 @@ function game(){
   const ctx=vm.createContext({
     settings:{},pickRnd:arr=>arr[Math.floor(Math.random()*arr.length)]
   });
-  for(const file of ["personality.js","world.js"]){
+  for(const file of ["personality.js","people.js","world.js"]){
     vm.runInContext(readFileSync(join(__dirname,"../v2",file),"utf8"),ctx,{filename:file});
   }
   return ctx;
 }
 function character(ctx){
-  const s={char:{traits:["truth","justice","greed"]},sheet:{hp:20},messages:[],npcs:[]};
+  const s={stats:{turns:0},char:{name:"Лея",traits:["truth","justice","greed"]},sheet:{hp:20},messages:[],npcs:[]};
   ctx.preparePersonality(s);
   return s;
 }

@@ -16,7 +16,6 @@ function groqSystem(s,recall=""){
     clip(c.opening,160),clip(c.worldNote,200),clip(settings.worldExtra,200),clip(settings.customPrompt,350)
   ];
   if(s.partner) rules.push("Напарник "+s.partner.char.name+" · "+s.partner.char.role);
-  if(settings.mechNPC) rules.push("state.npc:{name,role,attitude,note,event,promise}.");
   if(settings.mechQuests) rules.push("state.addQuest:{title,goal,reward} или updateQuest:{title,status}. Задания "+recent(s.quests.filter(q=>q.status==="active")));
   if(settings.miniGames) rules.push("Только для нового препятствия minigame:{type:clicks|reaction|sequence,task}. В магазине shop:{type,merchant}.");
   if(stressActive(s)) rules.push("Стресс "+sh.stress+"/300. state.stress:{kind:against|aligned|shock|relief,trait:ID,reason}. Черты "+s.char.traits.join(", ")+". Хобби "+c.hobby+". Привычки "+sh.habits.map(id=>pastimes[id].name).join(", "));

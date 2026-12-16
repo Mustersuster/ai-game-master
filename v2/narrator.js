@@ -80,6 +80,7 @@ function choiceLimit(){
 function narratorRules(){
   const instructions=[];
   for(const [key,[,options]] of Object.entries(narratorFields)){
+    if(key==="autonomy"&&(settings.npcInitiative===false||settings.mechNPC===false)) continue;
     if(key!=="choices") instructions.push(options[narratorValue(key)][1]);
   }
   const count=narratorFields.choices[1][narratorValue("choices")][1];
@@ -88,7 +89,7 @@ function narratorRules(){
     :"Верни choices:[] и оставь решение игроку без списка действий в тексте.");
   return instructions.join(" ")+`
 Начни с последствия, без пересказа хода. Не придумывай решения, мысли и реплики героя. Не повторяй имя и финальный вопрос. Допускай тихие сцены. Учитывай время, погоду, место и свидетелей. У НПС свой голос по возрасту, опыту, профессии и характеру. Они могут ошибаться, перебивать, скрывать правду. Показывай мотивы поступками. Реплики с новой строки через тире.
-Новые устойчивые факты коротко в state.memory: поля hero, story, npc, finance, world — строки по необходимости. Тайны, ложь и скрытые планы только в state.memory.secret={key,text}, обновляй по тому же key. При раскрытии укажи state.memory.reveal=key. До раскрытия давай лишь улики. В narration, choices и публичных полях только доступное герою.`;
+Новые устойчивые факты коротко в state.memory: поля hero, story, npc, finance, world — строки по необходимости. Общие тайны мира и скрытые планы в state.memory.secret={key,text}, обновляй по тому же key. При раскрытии укажи state.memory.reveal=key. До раскрытия давай лишь улики. В narration, choices и публичных полях только доступное герою.`;
 }
 
 const factLabels={hero:"Герой и семья",story:"Сюжет",npc:"Знакомые",finance:"Финансы",world:"Мир"};
@@ -125,7 +126,7 @@ function memoryTerms(text){
     .filter(w=>w.length>=3)
     .map(w=>w.length>=4?w.replace(/(?:ами|ями|ому|ему|ого|его|ом|ой|ей|ах|ях|у|а|я|ы|и|е|ю)$/u,""):w);
 }
-function sceneRecall(s,action,compact){
+function sceneRecall(s,action,compact,lead=null){
   const {pins,facts,secrets}=storyRecords(s);
   const terms=new Set(memoryTerms(action));
   const score=text=>memoryTerms(text).reduce((n,t)=>n+Number(terms.has(t)),0);
@@ -143,11 +144,8 @@ function sceneRecall(s,action,compact){
     }
     if(selected.length) lines.push(label+" "+selected.join(" | "));
   }
-  const npcs=settings.mechNPC?s.npcs.map((n,index)=>({n,index,score:score(n.name)})).sort(rank):[];
-  if(compact){
-    const people=npcs.slice(0,5).map(({n,index})=>({index,text:[n.name,n.role,n.attitude,traitNames(n),n.promise,n.event,n.note].filter(Boolean).join(" · ")}));
-    add("Знакомые:",people,400,210);
-  }
+  const npcs=settings.mechNPC!==false?s.npcs.map((n,index)=>({n,index,score:score(n.name)})).sort(rank):[];
+  const contacts=contactContext(s,action,compact,lead);
   add("Закреплено:",pins,compact?360:2200,compact?180:600);
   const privateNotes=Array.from(secrets,([key,text],index)=>({index,text:key+" · "+text}));
   add("Тайно, только для ведущего:",privateNotes,compact?240:1100,300);
@@ -167,7 +165,8 @@ function sceneRecall(s,action,compact){
   }
   const excerpts=past.sort(rank).slice(0,compact?2:4);
   if(excerpts.length) lines.push("Из прошлых встреч: "+excerpts.map(r=>r.text).join(" | "));
-  return lines.length?"\nСправка о прошлом. Учитывай более свежие изменения.\n"+lines.join("\n"):"";
+  const history=lines.length?"\nСправка о прошлом. Учитывай более свежие изменения.\n"+lines.join("\n"):"";
+  return (contacts?"\n"+contacts:"")+history;
 }
 
 function displayScene(div,text){

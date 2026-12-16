@@ -28,6 +28,7 @@ function renderSheet(s){
   ].filter(Boolean);
   $("situation").textContent=situation.join(" / ");
   $("btnShop").hidden=!s.shop;
+  renderNpcReply(s,locked||dead);
   $("btnTrial").hidden=!s.challenge||!settings.miniGames;
   $("btnFlee").hidden=!danger;
   $("btnRetry").hidden=busy||(!s.pending && s.messages.some(m=>m.r==="g"));
@@ -211,7 +212,7 @@ function shopPrice(name){
 function openShop(){
   const s=curSave(), sh=s.sheet;
   const shop=SHOP_TYPES[s.shop.type];
-  const merchant=s.npcs.find(n=>sameName(n.name,s.shop.merchant));
+  const merchant=settings.mechNPC!==false&&s.npcs.find(n=>sameName(n.name,s.shop.merchant));
   const discount=merchant?.attitude==="friend"?0.85:merchant?.attitude==="enemy"?1.25:1;
   openOverlay(shop.title);
   const body=$("ovBody");

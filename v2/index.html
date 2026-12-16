@@ -305,6 +305,7 @@
       <button type="button" id="btnStress" hidden></button>
       <button id="btnRetry" class="btn small warn" hidden>Повторить запрос</button>
       <button id="btnShop" class="btn small" hidden>Торговец</button>
+      <button id="btnNpcReply" class="btn small" hidden></button>
       <button id="btnTrial" class="btn small" hidden>Испытание</button>
       <button id="btnFlee" class="iconbtn" hidden>Отступить</button>
     </div>
@@ -447,13 +448,19 @@
     </div>
 
     <div class="panel">
+      <h3>Живые персонажи · 2.3</h3>
+      <div class="checkrow"><input type="checkbox" id="setMechNPC" checked><label for="setMechNPC" style="margin:0">👥 НПС · отношения, цели и тайны</label></div>
+      <div class="checkrow"><input type="checkbox" id="setNpcInitiative" checked><label for="setNpcInitiative" style="margin:0">НПС могут первыми начинать разговор и действовать ради своей цели</label></div>
+      <p class="hint">Частота зависит от «Самостоятельности мира». Для отдельного персонажа её можно выбрать в карточке НПС.</p>
+      <p class="hint">Тайны скрыты от героя до раскрытия. Они хранятся в сохранении и передаются ведущему вместе с контекстом сцены.</p>
+    </div>
+    <div class="panel">
       <h3 style="margin:0 0 6px">🆕 Новые механики (можно выключать)</h3>
       <div class="checkrow"><input type="checkbox" id="setMechStress" checked><label for="setMechStress" style="margin:0">Стресс и привычки героя</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechTTS" checked><label for="setMechTTS" style="margin:0">🔊 Кнопка «слушать» у сообщений ведущего (голос браузера)</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechBook" checked><label for="setMechBook" style="margin:0">📖 Экспорт истории книгой (HTML/TXT)</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechStats" checked><label for="setMechStats" style="margin:0">📊 Кнопка статистики партии</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechCharGen" checked><label for="setMechCharGen" style="margin:0">🎲 Генератор случайного героя и готовые кампании</label></div>
-      <div class="checkrow"><input type="checkbox" id="setMechNPC" checked><label for="setMechNPC" style="margin:0">👥 Карточки NPC (в отдельной вкладке)</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechQuests" checked><label for="setMechQuests" style="margin:0">📜 Журнал квестов</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechMap" checked><label for="setMechMap" style="margin:0">🗺 Карта мира и континентов</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechFonts" checked><label for="setMechFonts" style="margin:0">🔤 Выбор шрифта текста</label></div>
@@ -514,6 +521,8 @@
 <script src="bills.js"></script>
 <script src="personality.js"></script>
 <script src="intake.js"></script>
+<script src="people.js"></script>
+<script src="contacts.js"></script>
 <script src="world.js"></script>
 <script src="turns.js"></script>
 <script src="panels.js"></script>
@@ -543,7 +552,7 @@ let busy = false;
 function loadSettings(){
   const defaults = {provider:"openrouter", apiKey:"", model:"", customUrl:"",
     summarize:true, summThreshold:30, mechTime:true, secondsPerMinute:10, sandbox:false, mechBills:true, aiBills:"ask", mechStress:true,
-    diceEnabled:true, diceMode:"important", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true, mechSatiety:true, mechThirst:true, mechDrunk:true, mechTTS:true, mechBook:true, mechStats:true, mechCharGen:true, mechNPC:true, mechQuests:true, mechMap:true, mechFonts:true, mechSkills:true, fontName:"", startGoldMode:"normal", startGoldCustom:50,
+    diceEnabled:true, diceMode:"important", musicEnabled:true, musicVolume:0.4, miniGames:true, miniRewards:true, mechSatiety:true, mechThirst:true, mechDrunk:true, mechTTS:true, mechBook:true, mechStats:true, mechCharGen:true, mechNPC:true, npcInitiative:true, mechQuests:true, mechMap:true, mechFonts:true, mechSkills:true, fontName:"", startGoldMode:"normal", startGoldCustom:50,
     customPrompt:"", worldExtra:""};
   try{
     const s = Object.assign({}, defaults, JSON.parse(localStorage.getItem(SETTINGS_KEY) || localStorage.getItem("aigm_settings_v1") || "{}"));
@@ -944,7 +953,6 @@ ${narratorRules()}
   "shop":{"type":"grocery|weapon|magic|inn|market|smithy|tech|clothes|jewelry"} — ТОЛЬКО если герой СЕЙЧАС физически находится в магазине/у прилавка в текущей сцене и может покупать (укажи тип); НЕ указывай, если магазин/лавка/таверна лишь упомянуты, герой проходит мимо, идёт туда или уже ушёл,
   "minigame":{"type":"clicks|reaction|sequence","task":"конкретное препятствие"} — только для нового испытания, если мини-игры включены.`;
   if(settings.mechQuests!==false) sys += '\n- Если игрок принимает задание, добавь в state: "addQuest":{"title":"...","goal":"...","reward":"..."}. Когда задание выполнено/провалено — "updateQuest":{"title":"...","status":"done"} (статусы: active/done/failed).';
-  if(settings.mechNPC!==false) sys += '\n- Если появляется важный персонаж или отношения меняются, укажи в state: "npc":{"name":"...","role":"...","attitude":"friend|enemy|neutral","note":"..."} (можно массив "npcs":[...]).';
   if(settings.mechMap!==false && save.char.mapId==="routes") sys+="\n- При смене места укажи вымышленную локацию state.place, время пути travelMinutes в минутах и риск risk.";
   else if(settings.mechMap!==false) sys += '\n- Когда герой перемещается, всегда указывай в state: "place":"Город, регион, континент" (континенты: Европа, Азия, Африка, Северная Америка, Южная Америка).';
   const sh = ensureSheet(save);
@@ -952,10 +960,6 @@ ${narratorRules()}
   const gearListNow = (sh.gear||[]).map(g => `${g.name} (+${g.bonus})`).join(", ");
   sys += `\n\nЛист персонажа (текущее состояние, учитывай его): HP ${sh.hp}/${sh.maxHp}, кошелёк: ${coins(sh.gold)}, инвентарь: ${sh.inventory.length ? sh.inventory.join(", ") : "пусто"}${gearListNow ? `, снаряжение с бонусами: ${gearListNow}` : ""}. Суммарные бафы снаряжения: оружие +${bnsNow.weapon||0}, броня +${bnsNow.armor||0}, удача +${bnsNow.luck||0}. Код клиента САМ прибавляет эти бонусы к броскам d20 (оружие — к атакам, броня — к защите и опасным действиям, удача — к любым важным проверкам), поэтому силу снаряжения учитывай в narration качественно. Иногда, когда уместно по сюжету (победа над врагом, находка, покупка у мастера), выдавай герою новое снаряжение: через state.addItem называй его по-русски с типом и качеством ('Стальной меч', 'Зачарованные доспехи', 'Амулет удачи') — код сам определит бонус по названию, — или напрямую через state.addGear {"name":"...","slot":"weapon|armor|accessory","bonus":1-7}. Сытость: ${sh.satiety}/100, жажда (вода в организме): ${sh.thirst}/100, опьянение: ${sh.drunk}/100 — ${drunkStageName(sh.drunk)}. Учитывай в narration: при сытости или воде 0 герой голодает/сохнет и слабеет вплоть до смерти; опьянение 100 — смерть от алкогольного отравления. Если в сцене герой получает или тратит предметы, золото или здоровье — обязательно укажи это в поле state.`;
   if(c.trait && c.trait.trim()) sys += `\nЧерта героя: ${c.trait}. Учитывай её в описании и последствиях.`;
-  if(settings.mechNPC !== false && save.npcs && save.npcs.length){
-    const attRu = {friend:"друг", enemy:"враг", neutral:"нейтрал"};
-    sys += `\n- Персонажи и отношения к герою:\n` + save.npcs.map(n => `- ${n.name} (${n.role || "—"}, отношение: ${attRu[n.attitude] || "нейтрал"}${n.note ? "; " + n.note : ""})`).join("\n") + `\nДрузья помогают и могут давать скидки, враги вредят и отказывают, нейтралы — по ситуации. Цены и помощь NPC должны зависеть от отношения.`;
-  }
   if(settings.mechQuests !== false && save.quests && save.quests.length){
     const aq = save.quests.filter(q => q.status === "active");
     if(aq.length) sys += `\n- Активные задания:\n` + aq.map(q => `- ${q.title}${q.goal ? ": " + q.goal : ""}${q.reward ? " (награда: " + q.reward + ")" : ""}`).join("\n");
@@ -977,9 +981,9 @@ ${narratorRules()}
 }
 
 // ---------- providers ----------
-function apiMessages(save,action=""){
+function apiMessages(save,action="",lead=null){
   const groq=settings.provider==="groq";
-  const recall=sceneRecall(save,action,groq);
+  const recall=sceneRecall(save,action,groq,lead);
   const msgs = [{role:"system", content: groq?groqSystem(save,recall):buildSystem(save)+recall}];
   const start=groq?Math.max(save.contextStart,save.messages.length-32):save.contextStart;
   for(const m of save.messages.slice(start)){
@@ -1223,6 +1227,9 @@ function syncSettingsUI(){
   $("setMechCharGen").checked = settings.mechCharGen !== false;
   $("setMechStress").checked = settings.mechStress !== false;
   $("setMechNPC").checked = settings.mechNPC !== false;
+  $("setNpcInitiative").checked=settings.npcInitiative!==false;
+  $("setMechNPC").onchange=()=>$("setNpcInitiative").disabled=!$("setMechNPC").checked;
+  $("setMechNPC").onchange();
   $("setMechQuests").checked = settings.mechQuests !== false;
   $("setMechMap").checked = settings.mechMap !== false;
   $("setMechFonts").checked = settings.mechFonts !== false;
@@ -1268,6 +1275,7 @@ function readSettingsUI(){
   settings.mechCharGen = $("setMechCharGen").checked;
   settings.mechStress = $("setMechStress").checked;
   settings.mechNPC = $("setMechNPC").checked;
+  settings.npcInitiative = $("setNpcInitiative").checked;
   settings.mechQuests = $("setMechQuests").checked;
   settings.mechMap = $("setMechMap").checked;
   settings.mechFonts = $("setMechFonts").checked;
@@ -1619,50 +1627,6 @@ function openBookPanel(){
   const bt = document.createElement("button"); bt.type = "button"; bt.className = "iconbtn"; bt.textContent = "📄 Скачать TXT"; bt.addEventListener("click", ()=>downloadBook("txt"));
   row.appendChild(bh); row.appendChild(bt); body.appendChild(row);
   bookMarks(curSave(),body);
-}
-function attBadge(att){
-  const b = document.createElement("span");
-  const conf = {friend: ["друг", "#3fae7a"], enemy: ["враг", "#e06c5a"], neutral: ["нейтрал", "#9db8a8"]}[att] || ["нейтрал", "#9db8a8"];
-  b.textContent = conf[0];
-  b.style.cssText = `border:1px solid ${conf[1]};color:${conf[1]};border-radius:999px;padding:1px 8px;font-size:12px;margin-left:8px`;
-  return b;
-}
-function openNPCPanel(){
-  openOverlay("👥 Персонажи");
-  const body = $("ovBody");
-  const s = curSave();
-  if(!s){ body.textContent = "Нет открытого героя."; return; }
-  ensureSheet(s);
-  const hint = document.createElement("div"); hint.className = "hint"; hint.textContent = "Ведущий помнит этих персонажей и их отношение к тебе: друзья помогают и дают скидки, враги вредят и отказывают."; body.appendChild(hint);
-  if(!s.npcs.length){ const e = document.createElement("div"); e.className = "hint"; e.textContent = "Пока никого. Добавь первого персонажа ниже — или ведущий сам заведёт карточку через сюжет."; body.appendChild(e); }
-  s.npcs.forEach((n, idx)=>{
-    const r = document.createElement("div"); r.className = "shopitem";
-    const main = document.createElement("div"); main.style.cssText = "flex:1;min-width:0";
-    const nm = document.createElement("b"); nm.textContent = n.name; main.appendChild(nm); main.appendChild(attBadge(n.attitude));
-    const det = document.createElement("div"); det.style.cssText = "font-size:13px;color:var(--muted)"; det.textContent = [n.role,n.note,n.event,n.promise].filter(Boolean).join(" · "); main.appendChild(det);
-    npcTraitControls(main,n);
-    const x = document.createElement("button"); x.type = "button"; x.className = "iconbtn"; x.textContent = "×"; x.title = "Удалить персонажа";
-    x.addEventListener("click", ()=>{ const s2 = curSave(); if(s2){ ensureSheet(s2); s2.npcs.splice(idx, 1); s2.updatedAt = Date.now(); putSave(s2); } openNPCPanel(); });
-    r.appendChild(main); r.appendChild(x); body.appendChild(r);
-  });
-  const form = document.createElement("div"); form.className = "shopitem"; form.style.cssText = "flex-wrap:wrap;gap:8px";
-  const inpName = panelInput("Имя персонажа");
-  const inpRole = panelInput("Роль (торговец, капитан…)");
-  const selAtt = document.createElement("select");
-  selAtt.style.cssText = "padding:7px 9px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:14px";
-  for(const [v, l] of [["friend", "Друг"], ["enemy", "Враг"], ["neutral", "Нейтрал"]]){ const o = document.createElement("option"); o.value = v; o.textContent = l; selAtt.appendChild(o); }
-  const inpNote = panelInput("Заметка (необязательно)");
-  const addBtn = document.createElement("button"); addBtn.type = "button"; addBtn.className = "iconbtn"; addBtn.textContent = "＋ Добавить";
-  addBtn.addEventListener("click", ()=>{
-    const name = inpName.value.trim().slice(0, 40); if(!name){ inpName.focus(); return; }
-    const s2 = curSave(); if(!s2) return; ensureSheet(s2);
-    if(s2.npcs.some(n=>sameName(n.name,name))) return alert("Персонаж с таким именем уже есть в списке.");
-    s2.npcs.push({id:uid(),name,traits:randomTraits(),role: inpRole.value.trim().slice(0, 60), attitude: selAtt.value, note: inpNote.value.trim().slice(0, 200)});
-    s2.updatedAt = Date.now(); putSave(s2); openNPCPanel();
-  });
-  form.appendChild(inpName); form.appendChild(inpRole); form.appendChild(selAtt); form.appendChild(inpNote); form.appendChild(addBtn);
-  body.appendChild(form);
-  body.insertAdjacentHTML("beforeend",'<p class="hint">Новые НПС получают три случайные черты. Нажми «Изменить характер» в карточке, чтобы выбрать их вручную.</p>');
 }
 function openQuestsPanel(){
   openOverlay("📜 Журнал квестов");

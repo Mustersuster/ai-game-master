@@ -12,7 +12,7 @@ function game(){
     financeOffer(){},storyBills(){},shopSceneType(){},SHOP_TYPES:{},
     closeOverlay(){},putSave(){},appendSavedEvent(){},renderSheet(){},coins:String
   });
-  for(const file of ["personality","intake","world","turns"]){
+  for(const file of ["personality","intake","people","world","turns"]){
     vm.runInContext(readFileSync(join(__dirname,"../v2",file+".js"),"utf8"),ctx,{filename:file+".js"});
   }
   return ctx;

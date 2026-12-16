@@ -31,7 +31,7 @@ function prepareSave(s){
   s.contextStart ??= 0;
   s.marks ??= [];
   if(!s.contextStart && s.summary && s.earlier===undefined) s.earlier=s.summary;
-  s.npcs.forEach(n=>n.id??=uid());
+  s.npcs.forEach(n=>prepareContact(s,n));
   s.quests.forEach(q=>{
     q.id??=uid();
     q.paid??=q.status==="done";
@@ -114,7 +114,7 @@ function riskyMove(text){
   if(uncertainDecision(words)) return null;
   for(let action of words.split(/[.!;]\s*|,?\s+(?:и|затем|потом)\s+/)){
     action=action.replace(/^(?:я |мы )?(?:(?:пытаюсь|пробую|решаю|быстро|осторожно|ловко|тихо|молча|изо всех сил) )*/,"").trim();
-    if(/^(?:лгу|вру|солг|совр|обман|убежда|убед|уговор|уговар|торгуюсь|торговаться|договарива|договори|запуг|шантажир|блефу|подкуп|переубежд|persuad|deceive|bluff)|^(?:говорю|сказал[аи]?|сказать) (?:\S+ ){0,2}(?:ложь|неправду)/.test(action)) return "cha";
+    if(/^(?:лгу|вру|солг|совр|обман|убежда|убед|уговор|уговар|торгуюсь|торговаться|договарива|договори|запуг|угрожаю|шантажир|блефу|подкуп|переубежд|persuad|deceive|bluff)|^(?:говорю|сказал[аи]?|сказать) (?:\S+ ){0,2}(?:ложь|неправду)/.test(action)) return "cha";
     if(/^(?:взлом|взламыв).*(?:компьютер|систем|терминал|сервер)/.test(action)) return "int";
     if(/^(?:взлом|взламыв|вскры[тв].*(?:замок|сейф|двер)|отпереть|отмыч|крадусь|краст[ьу]|украсть|ворую|пряч|спряч|проскольз|подкрад|перелез|прыг|перепрыг|уклон|сбега|убега|бегу от|уворач|отступа|незаметно|скрытно|steal|dodge|escape|sneak|jump|lockpick)/.test(action)) return "dex";
     if(/^(?:чиню|почин|ремонтир|расшифр|разгад|разгадыв|колдую|наложить заклин|произношу заклин|обезвреж|repair|hack|cast )/.test(action)) return "int";
@@ -170,6 +170,7 @@ function checkInfo(s,text){
   const pieces=[];
   const add=(name,value)=>{if(value) pieces.push([name,value]);};
   personalityCheck(s,key,add,text);
+  if(key==="cha") socialBonus(s,text,add);
   if(settings.mechSkills!==false){
     add(STAT_NAMES[key],Math.floor(s.sheet.stats[key]/20));
     if(s.char.role && roleSkill(s.char.role)===key) add("Роль",1);
@@ -257,20 +258,7 @@ function updateStory(s,st){
       if(["done","failed","active"].includes(update.status)) setQuestStatus(s,q,update.status);
     }
   }
-  if(settings.mechNPC!==false){
-    for(const raw of Array.isArray(st.npcs)?st.npcs:[st.npc]){
-      if(!raw) continue;
-      const name=clean(raw.name,40);
-      let npc=s.npcs.find(n=>n.id===raw.id||sameName(n.name,name));
-      if(!npc && name){
-        npc={id:uid(),name,attitude:"neutral",traits:randomTraits()};
-        s.npcs.push(npc);
-      }
-      if(!npc) continue;
-      if(["friend","neutral","enemy"].includes(raw.attitude)) npc.attitude=raw.attitude;
-      for(const key of ["role","note","promise","event"]) if(typeof raw[key]==="string") npc[key]=clean(raw[key],200);
-    }
-  }
+  updateContacts(s,st);
   const place=clean(st.place,80);
   if(place && settings.mechMap!==false){
     if(s.location && !sameName(place,s.location)){
@@ -346,7 +334,7 @@ function worldRules(s){
 ${s.char.opening||""} ${s.partner?"Вместе с героем "+s.partner.char.name+" ("+s.partner.char.role+"). Действует "+s.char.name+". У каждого свой кошелёк и рюкзак.":""}
 Клиент определяет исход d20. Соблюдай его, объясни цену и продвинь сюжет даже при неудаче. Учитывай только надетое снаряжение ${JSON.stringify(worn(s))}. Не повторяй изменения от событий интерфейса.
 В state по ситуации добавь conflict:{name,goal,hp,danger} (обязательно null после победы, поражения, сдачи, примирения или успешного ухода), threat:{name,consequence} нарастающая угроза (null при устранении), travelMinutes и risk для перехода. Текущий конфликт ${JSON.stringify(s.conflict||null)}, угроза ${JSON.stringify(s.threat||null)} (при 4 меняй сцену). При бегстве дай путь отступления.
-${settings.mechNPC!==false?"NPC: id, имя, последнее событие, обещание, черты характера. Учитывай "+JSON.stringify(s.npcs.map(n=>[n.id,n.name,n.event,n.promise,traitNames(n)]))+". Для магазина укажи shop.merchant — имя продавца.":""}
+Для магазина укажи shop.merchant — имя продавца.
 ${settings.mechQuests!==false?"У задания задай step (следующая улика), alternative, rewardGold и rewardItem. В updateQuest обновляй step и status по id или title. Клиент сам выдаст награду, исключи её из gold и addItem. "+JSON.stringify(s.quests.map(q=>[q.id,q.title,q.status,q.step,q.alternative])):""}
 Занятие игрока: ${s.sheet.job.name||"свободное"}. ${s.sheet.job.enabled?"Доход "+coins(s.sheet.job.rate)+" за час уже учтён в кошельке.":"Нет регулярного дохода."} Учитывай занятие в сценах. Никогда не начисляй зарплату повторно.
 Организации: ${JSON.stringify(accounts)}. Учитывай описание, цели и состав каждой. Только указанный leader руководит организацией. При null руководство коллективное. Герой управляет организацией только если выбран главой. Кассы и взносы участников учитывает клиент отдельно от gold. При открытии бизнеса или вступлении в объединение предложи state.account={name,description,activity,leader:"имя главы или пустая строка",type:"business|company|guild|other",revenue:число,expenses:число,members:[{name,rate:число}]}, ставки за час, помимо личных денег героя.
