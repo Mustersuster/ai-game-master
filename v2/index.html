@@ -968,8 +968,10 @@ function buildSystem(save){
 
 // ---------- providers ----------
 function apiMessages(save){
-  const msgs = [{role:"system", content: buildSystem(save)}];
-  for(const m of save.messages.slice(save.contextStart)){
+  const groq=settings.provider==="groq";
+  const msgs = [{role:"system", content: groq?groqSystem(save):buildSystem(save)}];
+  const start=groq?Math.max(save.contextStart,save.messages.length-32):save.contextStart;
+  for(const m of save.messages.slice(start)){
     if(m.r==="u"){
       let content = m.t;
       if(m.check) content+="\n[Итог проверки "+rollText(m.check)+"]";
@@ -1065,7 +1067,18 @@ async function callOpenAICompat(prov, system, history, onDelta){
     delete body.stream_options;
     if(settings.model==="qwen/qwen3.8-27b") body.reasoning_format="hidden";
   }
-  const res = await fetchOrThrow(base + "/chat/completions", {method:"POST", headers, body:JSON.stringify(body)});
+  const send=()=>fetchOrThrow(base + "/chat/completions", {method:"POST", headers, body:JSON.stringify(body)});
+  let res;
+  if(settings.provider==="groq"){
+    body.messages=groqMessages(system,history);
+    try{
+      res=await send();
+    }catch(error){
+      if(error.status!==413) throw error;
+      body.messages=groqMessages(system,history,true);
+      res=await send();
+    }
+  }else res=await send();
   let text = "", usage = {};
   await readSSE(res, j => {
     const delta = j.choices?.[0]?.delta?.content || j.choices?.[0]?.message?.content || "";
@@ -1115,6 +1128,7 @@ async function callGemini(system, history, onDelta){
 function humanizeError(err){
   const st = err.status;
   const raw = err.message || String(err);
+  if(st===413) return "Запрос превышает лимит модели (413). Ход сохранён. Выбери модель с большим лимитом в настройках и нажми «Повторить запрос».";
   if(st === 401 || st === 403 && /key|auth|unauth/i.test(raw)) return "Ключ не принят (401). Проверь, что ключ скопирован целиком и не отозван. (" + raw.slice(0,160) + ")";
   if(st === 402) return "Недостаточно баланса у провайдера (402). Пополни баланс или выбери бесплатную модель. (" + raw.slice(0,160) + ")";
   if(st === 403) return "Доступ запрещён (403): ключ ограничен или модель недоступна этому ключу. (" + raw.slice(0,160) + ")";
@@ -1126,7 +1140,8 @@ function humanizeError(err){
 
 // ---------- summarization ----------
 async function maybeSummarize(save){
-  if(!settings.summarize) return;
+  // Groq shares the per-minute input quota between narration and summaries.
+  if(!settings.summarize || settings.provider==="groq") return;
   const threshold = Math.max(8, parseInt(settings.summThreshold,10) || 30);
   const turns=save.messages.slice(save.contextStart).filter(m=>m.r==="u").length;
   if(turns <= threshold) return;

@@ -81,7 +81,11 @@ async function runPending(s){
     const draft=stageTurn(s,plan);
     const [system,...history]=apiMessages(draft);
     const prior=draft.undo.state;
-    system.content+=timeInstruction(plan,clockLabel(prior.minutes,prior.calendar));
+    const timing=timeInstruction(plan,clockLabel(prior.minutes,prior.calendar));
+    if(settings.provider==="groq"&&timing){
+      const minutes=plan.minutes==null?"Оцени фактическое время действия и добавь elapsedMinutes в JSON.":"Уже прошло "+plan.minutes+" мин.";
+      system.content=minutes+"\n"+system.content;
+    }else system.content+=timing;
     if(plan.start) history.push({role:"user",content:plan.text});
     const fatal=draft.sheet.hp<=0;
     const {text,usage}=fatal ? {text:JSON.stringify({narration:"Сил больше не осталось. Путешествие прервалось.",mood:"danger"})} :

@@ -1,3 +1,65 @@
+// Bound dynamic fields independently so a large save cannot crowd out the turn rules.
+function groqSystem(s){
+  const c=s.char, sh=s.sheet;
+  const clip=(value,size)=>String(value||"").slice(0,size);
+  const recent=rows=>clip(JSON.stringify(rows.slice(-5)),450);
+  const rules=[
+    "Ты ведущий текстовой RPG. Язык "+(c.lang==="en"?"английский":"русский")+". Опиши последствия хода, соблюдай итог d20, не решай за игрока.",
+    'Ответ строго JSON {"narration":"1–3 абзаца","choices":["2–4 разных действия"],"mood":"calm","state":{}}.',
+    "В state только изменения: hp и gold — новые значения, addItem/removeItem — название, place, conflict:{name,goal,hp,danger} или null, threat:{name,consequence}, statsDelta. Не дублируй события интерфейса.",
+    "Герой "+c.name+", "+c.role+". "+clip(c.trait,90)+" "+traitNames(c)+". Мир "+clip(c.customWorld||GENRE_TEXT[c.genre],320)+". Тон "+c.tone+", сложность "+c.difficulty+".",
+    "Место "+clip(s.location,100)+". "+storyDate(s)+(settings.mechTime?"":" Время заморожено.")+" HP "+sh.hp+"/"+sh.maxHp+", деньги "+coins(sh.gold)+", сытость "+sh.satiety+", вода "+sh.thirst+", опьянение "+sh.drunk+".",
+    "Вещи "+clip(sh.inventory.join(", "),240)+". Надето "+clip(JSON.stringify(worn(s)),180)+". Навыки "+JSON.stringify(sh.stats),
+    "Конфликт и угроза "+clip(JSON.stringify([s.conflict,s.threat]),330),
+    clip(c.opening,160),clip(c.worldNote,200),clip(settings.worldExtra,200),clip(settings.customPrompt,350)
+  ];
+  if(s.partner) rules.push("Напарник "+s.partner.char.name+" · "+s.partner.char.role);
+  if(settings.mechNPC) rules.push("state.npc:{name,role,attitude,note,event,promise}. Знакомые "+recent(s.npcs.map(n=>[n.name,n.role,n.attitude,traitNames(n),n.event,n.promise,n.note])));
+  if(settings.mechQuests) rules.push("state.addQuest:{title,goal,reward} или updateQuest:{title,status}. Задания "+recent(s.quests.filter(q=>q.status==="active")));
+  if(settings.miniGames) rules.push("Иногда minigame:{type:clicks|reaction|sequence,task}. В магазине shop:{type,merchant}.");
+  if(stressActive(s)) rules.push("Стресс "+sh.stress+"/300. state.stress:{kind:against|aligned|shock|relief,trait:ID,reason}. Черты "+s.char.traits.join(", ")+". Хобби "+c.hobby+". Привычки "+sh.habits.map(id=>pastimes[id].name).join(", "));
+  if(settings.mechSatiety||settings.mechThirst) rules.push("За еду и питьё героя state.intake:{food:meal|snack,drink:true}. При срыве действия укажи false.");
+  rules.push("Работа "+sh.job.name+". Доходы и платежи учтёт игра. Организации "+recent(s.accounts.map(a=>[a.name,a.leader,coins(a.balance),a.description]))+". Новая организация state.account:{name,type,leader,revenue,expenses,members}.");
+  if(settings.mechBills&&settings.aiBills!=="off") rules.push("Регулярные расходы state.expense:{name,payer,period,amount}.");
+  if(s.summary) rules.push("Ранее "+clip(s.summary,500));
+  if(settings.summarize&&s.messages.length>12){
+    const earlier=s.messages.slice(Math.max(s.contextStart,s.messages.length-40),-12);
+    const decisions=earlier.filter(m=>m.r==="u").slice(-6).map(m=>clip(m.t,90));
+    if(decisions.length) rules.push("Прежние действия игрока: "+decisions.join(" / "));
+  }
+  return rules.filter(Boolean).join("\n");
+}
+
+function groqMessages(system,history,strict=false){
+  // Estimate normal text conservatively. After a 413 use UTF-8 bytes as an
+  // upper bound for byte-level tokens, reserving room for chat formatting.
+  const encoder=new TextEncoder();
+  const cost=text=>strict?encoder.encode(text).length:text.replace(/[^\u0000-\u052f]/g,"xxx").length;
+  function fit(text,budget){
+    if(cost(text)<=budget) return text;
+    let used=0, end=0;
+    for(const char of text){
+      used+=cost(char);
+      if(used>budget-3) break;
+      end+=char.length;
+    }
+    return text.slice(0,end)+"…";
+  }
+  const latest=history.at(-1);
+  const limit=strict?6100:9000;
+  const action=fit(latest.content,limit-(strict?1600:3700));
+  const prompt=fit(system,Math.min(strict?3400:5400,limit-cost(action)));
+  let left=limit-cost(action)-cost(prompt);
+  const messages=[{role:"user",content:action}];
+  for(let i=history.length-2;i>=0&&left>100;i--){
+    const msg=history[i];
+    const content=fit(msg.content,left-12);
+    messages.unshift({role:msg.role,content});
+    left-=cost(content)+12;
+  }
+  return [{role:"system",content:prompt},...messages];
+}
+
 const recommendedModels={
   openrouter:[
     {id:"z-ai/glm-5.3:free",name:"GLM 5.3"},
