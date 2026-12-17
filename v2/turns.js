@@ -97,11 +97,7 @@ function sendAction(rawText){
   const minutes=actionDuration(s,text);
   return requestPlan(s,{text,check,minutes});
 }
-function stageTurn(s,plan){
-  const draft=plan.regen?restoreTurn(s):structuredClone(s);
-  delete draft.pending;
-  delete draft.sheetBefore;
-  const {regen,id,...action}=plan;
+function saveTurnCheckpoint(draft,action){
   const next=checkpoint(draft,action);
   if(draft.undo){
     const {state,...meta}=draft.undo;
@@ -109,6 +105,13 @@ function stageTurn(s,plan){
     draft.pastTurns.push({...meta,changes:undoChanges(state,next.state)});
   }
   draft.undo=next;
+}
+function stageTurn(s,plan){
+  const draft=plan.regen?restoreTurn(s):structuredClone(s);
+  delete draft.pending;
+  delete draft.sheetBefore;
+  const {regen,id,...action}=plan;
+  saveTurnCheckpoint(draft,action);
   if(!plan.start){
     const check=plan.check;
     const t=(draft.partner?draft.char.name+" · ":"")+plan.text;
@@ -299,12 +302,14 @@ function showTurnHistory(){
 }
 function regenerate(){
   const s=curSave();
-  if(s.undo && !s.pending && s.messages.length===s.undo.end) return requestPlan(s,{...s.undo.plan,regen:true});
+  if(s.undo && !s.undo.plan?.local && !s.pending && s.messages.length===s.undo.end) return requestPlan(s,{...s.undo.plan,regen:true});
 }
 function obstacleKind(text){
   for(const sentence of unquotedScene(text).split(/[.!;\n]/)){
     if(/[?]|(?:уже |был[аи]? |удалось |раньше |вчера |вспомина|рассказыва|обсужда|говорит|не нужно|не надо|обезвреж|открыта|разгадан)/.test(sentence)) continue;
-    if(/(?:нужно|предстоит|придется|попробуй|осталось|надо|требуется) (?:подобрать|ввести|разгадать|расшифровать|запомнить|повторить)|(?:замок|панель|дверь|терминал) (?:требует|просит) (?:код|пароль)|путь (?:преграждает|перекрывает) кодовый замок/.test(sentence)) return "sequence";
+    if(/(?:нужно|предстоит|придется|попробуй|осталось|надо|требуется) (?:подобрать|ввести|разгадать|расшифровать) (?:\S+ )?(?:код|шифр)|(?:путь|проход|вход) (?:преграждает|перекрывает) кодовый замок|замок требует код/.test(sentence)) return "cipher";
+    if(/(?:нужно|предстоит|придется|попробуй|осталось|надо|требуется) (?:незаметно )?(?:обойти |пройти мимо |проскользнуть мимо |прокрасться мимо |скрыться от )(?:\S+ )?(?:патрул|страж|охран|дозор|часов)/.test(sentence)) return "stealth";
+    if(/(?:нужно|предстоит|придется|попробуй|осталось|надо|требуется) (?:подобрать|ввести|разгадать|расшифровать|запомнить|повторить)|(?:замок|панель|дверь|терминал) (?:требует|просит) (?:код|пароль)/.test(sentence)) return "sequence";
     if(/(?:сработала|срабатывает) ловушка|(?:мост|пол|потолок) (?:рушится|обваливается|проваливается)|(?:успей|нужно|надо) (?:уклониться|отскочить|поймать)/.test(sentence)) return "reaction";
     if(/(?:путь|проход|вход) (?:преграждает|перекрывает|перекрыт|завален)|(?:нужно|предстоит|придется|попробуй|надо) (?:разобрать завал|сдвинуть|поднять решетку|выбить дверь|отжать)/.test(sentence)) return "clicks";
   }
@@ -317,13 +322,13 @@ function planScene(s,response){
   if(!settings.miniGames || !s.sheet.hp) return;
   s.sinceMinigame++;
   const proposal=response.minigame;
-  if(s.sinceMinigame<3||s.challenge) return;
+  if(s.sinceMinigame<3||s.challenge||s.conflict?.duel&&lifeOn("tactics")) return;
   const prompt=clean(proposal?.task,120);
-  const specified=prompt && ["clicks","reaction","sequence"].includes(proposal.type);
+  const specified=prompt && ["clicks","reaction","sequence","cipher","stealth"].includes(proposal.type);
   const hint=obstacleKind(response.narration);
   if(!specified && (!hint || Math.random()>=0.5)) return;
   const kind=specified?proposal.type:hint;
-  const task=prompt||({sequence:"Запомни порядок сигналов и расшифруй подсказку",reaction:"Успей заметить опасность",clicks:"Разбери препятствие на пути"})[kind];
+  const task=prompt||({cipher:"Подбери трёхзначный код",stealth:"Проберись мимо дозора",sequence:"Запомни порядок сигналов и расшифруй подсказку",reaction:"Успей заметить опасность",clicks:"Разбери препятствие на пути"})[kind];
   s.challenge={id:uid(),type:kind,task};
   s.sinceMinigame=0;
 }
@@ -366,5 +371,5 @@ function finishChallenge(c,won,detail="",rolled=false){
   const prize=won?trialPrize():0;
   s.sheet.gold+=prize;
   s.stats.goldEarned+=prize;
-  recordEvent(s,`${c.task} · ${won?"Успех. Ведущий, раскрой подсказку.":"Промах. Покажи осложнение."} ${detail}${prize?" +"+coins(prize):""}`);
+  recordEvent(s,`${c.task} · ${won?"Успех":"Неудача"} · ${detail}${prize?" +"+coins(prize):""}`,{trial:won?"win":"loss"});
 }

@@ -295,6 +295,8 @@
     <div class="sheetbtns">
       <button class="iconbtn" id="btnHero">Герой</button>
       <button class="iconbtn" id="btnLife">Жизнь</button>
+      <button class="iconbtn" id="btnEncounter" hidden>Конфликт</button>
+      <button class="iconbtn" id="btnDynasty" hidden>Династия</button>
       <button class="iconbtn" id="btnFinance">Финансы</button>
       <button class="iconbtn" id="btnMemory">★ Память</button>
       <button class="iconbtn" id="btnDiceManual" title="Честный бросок d20 (если кубик включён в настройках)">🎲 d20</button>
@@ -317,9 +319,10 @@
       <button id="btnShop" class="btn small" hidden>Торговец</button>
       <button id="btnNpcReply" class="btn small" hidden></button>
       <button id="btnTrial" class="btn small" hidden>Испытание</button>
+      <button id="btnDuel" class="btn small warn" hidden>По раундам</button>
       <button id="btnFlee" class="iconbtn" hidden>Отступить</button>
     </div>
-    <div id="defeat" hidden><b id="defeatText"></b> <button class="iconbtn" id="btnRecover">Очнуться в плену</button></div>
+    <div id="defeat" hidden><b id="defeatText"></b> <button class="iconbtn" id="btnRecover">Очнуться в плену</button> <button class="iconbtn" id="btnSuccession" hidden>Выбрать наследника</button></div>
   </div>
   <div id="log"></div>
   <div class="gamebottom">
@@ -472,7 +475,7 @@
     </div>
 
     <div class="panel">
-      <h3>Жизнь · 2.7</h3>
+      <h3>Жизнь, испытания и династии</h3>
       <div id="lifeSettings"></div>
       <p class="hint">Изменения сохраняются сразу. Отключение жилья или учёбы приостанавливает связанные платежи. Зарплата настраивается в финансах. Скрытие отмены не удаляет историю.</p>
     </div>
@@ -560,6 +563,8 @@
 <script src="attendance.js"></script>
 <script src="life.js"></script>
 <script src="living.js"></script>
+<script src="trials.js"></script>
+<script src="dynasty.js"></script>
 <script src="dashboard.js"></script>
 <script src="panels.js"></script>
 <script>
@@ -868,7 +873,7 @@ function renderLog(save){
         if(m.bonus) text+=(m.bonus>0?"+":"")+m.bonus+"="+(m.roll+m.bonus);
       }
       appendMsg("user",text,null,rows);
-    }else if(m.r==="s") appendSys(m.t,rows);
+    }else if(m.r==="s"){appendSys(m.t,rows);if(m.local) lastChoices=[];}
     else { appendMsg("gm",m.t,m,rows); lastChoices=m.c||[]; }
     const row=rows.lastElementChild;
     row.dataset.storyIndex=index;
@@ -988,7 +993,7 @@ ${narratorRules()}
 - Необязательные поля (добавляй только когда уместно по сцене):
   "state":{"hp":число(новое HP после сцены),"gold":число(новое золото после сцены),"addItem":"предмет, который герой получил","removeItem":"предмет, который герой потратил/отдал","addGear":{"name":"название снаряжения с качеством, напр. Стальной меч","slot":"weapon|armor|accessory","bonus":число 1-7 — бонус к броскам d20},"statsDelta":{"str":0.3,"dex":0.2}},
   "shop":{"type":"grocery|weapon|magic|inn|market|smithy|tech|clothes|jewelry"} — ТОЛЬКО если герой СЕЙЧАС физически находится в магазине/у прилавка в текущей сцене и может покупать (укажи тип); НЕ указывай, если магазин/лавка/таверна лишь упомянуты, герой проходит мимо, идёт туда или уже ушёл,
-  "minigame":{"type":"clicks|reaction|sequence","task":"конкретное препятствие"} — только для нового испытания, если мини-игры включены.`;
+  "minigame":{"type":"clicks|reaction|sequence|cipher|stealth","task":"конкретное препятствие"} — только для нового испытания, если мини-игры включены.`;
   if(settings.mechQuests!==false) sys += '\n- Если игрок принимает задание, добавь в state: "addQuest":{"title":"...","goal":"...","reward":"..."}. Когда задание выполнено/провалено — "updateQuest":{"title":"...","status":"done"} (статусы: active/done/failed).';
   if(settings.mechMap!==false && save.char.mapId==="routes") sys+="\n- При смене места укажи вымышленную локацию state.place, время пути travelMinutes в минутах и риск risk.";
   else if(settings.mechMap!==false) sys += '\n- Когда герой перемещается, всегда указывай в state: "place":"Город, регион, континент" (континенты: Европа, Азия, Африка, Северная Америка, Южная Америка).';
@@ -1021,7 +1026,9 @@ ${narratorRules()}
 function apiMessages(save,action="",lead=null){
   const groq=settings.provider==="groq";
   const recall=sceneRecall(save,action,groq,lead);
-  const msgs = [{role:"system", content: groq?groqSystem(save,recall):buildSystem(save)+recall}];
+  const context=expansionNotes(save,groq);
+  const rules=groq?groqSystem(save,recall,context):[buildSystem(save)+recall,context].filter(Boolean).join("\n");
+  const msgs = [{role:"system",content:rules}];
   const start=groq?Math.max(save.contextStart,save.messages.length-32):save.contextStart;
   for(const m of save.messages.slice(start)){
     if(m.r==="u"){
@@ -1984,9 +1991,12 @@ function shopSceneType(t){
 }
 // ---------- мини-игры ----------
 $("btnMiniOpen").addEventListener("click", ()=>{ if(!busy && curSave()) openMiniGame(); });
-function openMiniGame(preset){
+function openMiniGame(preset,chosen){
+  if(!preset&&!chosen) return trainingMenu();
   const kinds = ["clicks","reaction","sequence"];
-  let kind = preset && kinds.includes(preset.type) ? preset.type : kinds[Math.floor(Math.random()*kinds.length)];
+  const type=preset?.type||chosen;
+  if(type==="cipher"||type==="stealth") return playPuzzle(type,preset);
+  const kind=kinds.includes(type)?type:kinds[Math.floor(Math.random()*kinds.length)];
   if(kind==="clicks") miniClicks(preset);
   else if(kind==="reaction") miniReaction(preset);
   else miniSequence(preset);

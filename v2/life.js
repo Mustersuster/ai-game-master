@@ -2,6 +2,7 @@
 const lifeOptions={energy:"Энергия и усталость",housing:"Жильё и недвижимость",agenda:"Расписание и напоминания",career:"Карьера",school:"Образование",hygiene:"Гигиена",mood:"Настроение",social:"Общение",fun:"Досуг",narrate:"Предложения ведущего"};
 const needsKeys=["hygiene","mood","social","fun"];
 Object.assign(lifeOptions,{
+  tactics:"Пошаговые конфликты",dynasty:"Семья и наследование",
   fatigue:"Штрафы за усталость",coffee:"Бодрость от кофе",comfort:"Комфорт жилья влияет на сон",
   penalties:"Штраф к харизме за низкие потребности",rent:"Доход от аренды",stipend:"Стипендия",
   reminders:"Напоминания и опоздания",absence:"Штраф за пропуск смены",storyLeave:"Оформлять больничный и отпуск по тексту хода",

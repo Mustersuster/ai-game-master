@@ -21,14 +21,19 @@ function renderSheet(s){
   $("sheetSkills").innerHTML=STAT_KEYS.map(key=>`<span>${STAT_SHORT[key]} <b>${Math.floor(sh.stats[key])}</b></span>`).join("");
   const danger=s.conflict;
   const situation=[s.threat?`${s.threat.name} · ${s.threat.level}/4 · При 4 — ${s.threat.consequence}`:"",
-    danger?[danger.name,danger.hp==null?"":danger.hp+" HP",danger.goal,danger.danger].filter(Boolean).join(" · "):"",
+    danger?[danger.name,danger.hp==null?"":danger.hp+(encounterKind(danger)==="battle"?" HP":" очк."),danger.goal,danger.danger].filter(Boolean).join(" · "):"",
     s.deadline&&settings.mechTime!==false?"Паром через "+(s.deadline-s.minutes)+" мин":""
   ].filter(Boolean);
   $("situation").textContent=situation.join(" / ");
   $("btnShop").hidden=!s.shop;
   renderNpcReply(s,locked||dead);
   $("btnTrial").hidden=!s.challenge||!settings.miniGames;
-  $("btnFlee").hidden=!danger;
+  $("btnFlee").hidden=!danger||!!danger.duel&&lifeOn("tactics");
+  $("btnEncounter").hidden=!lifeOn("tactics");
+  $("btnDuel").hidden=!danger||!lifeOn("tactics")||dead;
+  $("btnDuel").textContent=danger?.duel?"Раунд "+danger.duel.round:"По раундам";
+  $("btnDynasty").hidden=$("btnSuccession").hidden=!lifeOn("dynasty");
+  $("btnSuccession").textContent=sh.family?.heir?"Наследство":"Выбрать наследника";
   $("btnRetry").hidden=busy||(!s.pending && s.messages.some(m=>m.r==="g"));
   $("btnRetry").textContent=s.pending?"Повторить запрос":"Начать историю";
   $("btnUndo").disabled=busy||!(s.pending||s.undo);
@@ -36,12 +41,14 @@ function renderSheet(s){
   $("btnUndo").hidden=!s.pending&&!lifeOn("undo");
   $("btnHistory").hidden=!lifeOn("undo")||!lifeOn("history");
   $("btnHistory").disabled=locked||!s.undo;
-  $("btnRegen").disabled=locked||!s.undo||s.undo.end!==s.messages.length;
+  $("btnRegen").disabled=locked||!s.undo||s.undo.plan?.local||s.undo.end!==s.messages.length;
   $("btnGameBack").disabled=busy;
   $("btnSettingsGame").disabled=busy;
   for(const el of document.querySelectorAll("#choices button,#sheetbar button,#inAction,#btnSend,#btnFlee,#btnTrial,#btnShop")){
     el.disabled=locked||dead;
   }
+  $("btnDynasty").disabled=$("btnSuccession").disabled=locked;
+  $("btnDuel").disabled=locked||dead;
   $("btnBook").disabled=busy;
   $("btnStats").disabled=busy;
   $("defeat").hidden=!dead;
@@ -304,6 +311,8 @@ function initPanels(){
   });
 
   $("btnLife").onclick=()=>openLife();
+  $("btnDuel").onclick=$("btnEncounter").onclick=openEncounter;
+  $("btnDynasty").onclick=$("btnSuccession").onclick=openDynasty;
   $("btnHero").onclick=showHero;
   $("btnStress").onclick=openStress;
   $("btnShop").onclick=openShop;

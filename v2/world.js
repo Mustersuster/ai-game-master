@@ -46,8 +46,8 @@ function prepareSave(s){
   if(s.partner) s.partner.sheet.job ??= incomeSource("",0);
   return s;
 }
-function recordEvent(s,note){
-  s.messages.push({r:"s",t:note});
+function recordEvent(s,note,meta={}){
+  s.messages.push({r:"s",t:note,...meta});
   s.updatedAt=Date.now();
   putSave(s);
   appendSavedEvent(s,s.messages.length-1);
@@ -57,6 +57,7 @@ function passage(s,minutes,kind="other",comfort){
   if(settings.mechTime===false || !minutes) return;
   const hours=Math.floor((s.minutes+minutes)/60)-Math.floor(s.minutes/60);
   accrue(s,minutes);
+  for(const hero of [s,s.partner]) if(hero?.sheet.family) familyTime(s,hero.sheet.family,minutes);
   if(kind!=="pending") lifeElapsed(s,minutes,kind,comfort);
   for(let i=0;i<hours;i++){
     applySurvivalDecay(s);
@@ -277,8 +278,16 @@ function updateStory(s,st){
   else if(st.conflict&&typeof st.conflict==="object"){
     const data=st.conflict, name=clean(data.name)||s.conflict?.name;
     const old=name && sameName(s.conflict?.name,name)?s.conflict:null;
-    if(name) s.conflict={name,goal:clean(data.goal)||old?.goal||"",danger:clean(data.danger)||old?.danger||"",
-      hp:data.hp!=null&&data.hp!==""&&Number.isFinite(Number(data.hp))?amount(data.hp,1000):old?.hp};
+    if(name){
+      const next=s.conflict={name,goal:clean(data.goal)||old?.goal||"",danger:clean(data.danger)||old?.danger||"",
+        hp:data.hp!=null&&data.hp!==""&&Number.isFinite(Number(data.hp))?amount(data.hp,1000):old?.hp};
+      if(old?.duel){
+        next.duel=old.duel;
+        next.kind=old.duel.kind;
+        next.duel.max=Math.max(next.duel.max,next.hp);
+      }else if(["battle","debate","chase"].includes(data.kind)) next.kind=data.kind;
+      else if(old?.kind) next.kind=old.kind;
+    }
   }
   if(st.threat===null) delete s.threat;
   else if(clean(st.threat?.name)){
@@ -337,7 +346,7 @@ function worldRules(s){
 Календарь мира (дд.мм.гггг, время 24 ч): ${now}. Учитывай год, дату, день недели и время суток. Ручная смена даты задаёт текущий момент истории. ${s.deadline && settings.mechTime?"До парома "+(s.deadline-s.minutes)+" мин.":""}
 ${s.char.opening||""} ${s.partner?"Вместе с героем "+s.partner.char.name+" ("+s.partner.char.role+"). Действует "+s.char.name+". У каждого свой кошелёк и рюкзак.":""}
 Клиент определяет исход d20. Соблюдай его, объясни цену и продвинь сюжет даже при неудаче. Учитывай только надетое снаряжение ${JSON.stringify(worn(s))}. Не повторяй изменения от событий интерфейса.
-В state по ситуации добавь conflict:{name,goal,hp,danger} (обязательно null после победы, поражения, сдачи, примирения или успешного ухода), threat:{name,consequence} нарастающая угроза (null при устранении), travelMinutes и risk для перехода. Текущий конфликт ${JSON.stringify(s.conflict||null)}, угроза ${JSON.stringify(s.threat||null)} (при 4 меняй сцену). При бегстве дай путь отступления.
+В state по ситуации добавь conflict:{name,goal,hp,danger} (обязательно null после победы, поражения, сдачи, примирения или успешного ухода), threat:{name,consequence} нарастающая угроза (null при устранении), travelMinutes и risk для перехода. Текущий конфликт ${JSON.stringify(s.conflict?{...s.conflict,duel:undefined}:null)}, угроза ${JSON.stringify(s.threat||null)} (при 4 меняй сцену). При бегстве дай путь отступления.
 Для магазина укажи shop.merchant — имя продавца.
 ${settings.mechQuests!==false?"У задания задай step (следующая улика), alternative, rewardGold и rewardItem. В updateQuest обновляй step и status по id или title. Клиент сам выдаст награду, исключи её из gold и addItem. "+JSON.stringify(s.quests.map(q=>[q.id,q.title,q.status,q.step,q.alternative])):""}
 Занятие игрока: ${s.sheet.job.name||"свободное"}. ${s.sheet.job.enabled?"Доход "+rateLabel(s.sheet.job)+" уже учтён в кошельке.":"Нет регулярного дохода."} Учитывай занятие в сценах. Никогда не начисляй зарплату повторно.

@@ -437,3 +437,43 @@ input.traitSearch{margin:10px 0;width:100%}
  #sheetSurvival:not([hidden]){column-gap:6px}
  .vital{font-size:11px}
 }
+
+/* V2 — испытания и династии */
+.encounter{margin-top:0}
+.encounter p:last-child{margin-bottom:0}
+.lifeCard p>b{display:block;color:var(--accent2);font-size:13px;line-height:1.4}
+.duelMeter{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:14px;margin-top:10px}
+.duelMeter b{color:var(--fill);font-variant-numeric:tabular-nums}
+.duelMeter.rival{--fill:#fba295}
+.duelMeter.self{--fill:var(--accent2)}
+.duelMeter.focus{--fill:var(--accent)}
+.duelMeter meter{width:100%;height:12px;grid-column:1/-1}
+.duelMeter meter::-webkit-meter-bar{background:#091916;border:none}
+.duelMeter meter::-webkit-meter-optimum-value{background:var(--fill)}
+.duelMeter meter::-moz-meter-bar{background:var(--fill)}
+.moves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#ovBody .moves button{width:100%;height:100%;margin:0;padding:11px 9px;text-align:left;white-space:normal;background:var(--panel2);font-weight:600;line-height:1.35}
+.moves button small{font-weight:400}
+#ovBody .moves button:enabled:hover,.kinRow:enabled:hover{border-color:var(--accent2)}
+.duelLog,.cipherGuess{white-space:pre-wrap;line-height:1.6}
+.cipherRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cipherRow select{font-size:20px;text-align:center}
+.cipherRow button{grid-column:1/-1}
+.cipherGuess{text-align:center;font:18px monospace;color:var(--accent)}
+.sentryGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:320px;margin:16px auto}
+.sentryTile{aspect-ratio:1;font-size:24px;background:#203c36;border:1px solid var(--accent2);border-radius:10px;color:var(--text)}
+.sentryTile:disabled{opacity:1;background:#10211f;border-color:var(--line)}
+.sentryTile.exit{color:var(--accent);border-color:var(--accent)}
+.sentryTile.hero{color:#9cffda;box-shadow:inset 0 0 0 2px var(--accent2)}
+.sentryTile.risk{background:#56292e;color:#ffc3b5;border-color:#d78075}
+.kinRow{background:none;border:1px solid transparent;color:var(--text);font:inherit;display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;border-radius:0 10px 10px 0;border-left:2px solid #527469;line-height:1.4;overflow-wrap:anywhere}
+.kinRow.chosen{border-left-color:var(--accent);background:#10241f}
+.kinRow:disabled{opacity:.75}
+#ovBody .lifeCard select,#ovBody .lifeCard input{margin-top:6px}
+#ovBody .lifeCard button:not(.kinRow){margin:8px 6px 0 0;max-width:100%;white-space:normal}
+@media(max-width:480px){
+  #ovBody .moves button{font-size:14px;padding:9px 7px}
+  .encounter{padding:12px}
+  .duelMeter{margin-top:6px}
+  .kinRow{padding:8px}
+}

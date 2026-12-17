@@ -55,6 +55,7 @@ function lifeSettings(){
     ["Дом и имущество",["housing","comfort","rent"]],
     ["Работа и учёба",["career","absence","school","stipend","storyLeave"]],
     ["Планы",["agenda","reminders","lead"]],
+    ["Испытания и династии",["tactics","dynasty"]],
     ["Ведущий и история",["activity","narrate","undo","history"]]
   ]){
     const box=document.createElement("div");
@@ -82,6 +83,14 @@ function lifeSettings(){
         update();
       };
       box.append(label);
+      if(key==="tactics"||key==="dynasty"){
+        const hint=document.createElement("p");
+        hint.className="hint";
+        hint.id="hint-"+key;
+        hint.textContent=key==="tactics"?"В меню «Конфликт» начни бой, спор или погоню. В сцене нажми «По раундам». На каждый ход даётся подсказка. Шифр и дозор включаются вместе с сюжетными мини-играми.":"В меню «Династия» добавляй родных, обучай их и выбирай наследника. Переход к новому герою нужно подтвердить. Если выключишь механику, семья останется в сохранении.";
+        field.setAttribute("aria-describedby",hint.id);
+        box.append(hint);
+      }
     }
   }
   update();
