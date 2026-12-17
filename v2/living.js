@@ -208,11 +208,33 @@ function wellbeing(body,s,l){
 }
 function localDateValue(s,minutes){
   const d=calendarDate(minutes,s.calendar);
+  // Browser date inputs cannot represent BCE dates.
+  if(d.getUTCFullYear()<=0||calendarDate(s.minutes,s.calendar).getUTCFullYear()<=0)
+    return clockLabel(minutes,s.calendar).split(" · ")[0];
   return String(d.getUTCFullYear()).padStart(4,"0")+"-"+twoDigits(d.getUTCMonth()+1)+"-"+twoDigits(d.getUTCDate());
 }
+function lifeDateField(s,form,key,label,minutes){
+  const value=localDateValue(s,minutes);
+  if(!value.includes(".")) return lifeField(form,key,label,value,"date");
+  const field=lifeField(form,key,label,value);
+  const hint=document.createElement("small");
+  hint.textContent="День.месяц.год · добавь «до н. э.» для дат до нашей эры";
+  field.parentElement.append(hint);
+  return field;
+}
 function civilMinute(date,time){
-  const [y,m,d]=date.split("-").map(Number),[h,min]=time.split(":").map(Number);
-  return midnight(y,m-1,d)/60000+h*60+min;
+  if(!date||!time) return NaN;
+  const [h,min]=time.split(":").map(Number);
+  const historical=date.trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{1,5})(?:\s*(до)?\s*н\.?\s*э\.?)?$/i);
+  let [y,m,d]=date.split("-").map(Number);
+  if(historical){
+    if(!Number(historical[3])) return NaN;
+    y=calendarYear(+historical[3],!!historical[4]);
+    m=+historical[2];d=+historical[1];
+  }else if(!/^\d{4,5}-\d\d-\d\d$/.test(date)||y<1) return NaN;
+  const start=midnight(y,m-1,d);
+  if(m<1||m>12||new Date(start).getUTCDate()!==d) return NaN;
+  return start/60000+h*60+min;
 }
 function agendaPanel(body,s,l){
   const now=lifeNow(s);
@@ -251,7 +273,7 @@ function eventForm(s,e,offer={},kind="other"){
   const name=lifeField(form,"name","Название",e?.name||offer.name||"");
   name.required=true;
   lifeField(form,"kind","Занятие",e?.kind||kind,"",lifeKinds);
-  lifeField(form,"date","Начало",localDateValue(s,mins),"date").required=true;
+  lifeDateField(s,form,"date","Начало",mins).required=true;
   lifeField(form,"time","Время",clockLabel(mins,s.calendar).slice(-5),"time").required=true;
   const duration=lifeField(form,"duration","Минут",e?.duration||offer.duration||60,"number");
   duration.step=1;duration.min=1;duration.max=1440;
@@ -340,7 +362,7 @@ function homeForm(s,h,buy=false){
   const reason=lifeField(form,"reason","Причина переезда",h?.reason);
   const limit=lifeField(form,"limit","Срок",h?.until!=null?"date":h?.term?"condition":"open","",{open:"Без срока",date:"До даты",day:"Дни",week:"Недели",month:"Месяцы",condition:"До события"});
   const term=lifeField(form,"term","До какого события",h?.term);
-  const date=lifeField(form,"date","Дата выезда",localDateValue(s,h?.until??s.minutes+1440),"date");
+  const date=lifeDateField(s,form,"date","Дата выезда",h?.until??s.minutes+1440);
   const time=lifeField(form,"time","Время выезда",clockLabel(h?.until??s.minutes,s.calendar).slice(-5),"time");
   const count=lifeField(form,"count","Количество",1,"number");
   count.min=1;count.step=1;count.max=365;

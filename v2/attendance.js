@@ -133,7 +133,7 @@ function leaveForm(s,tab){
   const count=lifeField(form,"days","Календарных дней",3,"number");
   count.min=1;count.max=36500;count.step=1;
   const now=lifeNow(s),today=Math.floor(now/1440);
-  const date=lifeField(form,"last","Последний свободный день",localDateValue(s,s.minutes+(p?.until!=null?p.until-now-1:2880)),"date");
+  const date=lifeDateField(s,form,"last","Последний свободный день",s.minutes+(p?.until!=null?p.until-now-1:2880));
   date.min=localDateValue(s,s.minutes);date.required=true;
   const note=lifeField(form,"note","Комментарий для ведущего",p?.note);
   note.parentElement.classList.add("wide");
@@ -176,7 +176,7 @@ function serviceForm(s,tab){
   const years=integer("years","Лет",0,0,9999);
   const months=integer("months","Месяцев",0,0,120000);
   const extra=integer("extra","Дополнительно дней",0,0,3650000);
-  const date=lifeField(form,"start","Дата начала",localDateValue(s,ref-(p?.days||0)*1440),"date");
+  const date=lifeDateField(s,form,"start","Дата начала",ref-(p?.days||0)*1440);
   date.max=localDateValue(s,ref);date.required=true;
   const group=document.createElement("fieldset");
   group.className="wide attendanceWeek";
@@ -208,7 +208,7 @@ function serviceForm(s,tab){
     const week=[...group.querySelectorAll("input:checked")].map(el=>+el.value);
     const units=job?1:+perDay.value,mins=+length.value*(job?60:1);
     function error(msg){result.textContent=msg;return null;}
-    if(!Number.isInteger(n)||n<0||start<midnight(1,0,1)) return error("Проверь дату начала и длительность.");
+    if(!Number.isInteger(n)||n<0||start<midnight(calendarYear(99999,true),0,1)) return error("Проверь дату начала и длительность.");
     if(!week.length) return error("Отметь хотя бы один день недели.");
     if(units*mins>1440) return error("Занятия не помещаются в сутки.");
     const estimate=priorAttendance(n,anchor,week,units,mins,+excluded.value,+missed.value);

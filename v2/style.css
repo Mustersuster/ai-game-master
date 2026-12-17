@@ -87,6 +87,15 @@ input[type=text],input[type=password],input[type=number],input[type=url],select,
 .calendarNav label,.calendarNav .iconbtn{margin:0!important}
 .calendarNav .iconbtn{font-size:22px;min-height:46px}
 .calendarNav input,.calendarNav select{padding-inline:5px}
+.chronology{display:grid;grid-template-columns:minmax(112px,1fr) 1.6fr;align-items:center;gap:14px;margin:12px 0}
+.chronology label,.chronology .hint{margin:0}
+.chronology output{color:var(--accent);font-size:14px;text-wrap:balance}
+#inEra,#setEra{width:100%;min-width:0}
+@media(max-width:420px){
+  #inEra,#setEra{font-size:14px;padding-inline:6px}
+  .calendarNav .iconbtn{padding-inline:10px}
+  #clock{white-space:normal}
+}
 .calendarDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin:18px 0}
 .calendarDays span{color:var(--muted);font-size:13px;padding-bottom:6px}
 .calendarDay{min-height:40px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font-size:15px}

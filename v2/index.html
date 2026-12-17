@@ -251,6 +251,8 @@
     <select id="inEra" aria-describedby="eraHint"><option value="">По жанру и миру</option></select>
     <p class="hint" id="eraHint"></p>
     <button class="iconbtn" type="button" id="eraDate">Уточнить дату</button>
+    <button class="iconbtn" type="button" id="eraStart" hidden></button>
+    <p class="hint">Год на границе периодов открывает новую эпоху. Если дата входит в выбранный период, стиль ведущего будет меняться вместе с календарём.</p>
     <label for="inWorldNote">Описание мира и начало истории</label>
     <textarea id="inWorldNote" rows="3" placeholder="Лондон, туманный вечер. Я работаю в типографии. Сегодня в газете напечатали мой некролог."></textarea>
     <label for="inStoryPrompt">Инструкции ведущему</label>
@@ -528,7 +530,7 @@
       <div id="saveWorldRow">
         <label for="setEra">Эпоха этой партии</label>
         <select id="setEra"><option value="">По жанру и миру</option></select>
-        <p class="hint">Задаёт стиль речи, быт и технологии. Дата меняется отдельно в календаре.</p>
+        <p class="hint"><span id="eraMode"></span> При выборе периода, в который входит текущая дата, эпоха будет меняться автоматически. Дата меняется в календаре.</p>
         <label for="setStoryPrompt">Инструкции ведущему для этой партии</label>
         <textarea id="setStoryPrompt" rows="3"></textarea>
         <label for="setSaveWorldNote">Описание текущего приключения (только для открытой игры)</label>
@@ -835,12 +837,12 @@ $("btnStartGame").addEventListener("click", async () => {
   if(campaign) char.opening=campaign.opening||campaign.customWorld||("Кампания "+campaign.label+". Начни с конфликта, который связан с ролью героя.");
   const startStats = (settings.mechSkills!==false) ? readCreationStats() : {str:0,con:0,dex:0,int:0,wis:0,cha:0};
   const save = {id:uid(), char, messages:[], summary:"", stats:{crits:0,fumbles:0,goldEarned:0,turns:0,deaths:0}, npcs:[], quests:[], location:"", sheet:{hp:20,maxHp:20,gold:resolvedStartGold(settings),inventory:[],satiety:75,thirst:75,drunk:0,stats:startStats}, sinceMinigame:0, createdAt:Date.now(), updatedAt:Date.now()};
-  save.era=$("inEra").value;
   save.storyPrompt=$("inStoryPrompt").value.trim();
   save.currency=startMoney;
   save.calendar=startCalendar;
   save.sheet.gold=fromDisplay(resolvedStartGold(),null,startMoney);
   prepareSave(save);
+  chooseEra(save,$("inEra").value);
   readOccupation($("startJob"),save.sheet.job,startMoney,save);
   if(campaign?.ferry){
     save.deadline=180;
@@ -1306,7 +1308,8 @@ function syncSettingsUI(){
   $("setCustomPrompt").value = settings.customPrompt || "";
   const sv = getSave(currentSaveId);
   $("saveWorldRow").classList.toggle("hidden", !sv);
-  $("setEra").value=sv?.era||"";
+  $("setEra").value=sv?activeEra(sv)||"":"";
+  $("eraMode").textContent=sv?.eraByDate?"Эпоха меняется вместе с календарём.":"Эпоха задана отдельно от календаря.";
   $("setStoryPrompt").value=sv?.storyPrompt||"";
   $("setSaveWorldNote").value = sv ? (sv.char.worldNote || "") : "";
   $("testResult").textContent = "";
@@ -1356,7 +1359,7 @@ function readSettingsUI(){
   settings.customPrompt = $("setCustomPrompt").value;
   const sv = getSave(currentSaveId);
   if(sv){
-    sv.era=$("setEra").value;
+    if($("setEra").value!==(activeEra(sv)||"")) chooseEra(sv,$("setEra").value);
     sv.storyPrompt=$("setStoryPrompt").value.trim();
     sv.char.worldNote=$("setSaveWorldNote").value.trim();
     if(sv.partner) sv.partner.char.worldNote=sv.char.worldNote;

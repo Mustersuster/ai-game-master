@@ -13,7 +13,7 @@ function game(){
     pickRnd:list=>list[0],applySurvivalDecay(){},diceModeNow:()=>"always",
     SHOP_TYPES:{},shopSceneType(){},gearBonusForName(){},closeOverlay(){},appendSavedEvent(){},putSave(){},renderSheet(){}
   });
-  for(const file of ["currency","calendar","intake","personality","people","attendance","life","finance","bills","world","turns","dynasty","trials"]){
+  for(const file of ["currency","calendar","intake","personality","people","attendance","life","living","finance","bills","world","turns","dynasty","trials"]){
     vm.runInContext(read(file+".js"),c,{filename:file+".js"});
   }
   const html=read("index.html");
@@ -37,6 +37,40 @@ test("V2 era and party instructions respect custom worlds and survive undo",()=>
   assert.match(notes,/Город на воде/);
   assert.doesNotMatch(c.genreSetting(restored),/средневековье/);
   assert.equal(c.selectedEra("invalid"),null);
+});
+test("V2 periods include their first year, advance with the clock and rewind with the date",()=>{
+  const {c,s}=game();
+  const boundaries=[[-2999,"ancient"],[476,"medieval"],[1453,"earlyModern"],[1836,"victorian"],[1900,"century20"],[2000,"modern"],[2100,"future"]];
+  let previous="";
+  for(const [start,key] of boundaries){
+    assert.equal(c.eraAt(start-1),previous);
+    assert.equal(c.eraAt(start),key);
+    previous=key;
+  }
+  assert.equal(c.periodLabel("earlyModern"),"Новое время · 1453–1836");
+  s.calendar={base:c.midnight(1835,11,31),offset:1439,day:1};
+  c.chooseEra(s,"earlyModern");
+  c.saveTurnCheckpoint(s,{text:"Полночь"});
+  s.minutes++;
+  assert.equal(c.activeEra(s),"victorian");
+  assert.match(c.worldInstructions(s,true),/Викторианская эпоха/);
+  assert.equal(c.activeEra(c.restoreTurn(s)),"earlyModern");
+  c.chooseEra(s,"modern");
+  assert.equal(c.activeEra(s),"modern");
+});
+test("BCE has no civil year zero, including schedules, monthly bills and calendar labels",()=>{
+  const {c,s}=game();
+  s.calendar={base:c.midnight(c.calendarYear(1,true),11,31),offset:1439,day:1};
+  assert.match(c.clockLabel(0,s.calendar),/31\.12\.1 до н\. э\./);
+  assert.match(c.clockLabel(1,s.calendar),/01\.01\.1 н\. э\./);
+  assert.equal(c.nextPayment(s,{period:"month",anchorDay:31},0),31*1440);
+  for(const y of [-2999,-43,0,1,476,2000]){
+    s.calendar.base=c.midnight(y,2,15);
+    const input=c.localDateValue(s,0);
+    assert.equal(c.civilMinute(input,"23:59"),c.lifeNow(s),input);
+  }
+  assert.ok(Number.isNaN(c.civilMinute("31.02.44 до н. э.","00:00")));
+  assert.ok(Number.isNaN(c.civilMinute("01.01.0 до н. э.","00:00")));
 });
 function house(c,s,age=18){
   const f=s.sheet.family=c.founder(s,"Речные",40);

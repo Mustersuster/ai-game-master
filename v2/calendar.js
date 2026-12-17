@@ -29,38 +29,68 @@ function dayPart(minutes,calendar){
   if(h<12) return "Утро";
   return h<18?"День":"Вечер";
 }
+// Date uses astronomical years: 0 means 1 BCE, -1 means 2 BCE.
+function civilYear(y){return y<=0?1-y:y;}
+function calendarYear(n,bc){return bc?1-n:n;}
+function yearLabel(y){
+  return civilYear(y)+(y<=0?" до н. э.":y<476?" н. э.":"");
+}
+function yearInWords(y){
+  return civilYear(y)+" г."+(y<=0?" до н. э.":y<476?" н. э.":"");
+}
 function clockLabel(minutes,calendar){
   const d=calendarDate(minutes,calendar);
-  const date=`${twoDigits(d.getUTCDate())}.${twoDigits(d.getUTCMonth()+1)}.${String(d.getUTCFullYear()).padStart(4,"0")}`;
+  const date=`${twoDigits(d.getUTCDate())}.${twoDigits(d.getUTCMonth()+1)}.${yearLabel(d.getUTCFullYear())}`;
   return date+" · "+twoDigits(d.getUTCHours())+":"+twoDigits(d.getUTCMinutes());
 }
 function storyDate(s){
   const date=calendarDate(s.minutes,s.calendar);
   return `${clockLabel(s.minutes,s.calendar)}, ${weekdaysRu[date.getUTCDay()]}, ${dayPart(s.minutes,s.calendar).toLowerCase()}, день приключения ${gameDay(s.minutes,s.calendar)}`;
 }
+// Periods share a boundary; the transition year belongs to the new period.
 const storyEras={
-  future:["Будущее",2150,"Показывай новые технологии через повседневные привычки. Используй понятные слова для новых профессий и устройств."],
-  modern:["Современность",null,"Живые современные диалоги. Учитывай местный быт, связь и доступ к информации."],
-  century20:["XX век",1950,"Учитывай конкретное десятилетие и страну. Подбирай под них лексику, музыку, прессу, транспорт и средства связи."],
-  victorian:["Викторианская эпоха",1880,"Передай этикет и социальную дистанцию через обращения и недосказанность. Учитывай распространение железных дорог, газет и телеграфа."],
-  earlyModern:["Новое время",1700,"Отрази сословия и чин в речи. Учитывай письма, печатные издания, парусное сообщение и ремёсла."],
-  medieval:["Средневековье",1275,"Отрази местные титулы, клятвы и обычаи. Передавай новости через путников, гонцов и слухи. Избегай современного жаргона."],
-  ancient:["Античность",150,"Учитывай конкретную культуру, её верования, быт и общественное положение говорящих. В публичной речи уместна риторика."]
+  ancient:{name:"Античность",start:calendarYear(3000,true),hint:"Учитывай конкретную культуру, её верования, быт и общественное положение говорящих. В публичной речи уместна риторика."},
+  medieval:{name:"Средневековье",start:476,hint:"Отрази местные титулы, клятвы и обычаи. Передавай новости через путников, гонцов и слухи. Избегай современного жаргона."},
+  earlyModern:{name:"Новое время",start:1453,hint:"Отрази сословия и чин в речи. Учитывай письма, печатные издания, парусное сообщение и ремёсла."},
+  victorian:{name:"Викторианская эпоха",start:1836,hint:"Передай этикет и социальную дистанцию через обращения и недосказанность. Учитывай распространение железных дорог, газет и телеграфа."},
+  century20:{name:"XX век",start:1900,hint:"Учитывай конкретное десятилетие и страну. Подбирай под них лексику, музыку, прессу, транспорт и средства связи."},
+  modern:{name:"Современность",start:2000,hint:"Живые современные диалоги. Учитывай местный быт, связь и доступ к информации."},
+  future:{name:"Будущее",start:2100,hint:"Показывай новые технологии через повседневные привычки. Используй понятные слова для новых профессий и устройств."}
 };
+const eraKeys=Object.keys(storyEras);
 function selectedEra(key){
   return Object.hasOwn(storyEras,key)?storyEras[key]:null;
 }
+function eraAt(year){
+  return eraKeys.findLast(key=>storyEras[key].start<=year)||"";
+}
+function periodLabel(key){
+  const era=storyEras[key],next=storyEras[eraKeys[eraKeys.indexOf(key)+1]];
+  const period=era.start<=0?yearLabel(era.start)+" – "+next.start+" н. э.":next?era.start+"–"+next.start:"с "+era.start;
+  return era.name+" · "+period;
+}
+function calendarEra(s){
+  return eraAt(calendarDate(s.minutes,s.calendar).getUTCFullYear());
+}
+function activeEra(s){
+  return s.eraByDate?calendarEra(s):s.era;
+}
+function chooseEra(s,key){
+  s.era=key;
+  // Keep a deliberate mismatch for alternative histories. Older saves remain fixed.
+  s.eraByDate=!!key&&key===calendarEra(s);
+}
 function genreSetting(s){
   const genre=s.char.genre;
-  if(selectedEra(s.era)){
+  if(selectedEra(activeEra(s))){
     if(genre==="adventure") return "Приключения, путешествия, находки, тайны.";
     if(genre==="fantasy") return "Фэнтези, магия, чудовища и древние руины.";
   }
   return GENRE_TEXT[genre];
 }
 function worldInstructions(s,compact){
-  const era=selectedEra(s.era),rules=[];
-  if(era) rules.push("Эпоха — "+era[0]+". "+era[2]+" Согласуй речь, быт, цены и технологии с местом и годом с первой сцены. Эпоха важнее типичного времени жанра. Пиши понятно, без карикатурной стилизации. Учитывай исключения игрока.");
+  const key=activeEra(s),era=selectedEra(key),rules=[];
+  if(era) rules.push("Эпоха — "+periodLabel(key)+"\nСейчас "+yearInWords(calendarDate(s.minutes,s.calendar).getUTCFullYear())+" "+era.hint+" Согласуй речь, быт, цены и технологии с местом и годом с первой сцены. Эпоха важнее типичного времени жанра. Пиши понятно, без карикатурной стилизации. Учитывай исключения игрока.");
   if(compact&&s.char.worldNote) rules.push("Мир партии — "+s.char.worldNote.slice(0,350));
   if(s.storyPrompt) rules.push("Указания ведущему для этой партии важнее общих предпочтений. Сохрани формат JSON. "+(compact?s.storyPrompt.slice(0,450):s.storyPrompt));
   return rules.join("\n");
@@ -71,11 +101,14 @@ function updateStartCalendar(){
   if(!calendarPicked){
     startCalendar=defaultCalendar($("inGenre").value);
     const era=selectedEra($("inEra").value);
-    if(era) startCalendar.base=era[1]?midnight(era[1],0,1):defaultCalendar("adventure").base;
+    if(era) startCalendar.base=midnight(era.start,0,1);
     else if(campaign?.year) startCalendar.base=midnight(campaign.year,0,1);
   }
   const chosen=selectedEra($("inEra").value);
-  $("eraHint").textContent=(chosen?chosen[2]:"Время действия определяют жанр и описание мира.")+" "+(calendarPicked?"Дата задана вручную. ":"")+clockLabel(0,startCalendar);
+  const mismatch=chosen&&eraAt(calendarDate(0,startCalendar).getUTCFullYear())!==$("inEra").value;
+  $("eraStart").hidden=!chosen||!calendarPicked;
+  if(chosen) $("eraStart").textContent="Начать с "+yearInWords(chosen.start);
+  $("eraHint").textContent=(mismatch?"Дата вне периода. Стиль выбранной эпохи сохранится. ":calendarPicked?"Дата задана вручную. ":chosen?"Начало периода · ":"По жанру и миру · ")+clockLabel(0,startCalendar);
   $("startCalendar").textContent="Календарь · "+clockLabel(0,startCalendar);
 }
 function openCalendar(save){
@@ -91,18 +124,31 @@ function openCalendar(save){
     <label>Месяц<select id="dateMonth">${monthsRu.map((name,i)=>`<option value="${i}">${name}</option>`).join("")}</select></label>
     <label>Год<input id="dateYear" type="number" min="1" max="99999" required></label>
     <button type="button" id="nextMonth" class="iconbtn" aria-label="Следующий месяц">›</button>
-  </div><div class="calendarDays" id="dateDays"></div>
+  </div>
+  <div class="chronology">
+    <label>Летосчисление<select id="dateEra"><option value="ad">н. э.</option><option value="bc">до н. э.</option></select></label>
+    <output id="datePeriod" class="hint" aria-live="polite"></output>
+  </div>
+  <div class="calendarDays" id="dateDays"></div>
   <div class="wallet"><b id="dateLabel"></b><label>Время<input type="time" required id="dateTime"></label></div>
   <p class="hint">${save?"Правка меняет дату в сюжете. Для начисления доходов пропусти время действием героя.":"Дата и день недели будут известны ведущему."}</p>
   <button class="btn warn block">Сохранить дату</button>`;
   $("ovBody").append(form);
   const year=$("dateYear"),month=$("dateMonth"),time=$("dateTime");
-  year.value=date.getUTCFullYear();
+  const system=$("dateEra");
+  const readYear=()=>calendarYear(Number(year.value),system.value==="bc");
+  function showYear(y){
+    year.value=civilYear(y);
+    system.value=y<=0?"bc":"ad";
+  }
+  showYear(date.getUTCFullYear());
   month.value=date.getUTCMonth();
   time.value=twoDigits(date.getUTCHours())+":"+twoDigits(date.getUTCMinutes());
   function redraw(){
     if(!year.validity.valid) return;
-    const y=Number(year.value),m=Number(month.value);
+    const y=readYear(),m=Number(month.value);
+    const key=eraAt(y);
+    $("datePeriod").textContent=key?periodLabel(key):"До начала античности";
     const first=new Date(midnight(y,m,1));
     const count=new Date(midnight(y,m+1,0)).getUTCDate();
     day=Math.min(day,count);
@@ -119,27 +165,27 @@ function openCalendar(save){
       b.setAttribute("aria-pressed",String(n===day));
     }
     const selected=new Date(midnight(y,m,day));
-    $("dateLabel").textContent=`${twoDigits(day)}.${twoDigits(m+1)}.${y} · ${weekdaysRu[selected.getUTCDay()]}`;
-    $("prevMonth").disabled=y===1 && m===0;
+    $("dateLabel").textContent=`${twoDigits(day)}.${twoDigits(m+1)}.${yearLabel(y)} · ${weekdaysRu[selected.getUTCDay()]}`;
+    $("prevMonth").disabled=y===calendarYear(99999,true) && m===0;
     $("nextMonth").disabled=y===99999 && m===11;
   }
   function step(delta){
     if(!year.reportValidity()) return;
-    const next=new Date(midnight(Number(year.value),Number(month.value)+delta,1));
-    year.value=next.getUTCFullYear();
+    const next=new Date(midnight(readYear(),Number(month.value)+delta,1));
+    showYear(next.getUTCFullYear());
     month.value=next.getUTCMonth();
     redraw();
   }
   $("prevMonth").onclick=()=>step(-1);
   $("nextMonth").onclick=()=>step(1);
-  year.oninput=month.onchange=redraw;
+  year.oninput=month.onchange=system.onchange=redraw;
   redraw();
   form.onsubmit=e=>{
     e.preventDefault();
     const [h,m]=time.value.split(":").map(Number);
     const offset=(h*60+m-minutes%1440+1440)%1440;
     const days=Math.floor((minutes+offset)/1440);
-    const base=midnight(Number(year.value),Number(month.value),day)-days*dayMillis;
+    const base=midnight(readYear(),Number(month.value),day)-days*dayMillis;
     const next={base,offset,day:gameDay(minutes,calendar)-days};
     if(save){
       save.calendar=next;
@@ -157,9 +203,10 @@ function openCalendar(save){
 }
 function initCalendar(){
   for(const id of ["inEra","setEra"]){
-    for(const [key,[name]] of Object.entries(storyEras)) $(id).add(new Option(name,key));
+    for(const key of [...eraKeys].reverse()) $(id).add(new Option(periodLabel(key),key));
   }
   $("inEra").onchange=()=>{updateStartCalendar();genreCurrency();};
+  $("eraStart").onclick=()=>{calendarPicked=false;updateStartCalendar();};
   $("eraDate").onclick=()=>openCalendar();
   $("inGenre").addEventListener("change",updateStartCalendar);
   $("startCalendar").onclick=()=>openCalendar();
