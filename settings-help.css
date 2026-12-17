@@ -1,0 +1,28 @@
+.guideBar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 16px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.guideBar p{flex:1 1 240px;line-height:1.45;font-size:14px;margin:0;color:var(--muted)}
+.guideBar b{color:var(--text)}
+.guideBar .iconbtn{font-size:14px;min-height:38px}
+.guideUnit{min-width:0;margin-top:8px}
+.guideTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#screen-settings .guideTitle label,#screen-settings .guideTitle .checkrow{margin:0;min-width:0}
+#screen-settings .guideTitle>.checkrow{flex:1}
+#screen-settings .guideTitle .checkrow input{flex:none}
+.guideToggle{display:grid;place-items:center;position:relative;flex:0 0 36px;min-width:36px;min-height:36px;width:36px;height:36px;cursor:pointer;padding:0;margin:0;color:#b7d7ca;background:transparent;border:0;border-radius:50%;font:600 14px/1 system-ui}
+.guideToggle::before{content:"";position:absolute;inset:6px;border-radius:50%;border:1px solid #5e8979}
+.guideToggle:hover,.guideToggle[aria-expanded=true]{color:var(--accent);background:#e8b64c14}
+.guideToggle[aria-expanded=true]::before{border-color:currentColor}
+.guideToggle:focus-visible,#guideAll:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.guideNote{background:#0c201c;color:#d2e6dc;border-left:2px solid var(--accent2);padding:9px 12px;margin:6px 0;border-radius:0 8px 8px 0;font:14px/1.55 system-ui,sans-serif;overflow-wrap:anywhere}
+.guideNote[hidden]{display:none!important}
+#narratorOptions .guideUnit,.catalogControls .guideUnit{margin-top:0}
+.catalogControls .guideUnit{flex:1}
+.lifeGroup .guideUnit{margin-top:4px}
+.lifeGroup .guideUnit select{margin-top:0}
+.lifeGroup .guideUnit:has(select:disabled) .guideTitle label{opacity:.6}
+@media(max-width:520px){
+  #narratorOptions{grid-template-columns:minmax(0,1fr)}
+  .guideBar{gap:8px}
+  .guideBar .iconbtn{width:100%}
+  .guideToggle{height:40px;width:40px;min-width:40px;flex-basis:40px}
+  .guideToggle::before{inset:7px}
+}

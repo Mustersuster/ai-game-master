@@ -157,6 +157,7 @@
 #otherKeys input{min-width:0;width:100%;margin:0}
 #otherKeys button{min-height:40px;margin:0}
 </style>
+<link rel="stylesheet" href="./settings-help.css">
 </head>
 <body>
 
@@ -317,6 +318,10 @@
     <div class="title">Настройки ИИ</div>
   </div>
   <div class="wrap">
+    <div class="guideBar">
+      <p><b>Как работают механики?</b> Нажми «?» рядом с настройкой, чтобы прочитать подсказку.</p>
+      <button type="button" id="guideAll" class="iconbtn" aria-expanded="false">Показать все</button>
+    </div>
     <div class="panel">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
         <b>Классическая версия</b>
@@ -378,31 +383,31 @@
       <div class="checkrow"><input type="checkbox" id="setSummarize" checked><label for="setSummarize" style="margin:0">Авто-сжатие длинной истории (суммаризация)</label></div>
       <label for="setSummThreshold">Сжимать, когда ходов больше чем</label>
       <input type="number" id="setSummThreshold" value="30" min="8" max="200">
-      <p class="hint">Старые ходы модель свернёт в краткий пересказ отдельным вызовом — так приключение не упирается в лимит контекста. Последние ходы остаются как есть.</p>
+      <p class="hint">При сжатии отдельный запрос заменит старые сообщения пересказом. В журнале останутся последние 10 пар сообщений.</p>
     </div>
 
     <div class="panel">
       <h3 style="margin:0 0 6px">🎲 Кубик, музыка и мини-игры</h3>
-      <label for="setDiceMode">Честный кубик d20 (бросок кодом, результат видит ведущий)</label>
+      <label for="setDiceMode">Броски кубика d20</label>
       <select id="setDiceMode">
         <option value="always">Всегда — перед каждым действием</option>
         <option value="important">Только в важных моментах (бой, опасность, проверка умения)</option>
         <option value="off">Выключен</option>
       </select>
       <p class="hint">В режиме «только важные моменты» обычные шаги («я иду в таверну», «зажечь факел») кубик не тратят. Чтобы бросить в любом месте, начни действие с «!» — например: «!Открываю подозрительную дверь».</p>
-      <div class="checkrow"><input type="checkbox" id="setMusic" checked><label for="setMusic" style="margin:0">Генеративная музыка по настроению сцены (WebAudio, без файлов)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMusic" checked><label for="setMusic" style="margin:0">Музыка по настроению сцены</label></div>
       <label for="setMusicVol">Громкость музыки: <span id="musicVolVal">40</span>%</label>
       <input type="range" id="setMusicVol" min="0" max="100" value="40" style="width:100%">
-      <div class="checkrow"><input type="checkbox" id="setMiniGames" checked><label for="setMiniGames" style="margin:0">Случайные мини-игры во время приключения (клики, реакция, последовательность)</label></div>
-      <div class="checkrow"><input type="checkbox" id="setMiniRewards" checked><label for="setMiniRewards" style="margin:0">Награды за мини-игры (золото и предметы; настолки платят всегда)</label></div>
-      <p class="hint">Эти переключатели работают прямо во время игры: открой ⚙ из игры, поменяй, кнопка «← Назад» вернёт в приключение с новыми настройками. Кубик можно также бросить вручную кнопкой 🎲 на экране игры.</p>
+      <div class="checkrow"><input type="checkbox" id="setMiniGames" checked><label for="setMiniGames" style="margin:0">Случайные мини-игры</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMiniRewards" checked><label for="setMiniRewards" style="margin:0">Награды за мини-игры</label></div>
+      <p class="hint">Кнопка «← Назад» сохраняет настройки. Для ручного броска нажми 🎲 в партии.</p>
     </div>
 
     <div class="panel">
       <h3 style="margin:0 0 6px">🍞 Выживание: сытость, жажда, алкоголь</h3>
-      <div class="checkrow"><input type="checkbox" id="setMechSatiety" checked><label for="setMechSatiety" style="margin:0">Сытость: еда восстанавливает, тратится каждый ход (без еды герой слабеет)</label></div>
-      <div class="checkrow"><input type="checkbox" id="setMechThirst" checked><label for="setMechThirst" style="margin:0">Жажда: питьё восстанавливает, тратится каждый ход</label></div>
-      <div class="checkrow"><input type="checkbox" id="setMechDrunk" checked><label for="setMechDrunk" style="margin:0">Алкоголь: опьянение по стадиям (навеселе → пьян → сильно пьян → смерть при 100)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechSatiety" checked><label for="setMechSatiety" style="margin:0">Сытость и голод</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechThirst" checked><label for="setMechThirst" style="margin:0">Жажда</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechDrunk" checked><label for="setMechDrunk" style="margin:0">Опьянение · при 100 герой погибает</label></div>
       <label>Стартовый бюджет новых героев
         <select id="setStartGoldMode">
           <option value="poor">Бедняк — 10 💰</option>
@@ -415,20 +420,20 @@
       <label id="startGoldCustomRow">Своя сумма, 💰
         <input type="number" id="setStartGoldCustom" min="0" step="1" value="50">
       </label>
-      <div class="hint">Переключатели работают прямо во время игры (⚙). Стартовый бюджет применяется только к новым героям.</div>
+      <div class="hint">Стартовый бюджет применяется только к новым героям.</div>
     </div>
 
     <div class="panel">
-      <h3 style="margin:0 0 6px">🆕 Новые механики (можно выключать)</h3>
-      <div class="checkrow"><input type="checkbox" id="setMechTTS" checked><label for="setMechTTS" style="margin:0">🔊 Кнопка «слушать» у сообщений ведущего (голос браузера)</label></div>
-      <div class="checkrow"><input type="checkbox" id="setMechBook" checked><label for="setMechBook" style="margin:0">📖 Экспорт истории книгой (HTML/TXT)</label></div>
-      <div class="checkrow"><input type="checkbox" id="setMechStats" checked><label for="setMechStats" style="margin:0">📊 Кнопка статистики партии</label></div>
+      <h3 style="margin:0 0 6px">🆕 Другие механики</h3>
+      <div class="checkrow"><input type="checkbox" id="setMechTTS" checked><label for="setMechTTS" style="margin:0">🔊 Озвучка ответов ведущего</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechBook" checked><label for="setMechBook" style="margin:0">📖 Экспорт истории в HTML и TXT</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechStats" checked><label for="setMechStats" style="margin:0">📊 Статистика партии</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechCharGen" checked><label for="setMechCharGen" style="margin:0">🎲 Генератор случайного героя и готовые кампании</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechNPC" checked><label for="setMechNPC" style="margin:0">👥 Карточки NPC (в отдельной вкладке)</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechQuests" checked><label for="setMechQuests" style="margin:0">📜 Журнал квестов</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechMap" checked><label for="setMechMap" style="margin:0">🗺 Карта мира и континентов</label></div>
       <div class="checkrow"><input type="checkbox" id="setMechFonts" checked><label for="setMechFonts" style="margin:0">🔤 Выбор шрифта текста</label></div>
-      <div class="checkrow"><input type="checkbox" id="setMechSkills" checked><label for="setMechSkills" style="margin:0">📈 Навыки персонажа (сила, ловкость, интеллект…)</label></div>
+      <div class="checkrow"><input type="checkbox" id="setMechSkills" checked><label for="setMechSkills" style="margin:0">📈 Навыки героя</label></div>
       <div id="fontSetRow"><label>Шрифт текста
         <select id="setFont">
           <option value="">Системный</option>
@@ -438,15 +443,15 @@
           <option value="Marck Script">Marck Script — рукописный</option>
         </select>
       </label></div>
-      <div class="hint">Выключенные механики прячут свои кнопки и не попадают в промт ведущего. Работают прямо во время игры (⚙).</div>
+      <div class="hint">Эти настройки можно изменить в любой момент через ⚙ в партии.</div>
     </div>
 
     <div class="panel">
       <h3 style="margin:0 0 6px">✒ Свои промты и описание мира</h3>
       <label for="setWorldExtra">Описание мира / правил (добавляется к любому приключению)</label>
       <textarea id="setWorldExtra" rows="3" placeholder="Например: мир — пост-апокалипсис, магии нет, только технологии; деньги — крышки от бутылок…"></textarea>
-      <label for="setCustomPrompt">Свой системный промт ведущего (пусто = встроенный по умолчанию)</label>
-      <textarea id="setCustomPrompt" rows="4" placeholder="Полностью свой текст системного промта ГМа. Осторожно: если уберёшь JSON-формат, подсказки действий и протокол могут перестать работать."></textarea>
+      <label for="setCustomPrompt">Дополнительные инструкции ведущему</label>
+      <textarea id="setCustomPrompt" rows="4" placeholder="Например, описывай только то, что герой может увидеть или услышать."></textarea>
       <div id="saveWorldRow">
         <label for="setSaveWorldNote">Описание текущего приключения (только для открытой игры)</label>
         <textarea id="setSaveWorldNote" rows="3" placeholder="Факты именно этого мира: кто герой, где он, что запрещено/разрешено в этом мире…"></textarea>
@@ -477,6 +482,7 @@
   </div>
 </div>
 
+<script src="./settings-help.js"></script>
 <script src="model-picker.js?keys=2"></script>
 <script>
 "use strict";
@@ -1215,6 +1221,7 @@ function syncSettingsUI(){
   $("setSaveWorldNote").value = sv ? (sv.char.worldNote || "") : "";
   $("testResult").textContent = "";
   modelPicker.open();
+  settingsGuide.attach($("screen-settings"));
 }
 function readSettingsUI(){
   modelPicker.saveProfiles();

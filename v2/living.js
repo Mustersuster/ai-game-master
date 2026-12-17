@@ -85,6 +85,7 @@ function lifeSettings(){
     }
   }
   update();
+  settingsGuide.attach(root);
 }
 function lifeSave(s,text,tab){
   recordEvent(s,text);

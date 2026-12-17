@@ -1,6 +1,6 @@
 // Кэшируем только оболочку (html/manifest/icon). API-вызовы и localStorage не трогаем.
-const CACHE = "master-istoriy-v1-4";
-const SHELL = ["./", "./index.html", "./model-picker.js?keys=2", "./manifest.webmanifest", "./icon.svg"];
+const CACHE = "master-istoriy-v1-5";
+const SHELL = ["./", "./index.html", "./settings-help.js", "./settings-help.css", "./model-picker.js?keys=2", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
