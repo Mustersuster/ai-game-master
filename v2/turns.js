@@ -61,6 +61,7 @@ function restoreTurn(s,count=1){
   const copy=structuredClone(state);
   copy.id=s.id;
   if(s.lifePreferences) copy.lifePreferences=s.lifePreferences;
+  if(s.storyNotes) copy.storyNotes=structuredClone(s.storyNotes);
   copy.char.worldNote=s.char.worldNote;
   if(copy.partner) copy.partner.char.worldNote=s.char.worldNote;
   for(const key of ["era","eraByDate","storyPrompt"]) if(Object.hasOwn(s,key)) copy[key]=s[key];
@@ -69,10 +70,10 @@ function restoreTurn(s,count=1){
   if(past.length) copy.pastTurns=past;
   return prepareSave(copy);
 }
-function refreshGame(s){
+function refreshGame(s,from=0){
   activeMoney=s.currency;
   $("gameTitle").textContent=s.char.name+" · "+genreLabel(s.char.genre);
-  renderLog(s);
+  renderLog(s,from);
   renderSheet(s);
   const log=$("log");
   log.scrollTop=log.scrollHeight;
@@ -109,7 +110,10 @@ function saveTurnCheckpoint(draft,action){
   draft.undo=next;
 }
 function stageTurn(s,plan){
-  const draft=plan.regen?restoreTurn(s):structuredClone(s);
+  // Completed messages and older reverse changes are immutable during a turn.
+  const {messages,pastTurns,...world}=s;
+  const draft=plan.regen?restoreTurn(s):{...structuredClone(world),messages:messages.slice()};
+  if(!plan.regen&&pastTurns) draft.pastTurns=pastTurns.slice();
   delete draft.pending;
   delete draft.sheetBefore;
   const {regen,id,...action}=plan;
@@ -144,25 +148,19 @@ async function runPending(s){
   renderChoices([]);
   if(!plan.start) appendMsg("user",plan.text+(plan.check?"\n"+rollText(plan.check):""));
   const think=appendMsg("gm thinking","Ведущий думает…");
+  const wait=beginWait(think);
   let committed=false;
   try{
     const draft=stageTurn(s,plan);
     const action=plan.start?"":plan.text;
     const lead=nextContact(draft,action);
-    const [system,...history]=apiMessages(draft,action,lead);
+    const build=strict=>apiMessages(draft,action,lead,plan,strict);
+    const [system,...history]=build(false);
     const prior=draft.undo.state;
-    const timing=timeInstruction(plan,clockLabel(prior.minutes,prior.calendar));
-    if(settings.provider==="groq"&&timing){
-      const minutes=plan.minutes==null?"Оцени фактическое время действия и добавь elapsedMinutes в JSON.":"Уже прошло "+plan.minutes+" мин.";
-      system.content=minutes+"\n"+system.content;
-    }else system.content+=timing;
-    if(!plan.start&&leaveRequest(plan.text)) system.content="Срок освобождения не перематывает часы. Укажи только время оформления в elapsedMinutes.\n"+system.content;
-    if(plan.start) history.push({role:"user",content:plan.text});
     const fatal=draft.sheet.hp<=0;
     const {text,usage}=fatal ? {text:JSON.stringify({narration:"Сил больше не осталось. Путешествие прервалось.",mood:"danger"})} :
-      await callProvider({system:system.content,history,onDelta:partial=>{
-        think.textContent=sceneText(cleanStoryText(extractNarrationPreview(partial)))||"Ведущий думает…";
-      }});
+      await callProvider({system:system.content,history,wait,retry:()=>build(true),onDelta:wait.report});
+    if(wait.signal.aborted) throw Error(wait.error());
     const parsed=parseGM(text);
     cleanScene(parsed);
     if(!plan.start && plan.minutes==null){
@@ -212,7 +210,7 @@ async function runPending(s){
     planScene(draft,parsed);
     settleConflict(draft,prior.conflict,parsed);
     contactInitiative(draft,lead,parsed);
-    await maybeSummarize(draft);
+    updateRecap(draft);
     const latest=getSave(s.id);
     if(latest?.pending?.id!==plan.id || latest.revision!==s.revision) throw Error("Партия изменилась в другой вкладке. Открой её снова.");
     draft.updatedAt=Date.now();
@@ -221,12 +219,15 @@ async function runPending(s){
     committed=true;
   }catch(err){
     think.remove();
-    appendMsg("err","⚠ "+humanizeError(err));
+    const current=curSave();
+    if(current) refreshGame(current);
+    appendMsg("err",wait.signal.aborted?wait.error():"⚠ "+humanizeError(err));
   }finally{
+    wait.end();
     busy=false;
     const latest=curSave();
     if(latest && committed){
-      refreshGame(latest);
+      refreshGame(latest,plan.regen?0:s.messages.length);
       const gm=latest.messages.findLast(m=>m.r==="g");
       setMusicMood(gm?.mood);
       if(needsHabit(latest)) showHabitChoice();

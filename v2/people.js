@@ -180,7 +180,7 @@ function contactInitiative(s,lead,scene){
     s.messages.push({r:"s",t:lead.name+" · "+action});
   }
 }
-function contactContext(s,action,compact,lead){
+function contactContext(s,action,compact,lead,onlyRows=false){
   if(settings.mechNPC===false) return "";
   const lines=[compact?
     "state.npc или npcs[]: name,role,event,promise,goal,nextStep,goalStatus(active/done/failed),trustDelta,respectDelta,fearDelta (±1…15 за поступок). secret только ведущему, clue — улика, reveal:true при раскрытии.":
@@ -188,14 +188,16 @@ function contactContext(s,action,compact,lead){
   if(lead) lines.push("На этом ходу "+lead.name+" может действовать первым ради цели или обещания. Покажи уместный шаг или его последствия, добавь initiative (видимое действие) в карточку state.npc. Без телепортации и выбора за героя.");
   else lines.push("В этот ход НПС реагируют на героя без отдельной инициативы.");
   const recent=s.messages.slice(-4).map(m=>m.t).join(" ");
-  const rank=n=>Number(n===lead)*8+Number(mentionsContact(action,n.name))*4+Number(mentionsContact(recent,n.name))*2;
+  const rank=n=>Number(n===lead)*4+Number(mentionsContact(action,n.name))*8+Number(mentionsContact(recent,n.name))*2;
   const rows=s.npcs.map((n,i)=>({n,i,rank:rank(n)})).sort((a,b)=>b.rank-a.rank||(b.n.lastTurn||0)-(a.n.lastTurn||0)||b.i-a.i);
   if(rows.length) lines.push("НПС · доверие/уважение/страх к "+s.char.name);
-  let budget=compact?640:5200;
+  const first=lines.length;
+  let budget=compact?740:5200;
   for(const {n} of rows){
     const b=contactBond(s,n);
     const parts=[n.name,n.role,n.attitude,[b.trust,b.respect,b.fear].join("/"),traitNames(n),
-      n.goal&&goalLabels[n.goalStatus]+" "+n.goal,n.promise&&"Обещание "+n.promise,n.nextStep,
+      n.promise&&"Обещание "+n.promise,n.goal&&goalLabels[n.goalStatus]+" "+n.goal,n.nextStep,
+      n.journal?.filter(row=>row.hero===s.char.name&&row.text!==n.event).at(-1)?.text,
       n.secret&&"Тайно для ведущего "+n.secret,n.clue&&"Улика "+n.clue,
       n.discoveries?.length&&"Раскрыто "+n.discoveries.at(-1),n.event,n.note];
     const line=parts.filter(Boolean).join(" · ").slice(0,Math.min(budget,compact?400:1250));
@@ -203,5 +205,5 @@ function contactContext(s,action,compact,lead){
     budget-=line.length;
     if(budget<70) break;
   }
-  return lines.join("\n");
+  return onlyRows?lines.slice(first):lines.join("\n");
 }

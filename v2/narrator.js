@@ -46,6 +46,27 @@ const narratorFields={
   choices:["Подсказки действий",{
     auto:["По ситуации · 2–4","2–4"],none:["Выключены","0"],two:["2 варианта","2"],three:["3 варианта","3"],four:["4 варианта","4"]
   }],
+  detail:["Подробности мира",{
+    normal:["По ситуации",""],low:["Минимум","Только детали, нужные для решения."],high:["Подробно","Добавь осязаемую деталь места, свет или звук через действия."]
+  }],
+  emotion:["Эмоциональность",{
+    normal:["Естественная",""],low:["Сдержанная","Сдержанные реакции без драматизации."],high:["Драматичная","Дай эмоциям проявиться через голос и поступки."]
+  }],
+  thoughts:["Внутренние мысли",{
+    none:["Оставить игроку","Не приписывай герою мысли и реплики."],some:["Только ощущения","Допустимы телесные ощущения и мимолётные впечатления."],yes:["Внутренний монолог","Допустимы короткие размышления героя без новых решений."]
+  }],
+  routine:["Бытовые сцены",{
+    normal:["По ситуации",""],low:["Сокращать","Сжимай рутинные дела."],high:["Проживать подробно","Дай время на бытовые мелочи и разговоры без обязательного конфликта."]
+  }],
+  prose:["Язык рассказа",{
+    normal:["Естественный",""],simple:["Простой","Прямые ясные фразы, без метафор."],literary:["Художественный","Точные образы, варьируй ритм прозы, избегай штампов."]
+  }],
+  accuracy:["Достоверность эпохи",{
+    normal:["Умеренная",""],free:["Свободная","Допускай авторские отступления от историчности."],strict:["Строгая","Проверяй уместность предметов, транспорта, цен, этикета и речи для страны и года. Исключи анахронизмы."]
+  }],
+  repetition:["Контроль повторений",{
+    normal:["Обычный",""],strict:["Строгий","Не повторяй жесты, зачины и концовки последних сцен."],off:["Выкл.",""]
+  }],
   format:["Оформление",{
     plain:["Обычное",""],book:["Книжное","Разделяй абзацы пустой строкой."],speech:["Выделять диалоги","Каждую реплику начинай с новой строки с тире."]
   }]
@@ -96,8 +117,8 @@ function cleanStoryText(text){
   return text
     .replace(/<(think|analysis|tool_call|function_call)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,"")
     .replace(/<\|[a-z_]+(?:\s+[^|<>]*)?\|>/gi,"")
-    .replace(/\[(?:state(?:\.\w+)?|system|tool_call|addItem|removeItem|statsDelta|elapsedMinutes|updateQuest|addQuest|инвентарь|система|команда)\s*[:=][^\]\n]*\]/gi,"")
-    .replace(/^[ \t]*(?:state\.\w+|addItem|removeItem|elapsedMinutes|statsDelta|updateQuest|addQuest|tool_call|function_call|system|система|команда)\s*[:=][^\n]*$/gim,"")
+    .replace(/\[(?:state(?:\.\w+)*|system|tool_call|addItem|removeItem|statsDelta|elapsedMinutes|updateQuest|addQuest|инвентарь|система|команда)\s*[:=][^\]\n]*\]/gi,"")
+    .replace(/^[ \t]*(?:state(?:\.\w+)+|addItem|removeItem|elapsedMinutes|statsDelta|updateQuest|addQuest|tool_call|function_call|system|система|команда)\s*[:=][^\n]*$/gim,"")
     .replace(/(?:\bstate\.)?\b(?:addItem|removeItem|addQuest|updateQuest|rollDice|updateStats)\([^()\n]*\)/gi,"")
     .replace(/[ \t]+([,.!?;])/g,"$1").replace(/[ \t]+$/gm,"").replace(/\n{3,}/g,"\n\n").trim();
 }
@@ -107,24 +128,30 @@ function cleanScene(scene){
   scene.choices=scene.choices.map(cleanStoryText).filter(Boolean);
 }
 
-function narratorRules(){
+function narratorRules(compact=false){
   const classic=narratorValue("style")==="classic";
   const instructions=[];
   for(const [key,[,options]] of Object.entries(narratorFields)){
     if(classic&&classicFields.includes(key)) continue;
     if(key==="autonomy"&&(settings.npcInitiative===false||settings.mechNPC===false)) continue;
+    if(compact&&classic&&key==="style"){
+      instructions.push("Просто, живо, во втором лице, настоящее время, 2–3 абзаца. Бытовые детали, прямая речь в «ёлочках». Без даты и вопроса в конце.");
+      continue;
+    }
+    if(compact&&!["style","length","person"].includes(key)&&narratorValue(key)===Object.keys(options)[0]) continue;
     if(key!=="choices") instructions.push(options[narratorValue(key)][1]);
   }
   const count=narratorFields.choices[1][narratorValue("choices")][1];
   instructions.push(choiceLimit()
     ?"choices: "+count+" коротких разных действий с разными последствиями, без спойлеров."
     :"Верни choices:[] и оставь решение игроку без списка действий в тексте.");
-  if(!classic) instructions.push("Начни с последствия, без пересказа хода. Не придумывай решения, мысли и реплики героя. Не повторяй имя и финальный вопрос. Допускай тихие сцены. Учитывай время, погоду, место и свидетелей. У НПС свой голос по возрасту, опыту, профессии и характеру. Они могут ошибаться, перебивать, скрывать правду. Показывай мотивы поступками. Реплики с новой строки через тире.");
+  if(compact) return instructions.filter(Boolean).join(" ")+" Новые факты в state.memory (строки hero,story,npc,finance,world,emotion,promise,daily).";
+  if(!classic) instructions.push("Начни с последствия, без пересказа хода. Не сочиняй решения и реплики героя. Учитывай время, место и свидетелей. Персонажи могут ошибаться, перебивать и скрывать правду.");
   return instructions.join(" ")+`
-Новые устойчивые факты коротко в state.memory: поля hero, story, npc, finance, world — строки по необходимости. Общие тайны мира и скрытые планы в state.memory.secret={key,text}, обновляй по тому же key. При раскрытии укажи state.memory.reveal=key. До раскрытия давай лишь улики. В narration, choices и публичных полях только доступное герою.`;
+Новые устойчивые факты коротко в state.memory: поля hero, story, npc, finance, world, emotion (переживания), promise (обязательства), daily (быт) — строки по необходимости. Общие тайны мира и скрытые планы в state.memory.secret={key,text}, обновляй по тому же key. При раскрытии укажи state.memory.reveal=key. До раскрытия давай лишь улики. В narration, choices и публичных полях только доступное герою.`;
 }
 
-const factLabels={hero:"Герой и семья",story:"Сюжет",npc:"Знакомые",finance:"Финансы",world:"Мир"};
+const factLabels={hero:"Герой и семья",story:"Сюжет",npc:"Знакомые",finance:"Финансы",world:"Мир",emotion:"Переживания",promise:"Обещания",daily:"Быт"};
 function rememberScene(message,raw){
   if(!raw||typeof raw!=="object") return;
   const memory={};
@@ -146,7 +173,7 @@ function storyRecords(s){
     const memo=m.memory;
     if(!memo) continue;
     for(const [key,label] of Object.entries(factLabels)){
-      if(typeof memo[key]==="string") facts.push({index,text:label+" · "+memo[key]});
+      if(typeof memo[key]==="string") facts.push({index,key,value:memo[key],fixed:!!memo.corrected?.[key],text:label+" · "+memo[key]});
     }
     if(memo.secret?.key) secrets.set(memo.secret.key,memo.secret.text);
     if(memo.reveal) secrets.delete(memo.reveal);
@@ -158,54 +185,11 @@ function memoryTerms(text){
     .filter(w=>w.length>=3)
     .map(w=>w.length>=4?w.replace(/(?:ами|ями|ому|ему|ого|его|ом|ой|ей|ах|ях|у|а|я|ы|и|е|ю)$/u,""):w);
 }
-function sceneRecall(s,action,compact,lead=null){
-  const {pins,facts,secrets}=storyRecords(s);
-  const terms=new Set(memoryTerms(action));
-  const score=text=>memoryTerms(text).reduce((n,t)=>n+Number(terms.has(t)),0);
-  const rank=(a,b)=>b.score-a.score||b.index-a.index;
-  const byRelevance=rows=>rows.map(r=>({...r,score:score(r.text)})).sort(rank);
-  const lines=[];
-  function add(label,rows,limit,perItem){
-    const selected=[];
-    for(const {text} of byRelevance(rows)){
-      if(limit<20) break;
-      const piece=String(text).slice(0,Math.min(perItem,limit));
-      if(!piece||selected.includes(piece)) continue;
-      selected.push(piece);
-      limit-=piece.length;
-    }
-    if(selected.length) lines.push(label+" "+selected.join(" | "));
-  }
-  const npcs=settings.mechNPC!==false?s.npcs.map((n,index)=>({n,index,score:score(n.name)})).sort(rank):[];
-  const contacts=contactContext(s,action,compact,lead);
-  add("Закреплено:",pins,compact?360:2200,compact?180:600);
-  const privateNotes=Array.from(secrets,([key,text],index)=>({index,text:key+" · "+text}));
-  add("Тайно, только для ведущего:",privateNotes,compact?240:1100,300);
-  add("Память:",facts,compact?320:1800,compact?160:240);
-  const past=[];
-  const end=compact?Math.max(0,s.messages.length-5):s.contextStart;
-  const names=npcs.filter(p=>p.score).map(p=>memoryTerms(p.n.name)).flat();
-  for(let index=0;index<end;index++){
-    const m=s.messages[index];
-    if(!m.t||m.pinned||m.r==="s") continue;
-    const words=memoryTerms(m.t);
-    const match=words.find(w=>names.includes(w));
-    const hits=new Set(words.filter(w=>terms.has(w))).size;
-    if(!match&&hits<2) continue;
-    const pos=match?String(m.t).toLowerCase().replace(/ё/g,"е").indexOf(match):0;
-    past.push({index,score:hits+(match?10:0),text:(m.r==="g"?"Сцена: ":"Ход: ")+m.t.slice(Math.max(0,pos-70),pos+170)});
-  }
-  const excerpts=past.sort(rank).slice(0,compact?2:4);
-  if(excerpts.length) lines.push("Из прошлых встреч: "+excerpts.map(r=>r.text).join(" | "));
-  const history=lines.length?"\nСправка о прошлом. Учитывай более свежие изменения.\n"+lines.join("\n"):"";
-  return (contacts?"\n"+contacts:"")+history;
-}
-
 // Old campaign notes can still explicitly request a timestamp. Strip only
 // a calendar header from new scenes, never edit the imported history.
 function sceneText(text){
   if(narratorValue("style")!=="classic") return text;
-  const header=/^\s*(?:\*{2})?\[?(?:(?:понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)[,\s·—]+)?(?:\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+\d{4}(?:\s*г(?:ода|\.)?)?)?|\d{1,2}[./-]\d{1,2}[./-]\d{4})(?:[,\s·—|]+\d{1,2}:\d{2}(?:\s+(?:утра|дня|вечера|ночи))?)?\]?(?:\*{2})?(?:[.!]\s*|\s*[—·|]\s*|\s*\n\s*)/i;
+  const header=/^\s*(?:\*{2})?\[?(?:(?:понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)[,\s·—]+)?(?:\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+\d{1,5}(?:\s*г(?:ода|\.)?)?)?|\d{1,2}[./-]\d{1,2}[./-]\d{1,5})(?:\s+(?:до\s+)?н\.?\s*э\.?)?(?:[,\s·—|]+\d{1,2}:\d{2}(?:\s+(?:утра|дня|вечера|ночи))?)?\]?(?:\*{2})?(?:[.!]\s*|\s*[—·|]\s*|\s*\n\s*)/i;
   return text.replace(header,"").trimStart()||text;
 }
 
@@ -253,34 +237,4 @@ function pinControl(parent,message,index){
     }
   };
   parent.prepend(b);
-}
-function openStoryMemory(){
-  const s=curSave(), {pins,facts}=storyRecords(s);
-  openOverlay("Память ведущего");
-  const body=$("ovBody");
-  body.innerHTML='<p class="hint">Нажми ☆ у сообщения, чтобы закрепить его. Ведущий получает выдержки, связанные с текущим ходом. Нажми на запись, чтобы перейти к сцене.</p>';
-  function section(label,rows,pinned){
-    const heading=document.createElement("h3");
-    heading.textContent=label+" · "+rows.length;
-    body.append(heading);
-    for(const {index,text} of rows.reverse()){
-      const row=document.createElement("div");
-      row.className="memoryRow";
-      const jump=makeButton(row,text,()=>{
-        closeOverlay();
-        document.querySelector('#log [data-story-index="'+index+'"]')?.scrollIntoView({block:"center"});
-      },"memoryJump");
-      jump.title="Перейти к сцене";
-      if(pinned) pinControl(row,s.messages[index],index);
-      body.append(row);
-    }
-  }
-  section("Закреплено",pins,true);
-  section("События и факты",facts,false);
-  if(s.summary){
-    body.insertAdjacentHTML("beforeend","<h3>Краткая история</h3>");
-    const summary=document.createElement("p");
-    summary.textContent=s.summary;
-    body.append(summary);
-  }
 }

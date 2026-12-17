@@ -125,6 +125,28 @@ input[type=text],input[type=password],input[type=number],input[type=url],select,
 .msg.sys{border:0;margin:0 auto;padding:8px 10px;color:#c7b994}
 #narratorOptions label{min-width:0;color:var(--muted)}
 #narratorOptions select{width:100%;min-width:0;text-overflow:ellipsis}
+.styleShelf{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel2);margin:14px 0}
+.styleShelf summary{color:var(--accent);cursor:pointer}
+.styleShelf input,.styleShelf select,#storyMode{width:100%;min-width:0}
+.voiceButtons{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.voiceButtons button:first-child{color:var(--accent2)}
+#requestProgress{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:2px 0 8px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+#requestStatus:before{content:"";display:inline-block;width:8px;height:8px;margin-right:9px;background:var(--accent2);border-radius:50%}
+#stopRequest{color:var(--accent);flex:none;min-height:36px}
+@media(prefers-reduced-motion:no-preference){
+  #requestStatus:before{animation:waiting 1.6s ease-in-out infinite}
+  @keyframes waiting{50%{opacity:.35}}
+}
+.memoSearch{margin-top:14px}
+.memoEdit textarea,.memoEdit select,.memoSearch{width:100%;margin-block:8px;min-width:0}
+.memoEdit .btn{margin:0 6px 0 0}
+.memoryRow{align-items:center}
+.memoryRow .iconbtn{flex:none}
+.memoryRow .memoryJump,.memoryRow span{flex:1;overflow-wrap:anywhere;min-width:0}
+@media(max-width:480px){
+  #requestProgress{font-size:12px;gap:5px}
+  .memoEdit textarea,.memoEdit select,.memoSearch{font-size:16px}
+}
 #log .pinStory,.memoryRow .pinStory{float:right;border:0;background:transparent;color:var(--muted);font:20px/1 system-ui;padding:4px;width:34px;height:34px;margin:-5px -6px 0 6px}
 #log .pinStory[aria-pressed=true],.memoryRow .pinStory[aria-pressed=true]{color:var(--accent)}
 #log .msg:has(.pinStory){display:flow-root}

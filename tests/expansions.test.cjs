@@ -8,14 +8,16 @@ function game(){
   let id=0;
   const read=file=>readFileSync(join(__dirname,"../v2",file),"utf8");
   const c=vm.createContext({
+    TextDecoder,TextEncoder,MAPS:[],GENRE_TEXT:{fantasy:"Фэнтези"},TONE_TEXT:{standard:"Нейтральный тон."},DIFF_TEXT:{standard:"Обычная сложность."},
     settings:{life:{},mechTime:true,miniGames:true,mechBills:true},uid:()=>"id"+ ++id,
     structuredClone,STAT_KEYS:["str","con","dex","int","wis","cha"],STAT_NAMES:{int:"Интеллект"},
     pickRnd:list=>list[0],applySurvivalDecay(){},diceModeNow:()=>"always",
-    SHOP_TYPES:{},shopSceneType(){},gearBonusForName(){},closeOverlay(){},appendSavedEvent(){},putSave(){},renderSheet(){}
+    SHOP_TYPES:{},shopSceneType(){},gearBonusForName(){},closeOverlay(){},putSave(){},renderSheet(){}
   });
-  for(const file of ["currency","calendar","intake","personality","people","attendance","life","living","finance","bills","world","turns","dynasty","trials"]){
+  for(const file of ["currency","calendar","intake","personality","people","attendance","life","living","finance","bills","world","turns","dynasty","trials","time","narrator","memory","voice","models","stream"]){
     vm.runInContext(read(file+".js"),c,{filename:file+".js"});
   }
+  c.appendSavedEvent=()=>{};
   const html=read("index.html");
   vm.runInContext(html.slice(html.indexOf("function ensureSheet("),html.indexOf("function applyFont(")),c);
   const s=c.prepareSave({id:"legacy",char:{name:"Лиана",role:"Лекарь",genre:"fantasy"},
@@ -23,6 +25,103 @@ function game(){
   c.curSave=()=>s;
   return {c,s};
 }
+test("V2.9 budgets preserve the last action and roll even after a cascade of payments",()=>{
+  const {c,s}=game();
+  s.storyNotes=[{key:"promise",text:"Мира принесёт договор"}];
+  for(let i=0;i<85;i++){
+    s.messages.push({r:"u",t:"Куда идём?"},{r:"g",t:"Сцена ".repeat(160)+"🙂",raw:"STALE_STATE"});
+  }
+  const plan={text:"Спрашиваю Миру о договоре за обедом",minutes:4,check:{key:"int",roll:14,bonus:2,total:16,dc:15,outcome:"успех"}};
+  const draft=c.stageTurn(s,plan);
+  for(let i=0;i<18;i++) draft.messages.push({r:"s",t:"Аренда "+i});
+  for(const [mode,provider,strict,limit] of [["fast","custom",false,6000],["balanced","custom",false,18000],["full","custom",false,48000],["full","groq",false,9000],["full","groq",true,6100]]){
+    Object.assign(c.settings,{storyMode:mode,provider});
+    const request=c.apiMessages(draft,plan.text,null,plan,strict);
+    const system=request[0].content,all=request.map(m=>m.content).join("");
+    assert.equal(request.at(-1).role,"user");
+    assert.match(request.at(-1).content,/Спрашиваю Миру.*\n.*14 \+ 2 = 16/);
+    assert.match(system,/HP 16/);
+    assert.match(system,/Мира принесёт договор/);
+    assert.match(system,/state.intake/);
+    assert.match(system,/state.npc/);
+    assert.ok(c.requestBudget(strict).cost(all)<=limit);
+    assert.doesNotMatch(all,/STALE_STATE|�/);
+  }
+  assert.equal(s.messages.length,170);
+  assert.throws(()=>c.apiMessages(s,"я".repeat(10000)),/слишком длинное/);
+});
+test("V2.9 extracts locally, finds a past encounter and rewinds without erasing manual notes",()=>{
+  const {c,s}=game();
+  Object.assign(c.settings,{summarize:true,summThreshold:8});
+  s.summary="Старая запись";
+  s.messages.push({r:"g",t:"Мира отправилась к морю.",memory:{story:"Письмо",secret:{key:"a",text:"Секрет"}}});
+  for(let i=0;i<9;i++) s.messages.push({r:"u",t:"Ожидаю "+i},{r:"g",t:"Уже вечер. Пора домой."});
+  c.saveTurnCheckpoint(s,{text:"Ожидаю"});
+  s.storyNotes=[{id:"1",key:"hero",text:"Новый факт"}];
+  c.updateRecap(s);
+  assert.equal(s.contextStart,11);
+  assert.equal(s.messages.length,19);
+  assert.equal(s.summary,"Старая запись");
+  assert.match(s.recap.at(-1),/Ожидаю 4 → Пора домой/);
+  const focus=c.memorySelection(s,"Ищу Миру",false);
+  assert.match(focus.history,/отправилась к морю/);
+  assert.match(focus.secrets,/Секрет/);
+  assert.doesNotMatch(focus.facts,/Секрет/);
+  s.messages.push({r:"g",t:"Ответ",memory:{reveal:"a"}});
+  assert.equal(c.storyRecords(s).secrets.size,0);
+  const prior=c.restoreTurn(s);
+  assert.equal(prior.contextStart,0);
+  assert.equal(prior.recap,undefined);
+  assert.equal(prior.storyNotes[0].text,"Новый факт");
+  assert.equal(c.storyRecords(prior).secrets.size,1);
+});
+test("V2.9 filters repeated prose while protecting dialogue and proper names",()=>{
+  const {c,s}=game();
+  s.messages=Array.from({length:2},()=>({r:"g",t:"Мира медленно поднимает взгляд. «Тихо, дедушка!»"}));
+  assert.equal(c.repeatedPhrases(s).length,0);
+  c.settings.narrator={repetition:"strict",style:"classic"};
+  assert.match(c.writingAdvice(s),/медленно поднимает взгляд/);
+  assert.doesNotMatch(c.writingAdvice(s),/Мира|[Тт]ихо/);
+  assert.equal(c.sceneText(c.cleanStoryText("15 марта 44 до н. э.\nМира кивает. [state.intake.drink: true]")),"Мира кивает.");
+  c.settings.narrator.repetition="off";
+  assert.equal(c.repeatedPhrases(s).length,0);
+});
+test("V2.9 stops after 90 seconds without progress, even if the first token arrived",()=>{
+  const {c}=game();
+  const elements={requestProgress:{},requestStatus:{},stopRequest:{}};
+  let now=0, tick;
+  Object.assign(c,{AbortController,performance:{now:()=>now},$:id=>elements[id],
+    setInterval(fn){tick=fn;return 1;},clearInterval(){tick=null;},
+    requestAnimationFrame(){return 1;},cancelAnimationFrame(){}});
+  const wait=c.beginWait({});
+  now=88000;
+  wait.report("Первые слова");
+  now=91000;
+  tick();
+  assert.equal(wait.signal.aborted,false);
+  now=178000;
+  tick();
+  assert.equal(wait.signal.aborted,true);
+  assert.match(wait.error(),/90 секунд/);
+  wait.end();
+  assert.equal(tick,null);
+  assert.equal(elements.requestProgress.hidden,true);
+  assert.equal(elements.stopRequest.onclick,null);
+});
+test("V2.9 SSE exits on DONE without waiting for disconnect and preserves split UTF-8",{timeout:2000},async()=>{
+  const {c}=game();
+  let cancelled=false;
+  const bytes=new TextEncoder().encode('data: {"text":"Ёж"}\r\n\r\ndata: [DONE]\n\n');
+  const stream=new ReadableStream({
+    start(controller){for(const b of bytes) controller.enqueue(Uint8Array.of(b));},
+    cancel(){cancelled=true;}
+  });
+  const result=[];
+  await c.readSSE(new Response(stream),j=>result.push(j.text));
+  await c.readSSE(new Response('data: {"text":"конец"}'),j=>result.push(j.text));
+  assert.deepEqual(result,["Ёж","конец"]);
+  assert.ok(cancelled);
+});
 test("V2 era and party instructions respect custom worlds and survive undo",()=>{
   const {c,s}=game();
   assert.equal(c.worldInstructions(s,false),"");

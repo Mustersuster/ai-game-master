@@ -340,6 +340,10 @@
   <div class="gamebottom">
     <div class="inner">
       <div id="choices" class="chips" style="margin:0 0 8px"></div>
+      <div id="requestProgress" hidden>
+        <span id="requestStatus" role="status"></span>
+        <button type="button" class="iconbtn" id="stopRequest">Остановить</button>
+      </div>
       <div id="preview"></div><div class="inputrow">
         <textarea id="inAction" rows="1" placeholder="Что делает твой герой?.." maxlength="2000"></textarea>
         <button class="btn" id="btnSend" aria-label="Отправить">➤</button>
@@ -424,13 +428,30 @@
     </div>
 
     <div class="panel">
-      <h3>Ведущий</h3>
+      <h3>Ведущий · 2.9</h3>
+      <label for="storyMode">Объём запроса</label>
+      <select id="storyMode" aria-describedby="modeHint"></select>
+      <p id="modeHint" class="hint"></p>
+      <label class="checkrow"><input type="checkbox" id="quickReason"> Ускорить ответы Groq</label>
+      <p class="hint">Qwen 3.8 отвечает без дополнительного обдумывания, GPT-OSS использует низкий уровень. Для сложных сюжетов можно отключить.</p>
+      <details class="styleShelf">
+        <summary>Мои стили повествования</summary>
+        <label for="voiceList">Выбрать сохранённый стиль</label>
+        <select id="voiceList"></select>
+        <label for="voiceName">Название стиля</label>
+        <input id="voiceName" maxlength="48" placeholder="Например, Семейная история">
+        <div class="voiceButtons">
+          <button type="button" id="saveVoice" class="iconbtn">Сохранить стиль</button>
+          <button type="button" id="deleteVoice" class="iconbtn">Удалить</button>
+        </div>
+        <p class="hint" id="voiceHint" role="status"></p>
+      </details>
       <div class="formGrid" id="narratorOptions"></div>
       <p id="classicHint" class="hint" hidden>Классический V1 · 2–3 абзаца от второго лица, реплики в кавычках и бытовые детали. Дата и время остаются в интерфейсе. Предыдущие настройки длины, лица, диалогов и оформления вернутся при смене стиля.</p>
       <div class="checkrow"><input type="checkbox" id="setSummarize" checked><label for="setSummarize" style="margin:0">Краткий пересказ длинной истории</label></div>
       <label for="setSummThreshold">Сжимать, когда ходов больше чем</label>
       <input type="number" id="setSummThreshold" value="30" min="8" max="200">
-      <p class="hint">Для пересказа нужен отдельный запрос. В Groq игра сама отбирает выдержки из прошлых ходов. Полный журнал хранится в сейве.</p>
+      <p class="hint">Игра собирает выдержки на устройстве без второго запроса к модели. Полная история остаётся в сохранении.</p>
     </div>
 
     <div class="panel">
@@ -566,6 +587,9 @@
 <script src="narrator.js"></script>
 <script src="../model-picker.js?keys=2"></script>
 <script src="models.js"></script>
+<script src="memory.js"></script>
+<script src="voice.js"></script>
+<script src="stream.js"></script>
 <script src="currency.js"></script>
 <script src="calendar.js"></script>
 <script src="time.js"></script>
@@ -878,13 +902,20 @@ function openSave(id){
 $("btnGameBack").addEventListener("click", ()=>{ currentSaveId=null; partyLife=null; renderHome(); showScreen("home"); });
 $("btnSettingsGame").addEventListener("click", ()=>openSettings("game"));
 
-function renderLog(save){
+function renderLog(save,from=0){
   const log=$("log"), rows=document.createDocumentFragment();
-  if(save.earlier){
+  // Reuse the rendered past on a normal turn. Regeneration and undo redraw it.
+  if(from){
+    const keep=from+(save.earlier?1:0);
+    if(log.children[keep-1]?.dataset.storyIndex!==String(from-1)) from=0;
+    else while(log.childElementCount>keep) log.lastElementChild.remove();
+  }
+  if(!from&&save.earlier){
     appendSys("Ранее: " + save.earlier,rows);
   }
   let lastChoices = [];
-  for(const [index,m] of save.messages.entries()){
+  for(let index=from;index<save.messages.length;index++){
+    const m=save.messages[index];
     if(m.r==="u"){
       let text=m.t||"";
       if(m.check) text+="\n"+rollText(m.check);
@@ -899,8 +930,9 @@ function renderLog(save){
     row.dataset.storyIndex=index;
     pinControl(row,m,index);
   }
-  log.replaceChildren(rows);
-  renderChoices(lastChoices);
+  if(from) log.append(rows);
+  else log.replaceChildren(rows);
+  renderChoices(lastChoices,save);
   log.scrollTop = log.scrollHeight;
 }
 function appendMsg(kind, text, meta, log=$("log")){
@@ -948,10 +980,10 @@ function appendSys(text,log=$("log")){
   if(log.isConnected) log.scrollTop=log.scrollHeight;
   return div;
 }
-function renderChoices(choices){
+function renderChoices(choices,active){
   const box = $("choices"); box.innerHTML = "";
   if(busy || !choices || !choices.length) return;
-  const save=curSave();
+  const save=active||curSave();
   for(const c of choices.slice(0,choiceLimit())){
     const b = document.createElement("button"); b.className="chip"; b.textContent=c;
     const details=document.createElement("small");
@@ -992,80 +1024,10 @@ const GENRE_TEXT = {
 const TONE_TEXT = {light:"Лёгкий тон, уместный юмор, не мрачно.", standard:"Живой сбалансированный тон.", dark:"Мрачный, серьёзный, без шуток о смерти и опасности."};
 const DIFF_TEXT = {easy:"Герой чаще выигрывает; опасности решаемы, смерть маловероятна.", standard:"Честная сложность: риск есть, но выпутаться можно.", hard:"Жёстко: ошибки наказываются, герой может погибнуть навсегда."};
 
-function buildSystem(save){
-  const c = save.char;
-  const world = c.genre==="custom" ? ("Свой мир игрока: " + (c.customWorld||"придуманный мир")) : genreSetting(save);
-  const langName = c.lang==="en" ? "English" : "русском языке";
-  let sys =
-`Ты — ведущий текстовой RPG «Мастер Историй». Ты рассказчик, мир и судья одновременно.
-Персонаж игрока: имя «${c.name}», роль: ${c.role||"—"}.
-Мир: ${world}
-Тон: ${TONE_TEXT[c.tone]||TONE_TEXT.standard}
-Сложность: ${DIFF_TEXT[c.difficulty]||DIFF_TEXT.standard}
-
-Правила:
-- Пиши продолжение истории на ${langName}. Отвечай СТРОГО валидным JSON и ничем больше (без markdown, без пояснений вокруг):
-{"narration":"текст сцены и последствий действий игрока","choices":[],"mood":"одно слово-тег настроения"}
-${languageRules(c.lang)}
-${narratorRules()}
-- mood: одно слово из списка: calm, explore, tense, battle, mystery, horror, humor, triumph, danger.
-- Не решай за игрока его обязательные выборы; дай ему действовать. Помни всё, что было в истории.
-- Необязательные поля (добавляй только когда уместно по сцене):
-  "state":{"hp":число(новое HP после сцены),"gold":число(новое золото после сцены),"addItem":"предмет, который герой получил","removeItem":"предмет, который герой потратил/отдал","addGear":{"name":"название снаряжения с качеством, напр. Стальной меч","slot":"weapon|armor|accessory","bonus":число 1-7 — бонус к броскам d20},"statsDelta":{"str":0.3,"dex":0.2}},
-  "shop":{"type":"grocery|weapon|magic|inn|market|smithy|tech|clothes|jewelry"} — ТОЛЬКО если герой СЕЙЧАС физически находится в магазине/у прилавка в текущей сцене и может покупать (укажи тип); НЕ указывай, если магазин/лавка/таверна лишь упомянуты, герой проходит мимо, идёт туда или уже ушёл,
-  "minigame":{"type":"clicks|reaction|sequence|cipher|stealth","task":"конкретное препятствие"} — только для нового испытания, если мини-игры включены.`;
-  if(settings.mechQuests!==false) sys += '\n- Если игрок принимает задание, добавь в state: "addQuest":{"title":"...","goal":"...","reward":"..."}. Когда задание выполнено/провалено — "updateQuest":{"title":"...","status":"done"} (статусы: active/done/failed).';
-  if(settings.mechMap!==false && save.char.mapId==="routes") sys+="\n- При смене места укажи вымышленную локацию state.place, время пути travelMinutes в минутах и риск risk.";
-  else if(settings.mechMap!==false) sys += '\n- Когда герой перемещается, всегда указывай в state: "place":"Город, регион, континент" (континенты: Европа, Азия, Африка, Северная Америка, Южная Америка).';
-  const sh = ensureSheet(save);
-  const bnsNow = sheetBonuses(save);
-  const gearListNow = (sh.gear||[]).map(g => `${g.name} (+${g.bonus})`).join(", ");
-  sys += `\n\nЛист персонажа (текущее состояние, учитывай его): HP ${sh.hp}/${sh.maxHp}, кошелёк: ${coins(sh.gold)}, инвентарь: ${sh.inventory.length ? sh.inventory.join(", ") : "пусто"}${gearListNow ? `, снаряжение с бонусами: ${gearListNow}` : ""}. Суммарные бафы снаряжения: оружие +${bnsNow.weapon||0}, броня +${bnsNow.armor||0}, удача +${bnsNow.luck||0}. Код клиента САМ прибавляет эти бонусы к броскам d20 (оружие — к атакам, броня — к защите и опасным действиям, удача — к любым важным проверкам), поэтому силу снаряжения учитывай в narration качественно. Иногда, когда уместно по сюжету (победа над врагом, находка, покупка у мастера), выдавай герою новое снаряжение: через state.addItem называй его по-русски с типом и качеством ('Стальной меч', 'Зачарованные доспехи', 'Амулет удачи') — код сам определит бонус по названию, — или напрямую через state.addGear {"name":"...","slot":"weapon|armor|accessory","bonus":1-7}. Сытость: ${sh.satiety}/100, жажда (вода в организме): ${sh.thirst}/100, опьянение: ${sh.drunk}/100 — ${drunkStageName(sh.drunk)}. Учитывай в narration: при сытости или воде 0 герой голодает/сохнет и слабеет вплоть до смерти; опьянение 100 — смерть от алкогольного отравления. Если в сцене герой получает или тратит предметы, золото или здоровье — обязательно укажи это в поле state.`;
-  if(c.trait && c.trait.trim()) sys += `\nЧерта героя: ${c.trait}. Учитывай её в описании и последствиях.`;
-  if(settings.mechQuests !== false && save.quests && save.quests.length){
-    const aq = save.quests.filter(q => q.status === "active");
-    if(aq.length) sys += `\n- Активные задания:\n` + aq.map(q => `- ${q.title}${q.goal ? ": " + q.goal : ""}${q.reward ? " (награда: " + q.reward + ")" : ""}`).join("\n");
-  }
-  if(settings.mechMap !== false && save.location) sys += `\n- Сейчас герой находится: ${save.location}. Веди повествование из этого места и обновляй place при переходах.`;
-  if(settings.mechMap !== false && save.char && save.char.mapId){ const mp0 = MAPS.find(m => m.id === save.char.mapId); if(mp0) sys += `\n- Карта кампании: ${mp0.label}. Действие происходит в этом регионе, место героя указывай state.place.`; }
-  if(settings.mechSkills!==false){ const _st = sh.stats; sys += `\n- Навыки героя (0-100, рост в сотых только по уместным действиям сцены): Сила ${_st.str.toFixed(2)}, Телосложение ${_st.con.toFixed(2)}, Ловкость ${_st.dex.toFixed(2)}, Интеллект ${_st.int.toFixed(2)}, Мудрость ${_st.wis.toFixed(2)}, Харизма ${_st.cha.toFixed(2)}. Когда герой реально тренируется или дерётся врукопашную — начисляй в state.statsDelta сразу str и con; читает/учится — int; общается и договаривается — cha; уворачивается и действует ловко — dex; переживает новое и выживает нестандартно — wis. Масштаб: обычное уместное действие +0.10, заметное +0.25-0.40, достижение +0.5-1.0 (код сам обрежет потолок +1.0 за стат за ход и затухание с ростом стата). Не начисляй без оснований в сцене.`; }
-  if(settings.worldExtra && settings.worldExtra.trim()) sys += `\n\nДополнительное описание мира и правила от игрока (приоритетно):\n${settings.worldExtra.trim()}`;
-  if(c.worldNote && c.worldNote.trim()) sys += `\n\nОписание именно этого приключения от игрока:\n${c.worldNote.trim()}`;
-  if(settings.customPrompt && settings.customPrompt.trim()) sys += `\n\nОсобые инструкции игрока к тебе (выполняй их поверх обычных, но JSON-формат ответа сохраняй):\n${settings.customPrompt.trim()}`;
-  if(save.summary){
-    sys += `\n\nКраткое содержание уже пройденной части приключения (самое раннее): ${save.summary}`;
-  }
-  if(activeMoney.code!=="GOLD"){
-    sys=sys.replace(/золото|золота/gi,activeMoney.code);
-    sys+="\nВсе цены и денежные поля gold, rewardGold, revenue, expenses, rate указывай в "+activeMoney.code+".";
-  }
-  return sys+worldRules(save)+lifeSummary(save)+personalityRules(save)+intakeRules();
-}
-
 // ---------- providers ----------
-function apiMessages(save,action="",lead=null){
-  const groq=settings.provider==="groq";
-  const recall=sceneRecall(save,action,groq,lead);
-  const context=[worldInstructions(save,groq),expansionNotes(save,groq)].filter(Boolean).join("\n");
-  const rules=groq?groqSystem(save,recall,context):[buildSystem(save)+recall,context].filter(Boolean).join("\n");
-  const msgs = [{role:"system",content:rules}];
-  const start=groq?Math.max(save.contextStart,save.messages.length-32):save.contextStart;
-  for(const m of save.messages.slice(start)){
-    if(m.r==="u"){
-      let content = m.t;
-      if(m.check) content+="\n[Итог проверки "+rollText(m.check)+"]";
-      else if(m.roll!=null) content += `\n[Честный бросок кубика d20, выполнен кодом клиента: ${m.roll} из 20` + (m.bonus>0 ? ` плюс бонус снаряжения +${m.bonus} (итог ${m.roll+m.bonus}). Учитывай итог буквально при разрешении действия; крит — только при натуральной 20, провал — только при натуральной 1.` : m.bonus<0 ? ` плюс штраф опьянения ${m.bonus} (итог ${m.roll+m.bonus}). Учитывай итог буквально при разрешении действия; крит — только при натуральной 20, провал — только при натуральной 1.` : `. Учитывай это число буквально при разрешении действия.]`);
-      msgs.push({role:"user", content});
-    }
-    else if(m.r==="s") msgs.push({role:"user", content:"[Событие в интерфейсе игры: " + m.t + "]"});
-    else msgs.push({role:"assistant", content: (m.raw || m.t)+(m.timeLabel?"\n["+m.timeLabel+"]":"")});
-  }
-  return msgs;
-}
-
 function extractNarrationPreview(partial){
   const m = partial.match(/"narration"\s*:\s*"/);
-  if(!m) return "";
+  if(!m) return /^[^\s{\x60<\[]/.test(partial.trimStart())&&!partial.includes("{")?partial:"";
   // Only the narration string may appear during streaming, regardless of field order.
   const tail=partial.slice(m.index+m[0].length);
   const scene=tail.match(/^(?:[^"\\]|\\.)*/)[0];
@@ -1087,42 +1049,17 @@ function parseGM(text){
   return {narration:text.trim(), choices:[], mood:""};
 }
 
-async function callProvider({system, history, onDelta}){
+async function callProvider({system,history,onDelta,wait,retry}){
   const prov = PROVIDERS[settings.provider] || PROVIDERS.openrouter;
-  if(prov.type === "openai") return callOpenAICompat(prov, system, history, onDelta);
-  if(prov.type === "anthropic") return callAnthropic(system, history, onDelta);
-  if(prov.type === "gemini") return callGemini(system, history, onDelta);
+  if(prov.type === "openai") return callOpenAICompat(prov,system,history,onDelta,wait,retry);
+  if(prov.type === "anthropic") return callAnthropic(system,history,onDelta,wait.signal);
+  if(prov.type === "gemini") return callGemini(system,history,onDelta,wait.signal);
   throw new Error("Неизвестный провайдер");
-}
-
-async function readSSE(res, onJson){
-  const ct = res.headers.get("content-type") || "";
-  if(!res.body || ct.includes("application/json")){
-    const j = await res.json().catch(()=>null);
-    if(j) onJson(j);
-    return;
-  }
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  while(true){
-    const {done, value} = await reader.read();
-    if(done) break;
-    buf += dec.decode(value, {stream:true});
-    let idx;
-    while((idx = buf.indexOf("\n")) >= 0){
-      const line = buf.slice(0, idx).trim(); buf = buf.slice(idx+1);
-      if(!line.startsWith("data:")) continue;
-      const data = line.slice(5).trim();
-      if(data === "[DONE]") continue;
-      try{ onJson(JSON.parse(data)); }catch(e){ /* partial line */ }
-    }
-  }
 }
 
 async function fetchOrThrow(url, opts){
   let res;
-  try{ res = await fetch(url, {signal:withTimeout(120000),...opts}); }
+  try{ res = await fetch(url, {...opts,signal:opts.signal||withTimeout(120000)}); }
   catch(e){ const er = new Error("Сеть недоступна или браузер заблокировал запрос (CORS). Проверь интернет; для своего эндпоинта нужен разрешённый CORS."); er.status = 0; throw er; }
   if(!res.ok){
     let msg = "";
@@ -1133,7 +1070,7 @@ async function fetchOrThrow(url, opts){
   return res;
 }
 
-async function callOpenAICompat(prov, system, history, onDelta){
+async function callOpenAICompat(prov,system,history,onDelta,wait,retry){
   const base = settings.provider==="custom" ? (settings.customUrl||"").replace(/\/$/,"") : prov.base;
   if(!base) throw new Error("Укажи базовый URL своего эндпоинта в настройках.");
   const headers = {"Content-Type":"application/json", "Authorization":"Bearer " + settings.apiKey};
@@ -1146,17 +1083,21 @@ async function callOpenAICompat(prov, system, history, onDelta){
   if(settings.provider==="groq"){
     delete body.stream_options;
     if(settings.model==="qwen/qwen3.8-27b") body.reasoning_format="hidden";
+    if(settings.quickReason!==false){
+      if(settings.model==="qwen/qwen3.8-27b") body.reasoning_effort="none";
+      if(["openai/gpt-oss-20b","openai/gpt-oss-120b"].includes(settings.model)) body.reasoning_effort="low";
+    }
   }
   if(settings.provider==="cohere") delete body.stream_options;
-  const send=()=>fetchOrThrow(base + "/chat/completions", {method:"POST", headers, body:JSON.stringify(body)});
+  const send=()=>fetchOrThrow(base + "/chat/completions", {method:"POST", headers, body:JSON.stringify(body),signal:wait.signal});
   let res;
   if(settings.provider==="groq"){
-    body.messages=groqMessages(system,history);
     try{
       res=await send();
     }catch(error){
       if(error.status!==413) throw error;
-      body.messages=groqMessages(system,history,true);
+      wait.retry();
+      body.messages=retry();
       res=await send();
     }
   }else res=await send();
@@ -1171,12 +1112,12 @@ async function callOpenAICompat(prov, system, history, onDelta){
   return {text, usage};
 }
 
-async function callAnthropic(system, history, onDelta){
+async function callAnthropic(system,history,onDelta,signal){
   const headers = {"Content-Type":"application/json", "x-api-key":settings.apiKey,
     "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true"};
   const body = {model:settings.model, max_tokens:narratorValue("length")==="long"?3000:2000, system, stream:true,
     messages: history.map(m=>({role:m.role==="assistant"?"assistant":"user", content:m.content}))};
-  const res = await fetchOrThrow("https://api.anthropic.com/v1/messages", {method:"POST", headers, body:JSON.stringify(body)});
+  const res = await fetchOrThrow("https://api.anthropic.com/v1/messages", {method:"POST", headers, body:JSON.stringify(body),signal});
   let text = "", usage = {};
   await readSSE(res, j => {
     if(j.type === "message_start" && j.message?.usage) usage.input = j.message.usage.input_tokens;
@@ -1187,14 +1128,14 @@ async function callAnthropic(system, history, onDelta){
   return {text, usage};
 }
 
-async function callGemini(system, history, onDelta){
+async function callGemini(system,history,onDelta,signal){
   const model = encodeURIComponent(settings.model).replace(/%2F/g,"/");
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`;
   const headers = {"Content-Type":"application/json", "x-goog-api-key":settings.apiKey};
   const contents = history.map(m=>({role: m.role==="assistant" ? "model" : "user", parts:[{text:m.content}]}));
   const mkBody = jsonMode => ({systemInstruction:{parts:[{text:system}]}, contents,
     generationConfig:{...(model.startsWith("gemma-4-")?{thinkingConfig:{thinkingLevel:"minimal"}}:{}),maxOutputTokens:narratorValue("length")==="long"?3000:2000, ...(jsonMode?{responseMimeType:"application/json"}:{})}});
-  let res = await fetchOrThrow(url, {method:"POST", headers, body:JSON.stringify(mkBody(true))});
+  let res = await fetchOrThrow(url, {method:"POST", headers, body:JSON.stringify(mkBody(true)),signal});
   let text = "", usage = {};
   const absorb = j => {
     const parts = j.candidates?.[0]?.content?.parts || [];
@@ -1215,36 +1156,8 @@ function humanizeError(err){
   if(st === 403) return "Доступ запрещён (403): ключ ограничен или модель недоступна этому ключу. (" + raw.slice(0,160) + ")";
   if(st === 404) return "Модель не найдена (404). Проверь точный ID модели в настройках (для OpenRouter — из каталога). (" + raw.slice(0,160) + ")";
   if(st === 429) return "Слишком много запросов / лимит бесплатного тарифа (429). Подожди минуту и попробуй ещё раз — на бесплатных моделях это обычное дело.";
-  if(st === 0) return raw;
+  if(st == null || st === 0) return raw;
   return `Ошибка провайдера (${st || "?"}): ${raw.slice(0,220)}`;
-}
-
-// ---------- summarization ----------
-async function maybeSummarize(save){
-  // Groq shares the per-minute input quota between narration and summaries.
-  if(!settings.summarize || settings.provider==="groq") return;
-  const threshold = Math.max(8, parseInt(settings.summThreshold,10) || 30);
-  const turns=save.messages.slice(save.contextStart).filter(m=>m.r==="u").length;
-  if(turns <= threshold) return;
-  const keepLast = Math.min(10,Math.floor(threshold/2));
-  let cut=save.messages.length, remaining=keepLast;
-  while(cut>save.contextStart&&remaining){
-    if(save.messages[--cut].r==="u") remaining--;
-  }
-  if(cut <= save.contextStart) return;
-  const old = save.messages.slice(save.contextStart,cut);
-  const transcript = (save.summary ? "РАНЕЕ: " + save.summary + "\n\n" : "") +
-    old.map(m => (m.r==="u" ? "Игрок: " : "Ведущий: ") + m.t).join("\n");
-  const sys = "Ты архивариус RPG. Перескажи до 250 слов. Удержи имена, родство, принятые решения и последствия, место и время, долги и обещания, изменения мира и открытые цели. Отличай слухи от фактов, намерения от произошедшего. Не продолжай сцену. Только известное герою. Язык: "+(save.char.lang==="en"?"английский":"русский");
-  try{
-    const {text} = await callProvider({system:sys, history:[{role:"user", content:transcript}], onDelta:null});
-    if(text && text.trim()){
-      save.summary = text.trim();
-      save.contextStart=cut;
-    }
-  }catch(e){
-    console.info("Сохранён полный контекст.");
-  }
 }
 
 // ---------- settings ----------
@@ -1262,6 +1175,8 @@ $("btnSettingsBack").addEventListener("click", ()=>{
 function syncSettingsUI(){
   lifeSettings();
   syncNarrator();
+  syncVoice();
+  $("quickReason").checked=settings.quickReason!==false;
   $("setMechBills").checked=settings.mechBills;
   $("setAiBills").value=settings.aiBills;
   $("setMechBills").onchange=()=>$("setAiBills").disabled=!$("setMechBills").checked;
@@ -1315,9 +1230,13 @@ function syncSettingsUI(){
   $("testResult").textContent = "";
   modelPicker.open();
   settingsGuide.attach($("screen-settings"));
+  const help=$("guide-setSummarize");
+  if(help) help.textContent="После выбранного числа ходов игра соберёт краткую историю на устройстве. Полный журнал и поиск по нему сохранятся. Объём отправляемых реплик всегда ограничен режимом запроса.";
 }
 function readSettingsUI(){
   readNarrator();
+  settings.storyMode=$("storyMode").value;
+  settings.quickReason=$("quickReason").checked;
   settings.mechBills=$("setMechBills").checked;
   settings.aiBills=$("setAiBills").value;
   settings.mechTime=$("setMechTime").checked;
@@ -1604,10 +1523,6 @@ function gearBonusForName(name){
   else if(/ржав|сломан|старый|деревянн|обычн/.test(t)) b -= 1;
   b = Math.max(0, Math.min(7, b));
   return b>0 ? {slot, bonus:b} : null;
-}
-function sheetBonuses(save){
-  const g=worn(save);
-  return {weapon:g.weapon?.bonus||0,armor:g.armor?.bonus||0,luck:g.accessory?.bonus||0};
 }
 const STAT_KEYS = ["str","con","dex","int","wis","cha"];
 const STAT_NAMES = {str:"Сила",con:"Телосложение",dex:"Ловкость",int:"Интеллект",wis:"Мудрость",cha:"Харизма"};
@@ -2457,6 +2372,7 @@ function playChess(){
 // ---------- init ----------
 const creationTraits=traitPicker($("startTraits"));
 initNarrator();
+initVoice();
 initPanels();
 initCurrency();
 initCalendar();

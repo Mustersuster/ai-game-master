@@ -88,12 +88,15 @@ function genreSetting(s){
   }
   return GENRE_TEXT[genre];
 }
+function eraInstructions(s){
+  const key=activeEra(s),era=selectedEra(key);
+  return era?"Эпоха — "+periodLabel(key)+"\nСейчас "+yearInWords(calendarDate(s.minutes,s.calendar).getUTCFullYear())+" "+era.hint+" Согласуй речь, быт, цены и технологии с местом и годом с первой сцены. Эпоха важнее типичного времени жанра. Пиши понятно, без карикатурной стилизации. Учитывай исключения игрока.":"";
+}
 function worldInstructions(s,compact){
-  const key=activeEra(s),era=selectedEra(key),rules=[];
-  if(era) rules.push("Эпоха — "+periodLabel(key)+"\nСейчас "+yearInWords(calendarDate(s.minutes,s.calendar).getUTCFullYear())+" "+era.hint+" Согласуй речь, быт, цены и технологии с местом и годом с первой сцены. Эпоха важнее типичного времени жанра. Пиши понятно, без карикатурной стилизации. Учитывай исключения игрока.");
+  const rules=[eraInstructions(s)];
   if(compact&&s.char.worldNote) rules.push("Мир партии — "+s.char.worldNote.slice(0,350));
   if(s.storyPrompt) rules.push("Указания ведущему для этой партии важнее общих предпочтений. Сохрани формат JSON. "+(compact?s.storyPrompt.slice(0,450):s.storyPrompt));
-  return rules.join("\n");
+  return rules.filter(Boolean).join("\n");
 }
 let startCalendar;
 let calendarPicked=false;
