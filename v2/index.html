@@ -351,9 +351,10 @@
       <select id="setProvider">
         <option value="openrouter">OpenRouter · каталог моделей</option>
         <option value="groq">Groq · GPT-OSS и Qwen</option>
+        <option value="cohere">Cohere · Command · пробная квота</option>
         <option value="openai">OpenAI напрямую</option>
         <option value="anthropic">Anthropic (Claude) напрямую</option>
-        <option value="gemini">Google Gemini напрямую</option>
+        <option value="gemini">Google · Gemini и Gemma</option>
         <option value="custom">Свой OpenAI-совместимый эндпоинт</option>
       </select>
 
@@ -371,7 +372,7 @@
       <input type="text" id="setModel" list="modelSuggestions" placeholder="Например: openai/gpt-4o-mini или …:free" autocomplete="off">
       <datalist id="modelSuggestions"></datalist>
 
-      <div id="recommendedModels" class="presetrow" role="group" aria-label="Рекомендуемые модели"></div>
+      <div id="recommendedModels" class="presetrow" role="group" aria-label="Модели с бесплатным доступом или квотой"></div>
       <p id="providerQuota" class="hint" hidden>Бесплатная квота зависит от тарифа и лимитов твоего аккаунта.</p>
       <div id="catalogRow">
         <div class="catalogControls">
@@ -503,11 +504,12 @@
 
     <div class="panel">
       <p class="hint" style="margin:0">Где взять ключ:<br>
-      • <b>OpenRouter</b> — openrouter.ai → Settings → Keys. Есть бесплатные модели с суффиксом <b>:free</b>.<br>
+      • <b>OpenRouter</b> — <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">Создать ключ OpenRouter</a>. Есть бесплатные модели с суффиксом <b>:free</b>.<br>
       • <b>OpenAI</b> — platform.openai.com → API keys (нужен баланс).<br>
       • <b>Anthropic</b> — console.anthropic.com → API Keys (нужен баланс).<br>
       • <b>Groq</b> — <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Создать ключ Groq</a>.<br>
-      • <b>Gemini</b> — aistudio.google.com → API keys (есть бесплатный тариф).</p>
+      • <b>Cohere</b> — <a href="https://dashboard.cohere.com/api-keys" target="_blank" rel="noopener noreferrer">Создать пробный ключ</a>.<br>
+      • <b>Google</b> — <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener noreferrer">Создать ключ для Gemini и Gemma</a>.</p>
     </div>
   </div>
 </section>
@@ -524,6 +526,7 @@
 </div>
 
 <script src="narrator.js"></script>
+<script src="../model-picker.js"></script>
 <script src="models.js"></script>
 <script src="currency.js"></script>
 <script src="calendar.js"></script>
@@ -547,15 +550,14 @@ const SETTINGS_KEY = "aigm_settings_v2";
 const SAVES_KEY = "aigm_saves_v2";
 
 const PROVIDERS = {
-  openrouter:{name:"OpenRouter", type:"openai", base:"https://openrouter.ai/api/v1",
-    suggestions:["openai/gpt-4o-mini","google/gemini-2.0-flash-001","anthropic/claude-sonnet-4"]},
+  openrouter:{name:"OpenRouter", type:"openai", base:"https://openrouter.ai/api/v1"},
   groq:{name:"Groq", type:"openai", base:"https://api.groq.com/openai/v1"},
+  cohere:{name:"Cohere",type:"openai",base:"https://api.cohere.ai/compatibility/v1"},
   openai:{name:"OpenAI", type:"openai", base:"https://api.openai.com/v1",
     suggestions:["gpt-4o-mini","gpt-4o","gpt-4.1-mini","o4-mini"]},
   anthropic:{name:"Anthropic", type:"anthropic",
     suggestions:["claude-3-5-sonnet-20241022","claude-3-5-haiku-20241022","claude-3-opus-20240229"]},
-  gemini:{name:"Google Gemini", type:"gemini",
-    suggestions:["gemini-2.0-flash","gemini-2.0-flash-lite","gemini-2.5-flash","gemini-2.5-pro"]},
+  gemini:{name:"Google Gemini", type:"gemini"},
   custom:{name:"Свой эндпоинт", type:"openai", base:""}
 };
 
@@ -1099,6 +1101,7 @@ async function callOpenAICompat(prov, system, history, onDelta){
     delete body.stream_options;
     if(settings.model==="qwen/qwen3.8-27b") body.reasoning_format="hidden";
   }
+  if(settings.provider==="cohere") delete body.stream_options;
   const send=()=>fetchOrThrow(base + "/chat/completions", {method:"POST", headers, body:JSON.stringify(body)});
   let res;
   if(settings.provider==="groq"){
@@ -1144,12 +1147,12 @@ async function callGemini(system, history, onDelta){
   const headers = {"Content-Type":"application/json", "x-goog-api-key":settings.apiKey};
   const contents = history.map(m=>({role: m.role==="assistant" ? "model" : "user", parts:[{text:m.content}]}));
   const mkBody = jsonMode => ({systemInstruction:{parts:[{text:system}]}, contents,
-    generationConfig:{maxOutputTokens:narratorValue("length")==="long"?3000:2000, ...(jsonMode?{responseMimeType:"application/json"}:{})}});
+    generationConfig:{...(model.startsWith("gemma-4-")?{thinkingConfig:{thinkingLevel:"minimal"}}:{}),maxOutputTokens:narratorValue("length")==="long"?3000:2000, ...(jsonMode?{responseMimeType:"application/json"}:{})}});
   let res = await fetchOrThrow(url, {method:"POST", headers, body:JSON.stringify(mkBody(true))});
   let text = "", usage = {};
   const absorb = j => {
     const parts = j.candidates?.[0]?.content?.parts || [];
-    for(const p of parts){ if(p.text){ text += p.text; onDelta && onDelta(text); } }
+    for(const p of parts){ if(p.text&&!p.thought){ text += p.text; onDelta && onDelta(text); } }
     if(j.usageMetadata) usage = {input:j.usageMetadata.promptTokenCount, output:j.usageMetadata.candidatesTokenCount};
   };
   await readSSE(res, absorb);
@@ -1328,6 +1331,12 @@ $("btnTestKey").addEventListener("click", async ()=>{
       const j = await res.json().catch(()=>null);
       const d = j?.data || {};
       out.innerHTML = '<span class="testok">Ключ работает.</span> ' + esc(`Лимит баланса: ${d.limit ?? "—"}; использовано: ${d.usage ? "$"+Number(d.usage).toFixed(4) : "—"}`);
+    } else if(settings.provider==="cohere"){
+      const res=await fetchOrThrow("https://api.cohere.com/v1/check-api-key",{
+        method:"POST",headers:{"Authorization":"Bearer "+settings.apiKey},signal:withTimeout(15000)
+      });
+      if(!(await res.json()).valid) throw Error("Проверь ключ Cohere.");
+      out.textContent="Ключ Cohere работает.";
     } else if(prov.type === "openai"){
       const base = settings.provider==="custom" ? (settings.customUrl||"").replace(/\/$/,"") : prov.base;
       if(!base) throw new Error("Укажи базовый URL.");
