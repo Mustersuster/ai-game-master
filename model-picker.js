@@ -220,17 +220,82 @@ function setupModelPicker(){
     updateCatalog();
   }
 
-  provider.onchange=()=>{
-    // Never carry a key from one API into another provider's request.
-    drafts.set(active,{key:$("setKey").value,model:input.value});
-    const draft=drafts.get(provider.value);
-    $("setKey").value=draft?.key||"";
-    $("setKey").type="password";
+  const key=$("setKey"), url=$("setCustomUrl"), others=$("otherKeys");
+  const endpoint=()=>url.value.trim().replace(/\/+$/,"");
+  let customAddress;
+  function capture(){
+    drafts.set(active,{key:key.value.trim(),model:input.value.trim()});
+    for(const field of others.querySelectorAll("input")){
+      drafts.get(field.dataset.provider).key=field.value.trim();
+    }
+  }
+  function drawKeys(){
+    key.type="password";
     $("setShowKey").checked=false;
+    $("activeKeyLabel").textContent="API-ключ · "+PROVIDERS[active].name;
+    others.replaceChildren();
+    for(const [id,profile] of drafts){
+      if(id===active) continue;
+      const row=document.createElement("div");
+      const label=document.createElement("label");
+      const field=document.createElement("input");
+      field.type="password";
+      field.autocomplete="off";
+      field.spellcheck=false;
+      field.autocapitalize="none";
+      field.id="providerKey-"+id;
+      field.dataset.provider=id;
+      field.value=profile.key;
+      field.disabled=id==="custom"&&!endpoint();
+      field.placeholder=field.disabled?"Сначала укажи URL":"API-ключ";
+      label.htmlFor=field.id;
+      label.textContent=PROVIDERS[id].name;
+      const pick=document.createElement("button");
+      pick.type="button";
+      pick.className="iconbtn";
+      pick.textContent="Выбрать";
+      pick.setAttribute("aria-label","Выбрать "+PROVIDERS[id].name);
+      pick.onclick=()=>{
+        provider.value=id;
+        provider.onchange();
+        $("providerKeys").open=false;
+        provider.scrollIntoView({block:"center"});
+      };
+      row.append(label,field,pick);
+      others.append(row);
+    }
+  }
+  function loadProfiles(){
+    drafts.clear();
+    for(const id of Object.keys(PROVIDERS)){
+      const profile=settings.providerProfiles?.[id];
+      drafts.set(id,{key:profile?.key||"",model:profile?.model||""});
+    }
+    // The selected provider keeps the original fields, including on old installs.
+    customAddress=endpoint();
+    $("providerKeys").open=false;
+    open();
+    drawKeys();
+  }
+  function saveProfiles(){
+    capture();
+    settings.providerProfiles=Object.fromEntries([...drafts].filter(([id,p])=>id!==active&&(p.key||p.model)));
+  }
+  provider.onchange=()=>{
+    capture();
+    const draft=drafts.get(provider.value);
+    key.value=draft?.key||"";
     input.value=draft?.model||"";
     $("testResult").textContent="";
     open();
+    drawKeys();
   };
+  url.addEventListener("input",()=>{
+    if(active!=="custom"||endpoint()===customAddress) return;
+    customAddress=endpoint();
+    key.value="";
+    $("testResult").textContent="";
+  });
   refresh.onclick=updateCatalog;
   select.onchange=()=>choose(select.value);
   input.addEventListener("input",modelStatus);
@@ -245,5 +310,5 @@ function setupModelPicker(){
     }
   }
   document.addEventListener("visibilitychange",refreshIfDue);
-  return {open};
+  return {open:loadProfiles,saveProfiles};
 }

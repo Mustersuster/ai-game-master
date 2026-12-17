@@ -149,6 +149,13 @@
 #catalogLabel{margin:0}
 #catalogSelect{min-width:0;max-width:100%;text-overflow:ellipsis}
 [hidden]{display:none!important}
+.providerKeys{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:12px}
+.providerKeys summary{cursor:pointer;color:var(--accent);font-size:15px}
+#otherKeys{display:grid;gap:12px}
+#otherKeys div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center}
+#otherKeys label{grid-column:1/-1;margin:0}
+#otherKeys input{min-width:0;width:100%;margin:0}
+#otherKeys button{min-height:40px;margin:0}
 </style>
 </head>
 <body>
@@ -334,10 +341,15 @@
         <input type="url" id="setCustomUrl" placeholder="https://api.example.com/v1">
       </div>
 
-      <label for="setKey">API-ключ <span class="hint">(хранится только в этом браузере)</span></label>
-      <input type="password" id="setKey" placeholder="sk-… / sk-or-v1-…" autocomplete="off">
-      <div class="checkrow"><input type="checkbox" id="setShowKey"><label for="setShowKey" style="margin:0">Показать ключ</label></div>
-      <p class="hint warn">Не вводи ключ на чужом устройстве и не вставляй его в чаты/файлы — только сюда. Ключ уходит только выбранному провайдеру.</p>
+      <label for="setKey" id="activeKeyLabel">API-ключ</label>
+      <input type="password" id="setKey" placeholder="Вставь ключ провайдера" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <div class="checkrow"><input type="checkbox" id="setShowKey"><label for="setShowKey" style="margin:0">Показать выбранный ключ</label></div>
+      <details class="providerKeys" id="providerKeys">
+        <summary>Ключи других провайдеров</summary>
+        <p class="hint">Можно заполнить сразу несколько полей. «Выбрать» переключает провайдера и возвращает его последнюю модель. Чтобы удалить ключ, очисти поле и сохрани настройки.</p>
+        <div id="otherKeys"></div>
+      </details>
+      <p class="hint warn">Ключи хранятся в этом браузере без шифрования и не входят в сейв героя. Не сохраняй их на чужом устройстве.</p>
 
       <label for="setModel">Модель <span id="modelBadge"></span></label>
       <input type="text" id="setModel" list="modelSuggestions" placeholder="Например: openai/gpt-4o-mini или …:free" autocomplete="off">
@@ -465,7 +477,7 @@
   </div>
 </div>
 
-<script src="model-picker.js"></script>
+<script src="model-picker.js?keys=1"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -1205,6 +1217,7 @@ function syncSettingsUI(){
   modelPicker.open();
 }
 function readSettingsUI(){
+  modelPicker.saveProfiles();
   settings.provider = $("setProvider").value;
   settings.apiKey = $("setKey").value.trim();
   settings.customUrl = $("setCustomUrl").value.trim();
