@@ -53,7 +53,7 @@ function lifeSettings(){
     ["Самочувствие",["energy","fatigue","coffee","speed"]],
     ["Потребности",["hygiene","mood","social","fun","penalties"]],
     ["Дом и имущество",["housing","comfort","rent"]],
-    ["Работа и учёба",["career","absence","school","stipend"]],
+    ["Работа и учёба",["career","absence","school","stipend","storyLeave"]],
     ["Планы",["agenda","reminders","lead"]],
     ["Ведущий и история",["activity","narrate","undo","history"]]
   ]){
@@ -213,12 +213,13 @@ function agendaPanel(body,s,l){
     makeButton(offer,"Проверить",()=>eventForm(s,null,l.offer));
     makeButton(offer,"Отклонить",()=>{delete l.offer;putSave(s);openLife("agenda");});
   }
-  const rows=agendaRows(l,now);
+  const rows=agendaRows(l,now,true);
   if(!rows.length) lifeCard(body,"Свободный день","Добавь встречу, смену или занятие. "+(lifeOn("reminders")?"Напоминание за "+reminderLead()+" мин.":"Напоминания отключены.")+"");
-  for(const {event:e,time} of rows){
+  for(const {event:e,time,exemption} of rows){
     const delay=time-now;
-    const box=lifeCard(body,e.name,lifeStamp(s,time)+" · "+durationLabel(e.duration)+"\n"+lifeKinds[e.kind]+" · "+lifeRepeats[e.repeat]+(delay<0?" · опоздание "+durationLabel(-delay):delay===0?" · сейчас":""));
-    if(delay>0) makeButton(box,"До начала",()=>spendTime(s,delay,"other","Ожидание · "+e.name,"agenda"));
+    const box=lifeCard(body,e.name,lifeStamp(s,time)+" · "+durationLabel(e.duration)+"\n"+lifeKinds[e.kind]+" · "+lifeRepeats[e.repeat]+(exemption?" · "+exemption+" · явка не нужна":delay<0?" · опоздание "+durationLabel(-delay):delay===0?" · сейчас":""));
+    if(exemption) box.classList.add("exempt");
+    else if(delay>0) makeButton(box,"До начала",()=>spendTime(s,delay,"other","Ожидание · "+e.name,"agenda"));
     else makeButton(box,"Выполнить",()=>{
       if(e.kind==="other"&&settings.mechTime&&!s.conflict) e.done=time;
       spendTime(s,e.duration+delay,e.kind,e.name,"agenda");
@@ -408,8 +409,8 @@ function propertyManagement(s,h){
 
 function careerPanel(body,s,l){
   const c=l.career,job=s.sheet.job;
-  const status={active:"Работаю",leave:"Отпуск",ended:"Без работы"};
-  const card=lifeCard(body,job.name||"Профессия не указана",[c.employer,c.hours,status[c.status],job.enabled?rateLabel(job,s):"Без дохода","Стаж · "+durationLabel(c.minutes)+" · уровень "+c.rank,"Отношения с руководством · "+Math.round(c.standing)+"/100"].filter(Boolean).join("\n"));
+  const status={active:"Трудоустроен",ended:"Без работы"};
+  const card=lifeCard(body,job.name||"Профессия не указана",[c.employer,c.hours,c.pause?absenceReasons[c.pause.reason]:status[c.status],job.enabled?rateLabel(job,s):"Без дохода","Уровень "+c.rank+" · в игре "+hoursLabel(c.minutes),"Отношения с руководством · "+Math.round(c.standing)+"/100"].filter(Boolean).join("\n"));
   makeButton(card,"Условия работы",()=>{
     const form=lifeForm("Карьера","career");
     form.insertAdjacentHTML("beforeend",occupationField());
@@ -421,17 +422,23 @@ function careerPanel(body,s,l){
     standing.max=100;
     form.finish("Сохранить",v=>{
       readOccupation(form,job,activeMoney,s);
-      if(v.status==="ended") job.enabled=false;
-      if(c.status==="ended"&&v.status==="active"){c.minutes=0;c.rank=1;}
+      if(v.status==="ended"){
+        job.enabled=false;
+        c.finished??=s.minutes;
+        delete c.pause;
+      }
+      if(c.status==="ended"&&v.status==="active") restartCareer(c,s.minutes);
+      if(job.name) c.tracked??=s.minutes;
       Object.assign(c,{employer:v.employer,hours:v.hours,status:v.status,standing:+v.standing});
       lifeSave(s,"Карьера · "+job.name+" · "+status[c.status],"career");
     });
   },"btn warn");
-  if(job.name&&c.status==="active"){
+  attendancePanel(body,s,"career");
+  if(job.name&&c.status==="active"&&!c.pause){
     makeButton(card,"Работать 1 ч",()=>spendTime(s,60,"work","Работа · "+job.name,"career"));
-    if(lifeOn("agenda")) makeButton(card,"Запланировать смену",()=>eventForm(s,null,{name:job.name,duration:480},"work"));
+    if(lifeOn("agenda")) makeButton(card,"Запланировать смену",()=>eventForm(s,null,{name:job.name,duration:c.prior?.length||480},"work"));
     const target=40*c.rank;
-    const raise=lifeCard(body,"Повышение","Нужно "+target+" ч стажа и отношения от 60. При повышении ставка вырастет на 10%.");
+    const raise=lifeCard(body,"Повышение","Нужно "+target+" ч работы в игре и отношения от 60. При повышении ставка вырастет на 10%.");
     makeButton(raise,"Принять повышение",()=>{
       c.rank++;
       job.rate=precise(job.rate*1.1);
@@ -444,7 +451,7 @@ function schoolPanel(body,s,l){
   const u=l.school;
   const mean=u.grades.length?(u.grades.reduce((n,g)=>n+g.score,0)/u.grades.length).toFixed(1):"—";
   const card=lifeCard(body,u.name||"Учебное заведение не указано",[u.major,u.graduated?"Диплом получен":u.year&&"Курс "+u.year,u.subjects,u.stipend?.enabled&&(lifeOn("stipend")?"Стипендия · ":"Стипендия на паузе · ")+rateLabel(u.stipend,s),
-    "Посещено "+u.attended+" · пропущено "+u.missed+" · средний балл "+mean,"Время учёбы · "+durationLabel(u.minutes)].filter(Boolean).join("\n"));
+    "Средний балл · "+mean,"Время учёбы в игре · "+hoursLabel(u.minutes)].filter(Boolean).join("\n"));
   makeButton(card,"Настроить учёбу",()=>{
     const form=lifeForm("Образование","school");
     lifeField(form,"name","Учебное заведение",u.name).required=true;
@@ -455,6 +462,7 @@ function schoolPanel(body,s,l){
     lifeField(form,"period","Период",u.stipend?.period||"month","",periods);
     form.finish("Сохранить",v=>{
       if(!v.name) return;
+      u.tracked??=s.minutes;
       Object.assign(u,{name:v.name,major:v.major,year:v.year,subjects:v.subjects});
       u.stipend??=incomeSource("Стипендия",0);
       u.stipend.rate=fromDisplay(v.rate,u.stipend.rate);
@@ -463,9 +471,10 @@ function schoolPanel(body,s,l){
       lifeSave(s,["Учёба",u.name,u.major].filter(Boolean).join(" · "),"school");
     });
   },"btn warn");
-  if(u.name&&!u.graduated){
+  attendancePanel(body,s,"school");
+  if(u.name&&!u.graduated&&!u.pause){
     makeButton(card,"Учиться 1 ч",()=>spendTime(s,60,"study","Учёба · "+u.name,"school"));
-    if(lifeOn("agenda")) makeButton(card,"В расписание",()=>eventForm(s,null,{name:u.name,duration:90},"study"));
+    if(lifeOn("agenda")) makeButton(card,"В расписание",()=>eventForm(s,null,{name:u.name,duration:u.prior?.length||90},"study"));
     makeButton(card,"Оценка / экзамен",()=>{
       const form=lifeForm("Результат занятия","school");
       lifeField(form,"subject","Предмет").required=true;
@@ -480,6 +489,7 @@ function schoolPanel(body,s,l){
     makeButton(card,"Завершить обучение",()=>{
       if(!confirm("Записать получение диплома и остановить стипендию?")) return;
       u.graduated=true;
+      u.finished=s.minutes;
       if(u.stipend) u.stipend.enabled=false;
       lifeSave(s,["Получен диплом",u.name,u.major].filter(Boolean).join(" · "),"school");
     });

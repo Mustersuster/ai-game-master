@@ -72,7 +72,9 @@ function showOccupation(body,s){
   box.querySelector("form").onsubmit=e=>{
     e.preventDefault();
     readOccupation(box,job,activeMoney,s);
-    if(job.enabled&&s.sheet.life.career.status==="ended") s.sheet.life.career.status="active";
+    const c=s.sheet.life.career;
+    if(job.enabled&&c.status==="ended") restartCareer(c,s.minutes);
+    if(job.name) c.tracked??=s.minutes;
     recordEvent(s,`${s.char.name} · ${job.name||"Занятие не указано"} · ${job.enabled?rateLabel(job)+" в кошелёк":"без регулярного дохода"}`);
     openFinance();
   };

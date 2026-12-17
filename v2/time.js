@@ -91,6 +91,8 @@ function explicitDuration(raw,now,date){
   return Math.round(total);
 }
 function actionDuration(s,text){
+  // An approved leave period belongs to the schedule, not to elapsed time.
+  if(leaveRequest(text)) return null;
   return explicitDuration(text,clockMinute(s.minutes,s.calendar),calendarDate(s.minutes,s.calendar));
 }
 function fallbackDuration(text){
@@ -105,6 +107,8 @@ function fallbackDuration(text){
 function sceneMinutes(plan,parsed,save){
   if(plan.minutes!=null) return plan.minutes;
   const elapsed=parsed.elapsedMinutes;
+  const request=leaveRequest(plan.text);
+  if(request&&(!Number.isFinite(+elapsed)||+elapsed>=1440)) return fallbackDuration(plan.text);
   if((typeof elapsed==="number" || typeof elapsed==="string" && elapsed.trim()) &&
       Number.isFinite(+elapsed) && +elapsed>=0 && +elapsed<=525600) return Math.round(+elapsed);
   const st=parsed.state;

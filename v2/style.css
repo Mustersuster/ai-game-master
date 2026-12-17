@@ -422,6 +422,13 @@ input.traitSearch{margin:10px 0;width:100%}
 .lifeForm input[type=date],.lifeForm input[type=time]{background:#0b1917;color:var(--text);border:1px solid var(--line);border-radius:10px;width:100%;padding:10px 6px;font:inherit}
 .lifeForm input:read-only:not([type=checkbox]){color:var(--muted)}
 .lifeForm .wide{grid-column:1/-1}
+.lifeCard.exempt{background:var(--panel2);border-style:dashed}
+.attendanceWeek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;border:0;padding:0;margin:2px 0;min-width:0}
+.attendanceWeek legend{font-size:14px;margin-bottom:7px}
+.lifeForm .attendanceWeek label{display:flex;flex-direction:column;gap:5px;align-items:center;padding:6px 0;border:1px solid var(--line);border-radius:9px;cursor:pointer;font-size:13px}
+.lifeForm .attendanceWeek input{width:16px;height:16px;accent-color:var(--accent2);margin:2px 0}
+.lifeForm .attendanceWeek label:has(:checked){border-color:var(--accent2);background:#1c3e32}
+.attendancePreview{white-space:pre-line;background:var(--panel2);line-height:1.6;padding:12px;border-radius:12px}
 @media(max-width:480px){
  .lifeForm{grid-template-columns:minmax(0,1fr)}
  .lifeForm label{font-size:15px}

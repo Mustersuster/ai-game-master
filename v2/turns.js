@@ -151,6 +151,7 @@ async function runPending(s){
       const minutes=plan.minutes==null?"Оцени фактическое время действия и добавь elapsedMinutes в JSON.":"Уже прошло "+plan.minutes+" мин.";
       system.content=minutes+"\n"+system.content;
     }else system.content+=timing;
+    if(!plan.start&&leaveRequest(plan.text)) system.content="Срок освобождения не перематывает часы. Укажи только время оформления в elapsedMinutes.\n"+system.content;
     if(plan.start) history.push({role:"user",content:plan.text});
     const fatal=draft.sheet.hp<=0;
     const {text,usage}=fatal ? {text:JSON.stringify({narration:"Сил больше не осталось. Путешествие прервалось.",mood:"danger"})} :
@@ -174,7 +175,11 @@ async function runPending(s){
         state.hp=draft.sheet.hp===0?0:state.hp+draft.sheet.hp-hp;
       }
     }
-    if(!plan.start) lifeElapsed(draft,draft.minutes-prior.minutes,sceneActivity(plan,parsed));
+    if(!plan.start){
+      const elapsed=draft.minutes-prior.minutes;
+      applyLeaveRequest(draft,plan,parsed,elapsed);
+      lifeElapsed(draft,elapsed,sceneActivity(plan,parsed));
+    }
     const gm={r:"g",t:parsed.narration,c:parsed.choices,mood:parsed.mood,usage};
     rememberScene(gm,parsed.state?.memory);
     if(!plan.start && settings.mechTime){

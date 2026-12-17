@@ -6,7 +6,7 @@ const {join}=require("node:path");
 function game(){
   let seq=0;
   const c=vm.createContext({settings:{life:{},mechTime:true,mechBills:true},uid:()=>String(++seq),applySurvivalDecay(){},durationLabel:String});
-  for(const f of ["currency","calendar","bills","finance","personality","intake","life","world"]){
+  for(const f of ["currency","calendar","bills","finance","personality","intake","time","attendance","life","world"]){
     vm.runInContext(readFileSync(join(__dirname,"../v2",f+".js"),"utf8"),c,{filename:f+".js"});
   }
   const a=c.makeAccount("guild","ДИК",0,0);
@@ -98,4 +98,74 @@ test("Party rules override defaults for reminders, fatigue and scholarship payme
   c.passage(s,60,"work");
   assert.equal(l.energy,7);
   assert.equal(s.sheet.gold,110);
+});
+test("Prior attendance counts weekdays, calendar months and entered exceptions once",()=>{
+  const {c,s,l}=game();
+  const march=c.midnight(2024,2,31);
+  assert.equal(c.dateBeforePeriod(march,0,1,0),c.midnight(2024,1,29));
+  assert.equal(c.dateBeforePeriod(c.midnight(2024,1,29),1,0,0),c.midnight(2023,1,28));
+  const u=l.school;
+  u.tracked=0;
+  u.attended=2;u.minutes=90;
+  u.prior=c.priorAttendance(14,march,[1,2,3,4,5],6,45,1,2);
+  assert.equal(u.prior.attended,52);
+  assert.equal(c.dutyTotals(s,u).attended,54);
+  assert.equal(c.dutyTotals(s,u).minutes,2430);
+  assert.equal(c.dutyTotals(s,u).missed,2);
+  assert.equal(c.priorAttendance(3,c.midnight(2024,2,4),[1,2,3,4,5],1,480,0,0).attended,1);
+  c.passage(s,1440);
+  assert.equal(c.dutyTotals(s,u).days,15);
+  assert.equal(c.dutyTotals(s,u).attended,54);
+  assert.equal(s.sheet.gold,100);
+});
+test("A long skip only counts work, lessons and exams after the inclusive leave period",()=>{
+  const {c,s,l}=game(),now=c.lifeNow(s);
+  for(const kind of ["work","study","exam","social"]) l.events.push({name:kind,kind,start:now+10,duration:15,repeat:"day"});
+  c.startLeave(s,["career","school"],"sick",now+2880);
+  assert.equal(c.agendaRows(l,now).length,1);
+  c.passage(s,5);
+  assert.equal(s.messages.length,1);
+  assert.match(s.messages[0].t,/social/);
+  c.passage(s,2960);
+  assert.equal(l.career.excused,2);
+  assert.equal(l.school.excused,4);
+  assert.equal(l.school.missed,2);
+  assert.equal(l.career.missed,1);
+  assert.equal(l.career.standing,45);
+  assert.equal(l.school.pause,undefined);
+  assert.equal(l.career.pause,undefined);
+  assert.equal(c.agendaRows(l,c.lifeNow(s)).length,4);
+});
+test("Legacy vacation and part of a shift on leave give neither attendance nor penalties",()=>{
+  const {c,s,l}=game(),now=c.lifeNow(s);
+  l.career.status="leave";
+  c.prepareLife(s.sheet);
+  l.events.push({kind:"work",start:now,name:"Смена",duration:60,repeat:"day"});
+  c.passage(s,60,"work");
+  assert.equal(l.career.excused,1);
+  assert.equal(l.career.minutes,0);
+  c.startLeave(s,["career"],"family",now+90);
+  c.passage(s,90,"work");
+  assert.equal(l.career.minutes,60);
+  assert.equal(l.career.standing,50.5);
+  assert.equal(l.career.attended,0);
+});
+test("Explicit sick leave protects attendance without skipping the requested days",()=>{
+  const {c,s,l}=game();
+  l.school.name="Школа";
+  const plan={text:"Я оформил больничный на три дня"};
+  assert.equal(c.actionDuration(s,plan.text),null);
+  assert.ok(c.sceneMinutes(plan,{elapsedMinutes:4320},s)<1440);
+  assert.equal(c.leaveRequest("Не взял больничный на 3 дня"),null);
+  assert.equal(c.leaveRequest("Ушла в отпуск на неделю").days,7);
+  assert.equal(c.leaveRequest("Взял отгул на день").days,1);
+  c.settings.life.storyLeave=false;
+  c.applyLeaveRequest(s,plan,{narration:"Справка получена."},0);
+  assert.equal(l.school.pause,undefined);
+  c.settings.life.storyLeave=true;
+  c.applyLeaveRequest(s,plan,{narration:"Врач отказал."},0);
+  assert.equal(l.school.pause,undefined);
+  c.applyLeaveRequest(s,plan,{narration:"Врач подписал справку."},0);
+  assert.equal(l.school.pause.until,c.midnight(2024,2,2)/60000);
+  assert.equal(l.career.pause,undefined);
 });

@@ -4,7 +4,7 @@ const needsKeys=["hygiene","mood","social","fun"];
 Object.assign(lifeOptions,{
   fatigue:"Штрафы за усталость",coffee:"Бодрость от кофе",comfort:"Комфорт жилья влияет на сон",
   penalties:"Штраф к харизме за низкие потребности",rent:"Доход от аренды",stipend:"Стипендия",
-  reminders:"Напоминания и опоздания",absence:"Штраф за пропуск смены",
+  reminders:"Напоминания и опоздания",absence:"Штраф за пропуск смены",storyLeave:"Оформлять больничный и отпуск по тексту хода",
   activity:"Ведущий определяет занятие героя",undo:"Отмена ходов",history:"Выбор хода для возврата"
 });
 let partyLife=null;
@@ -17,13 +17,20 @@ const lifeRepeats={once:"Один раз",day:"Ежедневно",weekdays:"П�
 function lifeNow(s){return calendarDate(s.minutes,s.calendar).getTime()/60000;}
 const lifeStamp=(s,t)=>clockLabel(s.minutes+t-lifeNow(s),s.calendar);
 const lifeBound=n=>Math.min(100,Math.max(0,precise(n)));
-function prepareLife(sheet){
+function prepareLife(sheet,minutes=0){
   const l=sheet.life??={};
   for(const key of ["energy",...needsKeys]) if(!Number.isFinite(l[key])) l[key]=key==="energy"?100:80;
   l.homes??=[];
   l.events??=[];
   l.career??={minutes:0,rank:1,standing:50,status:"active"};
   l.school??={minutes:0,attended:0,missed:0,grades:[]};
+  if(l.career.status==="leave"){
+    l.career.status="active";
+    l.career.pause={reason:"vacation",until:null,from:null};
+  }
+  if(sheet.job?.name||l.career.minutes) l.career.tracked??=minutes;
+  if(l.school.name||l.school.minutes||l.school.attended) l.school.tracked??=minutes;
+  for(const r of [l.career,l.school]) if(inactiveDuty(r)) r.finished??=minutes;
   return l;
 }
 function effectiveEnergy(l){
@@ -80,13 +87,15 @@ function lifeActivity(s,hero,minutes,kind,comfort){
     const gain=gains[kind]?.[k]||0;
     l[k]=lifeBound(l[k]-hours*(k==="hygiene"?2:1)+gain*Math.min(1,minutes/30));
   }
-  const job=l.career, school=l.school;
-  if(lifeOn("career")&&kind==="work"&&job.status==="active"){
-    job.minutes+=minutes;
-    job.standing=lifeBound(job.standing+hours*.5);
-  }
-  if(lifeOn("school")&&!school.graduated&&["study","exam"].includes(kind)){
-    school.minutes+=minutes;
+  const record=dutyRecord(l,kind);
+  if(record&&lifeOn(kind==="work"?"career":"school")){
+    const now=lifeNow(s);
+    const credited=dutyMinutes(record,now-minutes,now);
+    if(credited){
+      record.tracked??=s.minutes-minutes;
+      record.minutes+=credited;
+      if(kind==="work") record.standing=lifeBound(record.standing+credited/120);
+    }
   }
 }
 function nextSlot(event,now){
@@ -96,19 +105,26 @@ function nextSlot(event,now){
   if(event.repeat==="weekdays") while([0,6].includes(new Date(t*60000).getUTCDay())) t+=1440;
   return t;
 }
-function agendaRows(l,now){
+function agendaRows(l,now,includeExcused=false){
   return l.events.map(event=>({event,time:nextSlot(event,Math.max(now-event.duration+1,(event.done??-Infinity)+1))}))
-    .filter(({event,time})=>time+event.duration>now&&time!==(event.done)).sort((a,b)=>a.time-b.time);
+    .filter(({event,time})=>time+event.duration>now&&time!==event.done)
+    .map(row=>({...row,exemption:dutyExemption(l,row.event,row.time)}))
+    .filter(row=>includeExcused||!row.exemption).sort((a,b)=>a.time-b.time);
 }
 function agendaTick(s,hero,from,to,activity){
   const l=hero.sheet.life;
   if(!lifeOn("agenda")) return;
   for(const e of l.events){
-    let missed=0,attended=0;
+    let missed=0,attended=0,excused=0;
     let t=nextSlot(e,Math.max(from-e.duration+1,(e.done??-Infinity)+1));
     while(t<=to+reminderLead() && t!==e.done){
       const end=t+e.duration;
-      if(end>from && to>t && activity===e.kind && activity!=="other"){
+      if(dutyExemption(l,e,t)){
+        if(end>from&&to>t){
+          e.done=t;
+          excused++;
+        }
+      }else if(end>from && to>t && activity===e.kind && activity!=="other"){
         e.done=t;
         attended++;
       }else if(end>from&&end<=to){
@@ -121,13 +137,17 @@ function agendaTick(s,hero,from,to,activity){
       if(e.repeat==="once") break;
       t=nextSlot(e,t+1);
     }
-    if(!missed&&!attended) continue;
-    if(lifeOn("school")&&["study","exam"].includes(e.kind)){
-      l.school.attended+=attended;
-      l.school.missed+=missed;
+    if(!missed&&!attended&&!excused) continue;
+    const r=dutyRecord(l,e.kind);
+    if(r&&inactiveDuty(r)) continue;
+    if(r&&lifeOn(e.kind==="work"?"career":"school")){
+      r.tracked??=s.minutes-(to-from);
+      r.attended=(r.attended||0)+attended;
+      r.missed=(r.missed||0)+missed;
+      r.excused=(r.excused||0)+excused;
+      if(e.kind==="work"&&lifeOn("absence")) r.standing=lifeBound(r.standing-missed*5);
     }
-    if(lifeOn("career")&&lifeOn("absence")&&e.kind==="work"&&l.career.status==="active") l.career.standing=lifeBound(l.career.standing-missed*5);
-    s.messages.push({r:"s",t:hero.char.name+" · "+e.name+(attended?" · посещено "+attended:"")+(missed?" · пропущено "+missed:"")});
+    s.messages.push({r:"s",t:hero.char.name+" · "+e.name+(attended?" · посещено "+attended:"")+(missed?" · пропущено "+missed:"")+(excused?" · освобождение "+excused+" ("+absenceReasons[r.pause.reason]+")":"")});
   }
   l.events=l.events.filter(e=>e.repeat!=="once"||e.done==null&&e.start+e.duration>to);
 }
@@ -139,6 +159,7 @@ function lifeElapsed(s,minutes,kind="other",comfort){
     const action=hero===s?kind:"other";
     lifeActivity(s,hero,minutes,action,hero===s?comfort:undefined);
     agendaTick(s,hero,now-minutes,now,action);
+    finishLeaves(s,hero,now);
     const l=hero.sheet.life;
     if(!lifeOn("housing")){
       for(const h of l.homes) if(h.temporary&&h.until!=null){
@@ -185,6 +206,10 @@ function lifeSummary(s,compact=false){
   const l=s.sheet.life;
   if(!l) return "";
   const parts=[];
+  for(const tab of ["career","school"]){
+    const note=lifeOn(tab)&&dutyContext(s,tab);
+    if(note) parts.push(note);
+  }
   if(lifeOn("energy")) parts.push("Энергия "+effectiveEnergy(l)+"/100");
   for(const k of needsKeys) if(lifeOn(k)) parts.push(lifeOptions[k]+" "+Math.round(l[k]));
   if(lifeOn("housing")){
@@ -195,11 +220,12 @@ function lifeSummary(s,compact=false){
   }
   if(lifeOn("agenda")&&l.events.length){
     const now=lifeNow(s);
-    parts.push("Планы "+agendaRows(l,now).slice(0,compact?2:6).map(({event:e,time})=>e.name+" "+lifeStamp(s,time)+" на "+e.duration+" мин").join(", "));
+    const plans=agendaRows(l,now);
+    if(plans.length) parts.push("Планы "+plans.slice(0,compact?2:6).map(({event:e,time})=>e.name+" "+lifeStamp(s,time)+" на "+e.duration+" мин").join(", "));
   }
   const c=l.career,u=l.school;
-  if(lifeOn("career")&&s.sheet.job.name) parts.push("Работа "+s.sheet.job.name+" · "+[c.employer,{active:"работает",leave:"в отпуске",ended:"без работы"}[c.status],c.hours,"уровень "+c.rank,"отношения "+Math.round(c.standing)].filter(Boolean).join(", "));
-  if(lifeOn("school")&&u.name) parts.push("Учёба "+[u.name,u.major,u.graduated?"диплом":"курс "+u.year,u.subjects,"пропуски "+u.missed,u.grades.slice(-3).map(g=>g.subject+" "+g.score).join(", ")].filter(Boolean).join(" · "));
+  if(lifeOn("career")&&s.sheet.job.name) parts.push("Работа "+s.sheet.job.name+" · "+[c.employer,c.pause?"временно освобождён":c.status==="ended"?"без работы":"работает",c.hours,"уровень "+c.rank,"отношения "+Math.round(c.standing)].filter(Boolean).join(", "));
+  if(lifeOn("school")&&u.name) parts.push("Учёба "+[u.name,u.major,u.graduated?"диплом":"курс "+u.year,u.subjects,u.grades.slice(-3).map(g=>g.subject+" "+g.score).join(", ")].filter(Boolean).join(" · "));
   if(lifeOn("school")&&u.diplomas?.length) parts.push("Дипломы "+u.diplomas.join(", "));
   if(!parts.length&&!lifeOn("agenda")) return "";
   if(!lifeOn("narrate")&&!lifeOn("activity")) return "\n"+parts.join(". ").slice(0,compact?390:1650)+". Все платежи уже учтены.";

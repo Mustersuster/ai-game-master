@@ -38,8 +38,8 @@ function prepareSave(s){
   });
   sh.loadout ??= {};
   sh.talents ??= {};
-  prepareLife(sh);
-  if(s.partner) prepareLife(s.partner.sheet);
+  prepareLife(sh,s.minutes);
+  if(s.partner) prepareLife(s.partner.sheet,s.minutes);
   sh.job ??= incomeSource("",0);
   preparePersonality(s);
   if(s.partner) preparePersonality(s.partner);
