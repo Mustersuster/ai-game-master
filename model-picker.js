@@ -258,7 +258,6 @@ function setupModelPicker(){
       pick.onclick=()=>{
         provider.value=id;
         provider.onchange();
-        $("providerKeys").open=false;
         provider.scrollIntoView({block:"center"});
       };
       row.append(label,field,pick);
@@ -273,7 +272,6 @@ function setupModelPicker(){
     }
     // The selected provider keeps the original fields, including on old installs.
     customAddress=endpoint();
-    $("providerKeys").open=false;
     open();
     drawKeys();
   }

@@ -150,7 +150,7 @@
 #catalogSelect{min-width:0;max-width:100%;text-overflow:ellipsis}
 [hidden]{display:none!important}
 .providerKeys{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:12px}
-.providerKeys summary{cursor:pointer;color:var(--accent);font-size:15px}
+.providerKeys strong{color:var(--accent);font-size:15px}
 #otherKeys{display:grid;gap:12px}
 #otherKeys div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center}
 #otherKeys label{grid-column:1/-1;margin:0}
@@ -344,11 +344,11 @@
       <label for="setKey" id="activeKeyLabel">API-ключ</label>
       <input type="password" id="setKey" placeholder="Вставь ключ провайдера" autocomplete="off" autocapitalize="none" spellcheck="false">
       <div class="checkrow"><input type="checkbox" id="setShowKey"><label for="setShowKey" style="margin:0">Показать выбранный ключ</label></div>
-      <details class="providerKeys" id="providerKeys">
-        <summary>Ключи других провайдеров</summary>
-        <p class="hint">Можно заполнить сразу несколько полей. «Выбрать» переключает провайдера и возвращает его последнюю модель. Чтобы удалить ключ, очисти поле и сохрани настройки.</p>
+      <section class="providerKeys" id="providerKeys">
+        <strong>Ключи других провайдеров</strong>
+        <p class="hint">Вставь ключи нужных сайтов и нажми «Сохранить» один раз. «Выбрать» меняет активный сайт. Для удаления очисти поле и сохрани.</p>
         <div id="otherKeys"></div>
-      </details>
+      </section>
       <p class="hint warn">Ключи хранятся в этом браузере без шифрования и не входят в сейв героя. Не сохраняй их на чужом устройстве.</p>
 
       <label for="setModel">Модель <span id="modelBadge"></span></label>
@@ -477,7 +477,7 @@
   </div>
 </div>
 
-<script src="model-picker.js?keys=1"></script>
+<script src="model-picker.js?keys=2"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
