@@ -38,13 +38,44 @@ function storyDate(s){
   const date=calendarDate(s.minutes,s.calendar);
   return `${clockLabel(s.minutes,s.calendar)}, ${weekdaysRu[date.getUTCDay()]}, ${dayPart(s.minutes,s.calendar).toLowerCase()}, день приключения ${gameDay(s.minutes,s.calendar)}`;
 }
+const storyEras={
+  future:["Будущее",2150,"Показывай новые технологии через повседневные привычки. Используй понятные слова для новых профессий и устройств."],
+  modern:["Современность",null,"Живые современные диалоги. Учитывай местный быт, связь и доступ к информации."],
+  century20:["XX век",1950,"Учитывай конкретное десятилетие и страну. Подбирай под них лексику, музыку, прессу, транспорт и средства связи."],
+  victorian:["Викторианская эпоха",1880,"Передай этикет и социальную дистанцию через обращения и недосказанность. Учитывай распространение железных дорог, газет и телеграфа."],
+  earlyModern:["Новое время",1700,"Отрази сословия и чин в речи. Учитывай письма, печатные издания, парусное сообщение и ремёсла."],
+  medieval:["Средневековье",1275,"Отрази местные титулы, клятвы и обычаи. Передавай новости через путников, гонцов и слухи. Избегай современного жаргона."],
+  ancient:["Античность",150,"Учитывай конкретную культуру, её верования, быт и общественное положение говорящих. В публичной речи уместна риторика."]
+};
+function selectedEra(key){
+  return Object.hasOwn(storyEras,key)?storyEras[key]:null;
+}
+function genreSetting(s){
+  const genre=s.char.genre;
+  if(selectedEra(s.era)){
+    if(genre==="adventure") return "Приключения, путешествия, находки, тайны.";
+    if(genre==="fantasy") return "Фэнтези, магия, чудовища и древние руины.";
+  }
+  return GENRE_TEXT[genre];
+}
+function worldInstructions(s,compact){
+  const era=selectedEra(s.era),rules=[];
+  if(era) rules.push("Эпоха — "+era[0]+". "+era[2]+" Согласуй речь, быт, цены и технологии с местом и годом с первой сцены. Эпоха важнее типичного времени жанра. Пиши понятно, без карикатурной стилизации. Учитывай исключения игрока.");
+  if(compact&&s.char.worldNote) rules.push("Мир партии — "+s.char.worldNote.slice(0,350));
+  if(s.storyPrompt) rules.push("Указания ведущему для этой партии важнее общих предпочтений. Сохрани формат JSON. "+(compact?s.storyPrompt.slice(0,450):s.storyPrompt));
+  return rules.join("\n");
+}
 let startCalendar;
 let calendarPicked=false;
 function updateStartCalendar(){
   if(!calendarPicked){
     startCalendar=defaultCalendar($("inGenre").value);
-    if(campaign?.year) startCalendar.base=midnight(campaign.year,0,1);
+    const era=selectedEra($("inEra").value);
+    if(era) startCalendar.base=era[1]?midnight(era[1],0,1):defaultCalendar("adventure").base;
+    else if(campaign?.year) startCalendar.base=midnight(campaign.year,0,1);
   }
+  const chosen=selectedEra($("inEra").value);
+  $("eraHint").textContent=(chosen?chosen[2]:"Время действия определяют жанр и описание мира.")+" "+(calendarPicked?"Дата задана вручную. ":"")+clockLabel(0,startCalendar);
   $("startCalendar").textContent="Календарь · "+clockLabel(0,startCalendar);
 }
 function openCalendar(save){
@@ -125,6 +156,11 @@ function openCalendar(save){
   };
 }
 function initCalendar(){
+  for(const id of ["inEra","setEra"]){
+    for(const [key,[name]] of Object.entries(storyEras)) $(id).add(new Option(name,key));
+  }
+  $("inEra").onchange=()=>{updateStartCalendar();genreCurrency();};
+  $("eraDate").onclick=()=>openCalendar();
   $("inGenre").addEventListener("change",updateStartCalendar);
   $("startCalendar").onclick=()=>openCalendar();
   $("clock").onclick=()=>openCalendar(curSave());

@@ -1,5 +1,5 @@
 // Кэшируем только оболочку (html/manifest/icon). API-вызовы и localStorage не трогаем.
-const CACHE = "master-istoriy-v2-21";
+const CACHE = "master-istoriy-v2-22";
 const SHELL = ["./", "./index.html", "../settings-help.js", "../settings-help.css", "../model-picker.js?keys=2", "./manifest.webmanifest", "../icon.svg", "./narrator.js", "./models.js", "./currency.js", "./calendar.js", "./time.js", "./world.js", "./people.js", "./contacts.js", "./intake.js", "./turns.js", "./finance.js", "./bills.js", "./personality.js", "./dashboard.js", "./attendance.js", "./life.js", "./living.js", "./trials.js", "./dynasty.js", "./panels.js", "./style.css", "./valley.png"];
 
 self.addEventListener("install", e => {

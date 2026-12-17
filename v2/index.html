@@ -242,10 +242,20 @@
       <option value="cyberpunk">🌃 Киберпанк (неон, мегакорпорации)</option>
       <option value="space">🚀 Космос (звездолёты, неизведанное)</option>
       <option value="horror">🌑 Хоррор (мрачно и страшно)</option>
-      <option value="adventure">🧭 Приключения (современность)</option>
+      <option value="adventure">🧭 Приключения</option>
       <option value="custom">✒ Свой мир</option>
     </select>
     <input type="text" id="inCustomWorld" placeholder="Опиши свой мир одной фразой" maxlength="120" style="margin-top:8px" class="hidden">
+
+    <label for="inEra">Эпоха</label>
+    <select id="inEra" aria-describedby="eraHint"><option value="">По жанру и миру</option></select>
+    <p class="hint" id="eraHint"></p>
+    <button class="iconbtn" type="button" id="eraDate">Уточнить дату</button>
+    <label for="inWorldNote">Описание мира и начало истории</label>
+    <textarea id="inWorldNote" rows="3" placeholder="Лондон, туманный вечер. Я работаю в типографии. Сегодня в газете напечатали мой некролог."></textarea>
+    <label for="inStoryPrompt">Инструкции ведущему</label>
+    <textarea id="inStoryPrompt" rows="3" placeholder="Пиши от второго лица. Передавай напряжение через диалоги. Не раскрывай тайну сразу."></textarea>
+    <div class="hint">Только для этой партии. Позже можно изменить в настройках игры.</div>
 
     <label for="inTone">Тон повествования</label>
     <select id="inTone">
@@ -516,6 +526,11 @@
       <label for="setCustomPrompt">Дополнительные инструкции ведущему</label>
       <textarea id="setCustomPrompt" rows="4" placeholder="Например, описывай только то, что герой может увидеть или услышать."></textarea>
       <div id="saveWorldRow">
+        <label for="setEra">Эпоха этой партии</label>
+        <select id="setEra"><option value="">По жанру и миру</option></select>
+        <p class="hint">Задаёт стиль речи, быт и технологии. Дата меняется отдельно в календаре.</p>
+        <label for="setStoryPrompt">Инструкции ведущему для этой партии</label>
+        <textarea id="setStoryPrompt" rows="3"></textarea>
         <label for="setSaveWorldNote">Описание текущего приключения (только для открытой игры)</label>
         <textarea id="setSaveWorldNote" rows="3" placeholder="Факты именно этого мира: кто герой, где он, что запрещено/разрешено в этом мире…"></textarea>
       </div>
@@ -816,10 +831,12 @@ $("btnStartGame").addEventListener("click", async () => {
   };
   if(!char.name && !char.role){ alert("Дай герою хотя бы имя или роль."); return; }
   if(!char.name) char.name = char.role;
-  char.worldNote = "";
+  char.worldNote = $("inWorldNote").value.trim();
   if(campaign) char.opening=campaign.opening||campaign.customWorld||("Кампания "+campaign.label+". Начни с конфликта, который связан с ролью героя.");
   const startStats = (settings.mechSkills!==false) ? readCreationStats() : {str:0,con:0,dex:0,int:0,wis:0,cha:0};
   const save = {id:uid(), char, messages:[], summary:"", stats:{crits:0,fumbles:0,goldEarned:0,turns:0,deaths:0}, npcs:[], quests:[], location:"", sheet:{hp:20,maxHp:20,gold:resolvedStartGold(settings),inventory:[],satiety:75,thirst:75,drunk:0,stats:startStats}, sinceMinigame:0, createdAt:Date.now(), updatedAt:Date.now()};
+  save.era=$("inEra").value;
+  save.storyPrompt=$("inStoryPrompt").value.trim();
   save.currency=startMoney;
   save.calendar=startCalendar;
   save.sheet.gold=fromDisplay(resolvedStartGold(),null,startMoney);
@@ -831,6 +848,7 @@ $("btnStartGame").addEventListener("click", async () => {
     save.threat={name:"Дозор",level:0,consequence:"Ворота закрыты, ищи контрабандиста"};
   }
   putSave(save);
+  $("inStoryPrompt").value=$("inWorldNote").value="";
   openSave(save.id);
   await beginAdventure(save);
 });
@@ -974,7 +992,7 @@ const DIFF_TEXT = {easy:"Герой чаще выигрывает; опасно�
 
 function buildSystem(save){
   const c = save.char;
-  const world = c.genre==="custom" ? ("Свой мир игрока: " + (c.customWorld||"придуманный мир")) : GENRE_TEXT[c.genre];
+  const world = c.genre==="custom" ? ("Свой мир игрока: " + (c.customWorld||"придуманный мир")) : genreSetting(save);
   const langName = c.lang==="en" ? "English" : "русском языке";
   let sys =
 `Ты — ведущий текстовой RPG «Мастер Историй». Ты рассказчик, мир и судья одновременно.
@@ -1026,7 +1044,7 @@ ${narratorRules()}
 function apiMessages(save,action="",lead=null){
   const groq=settings.provider==="groq";
   const recall=sceneRecall(save,action,groq,lead);
-  const context=expansionNotes(save,groq);
+  const context=[worldInstructions(save,groq),expansionNotes(save,groq)].filter(Boolean).join("\n");
   const rules=groq?groqSystem(save,recall,context):[buildSystem(save)+recall,context].filter(Boolean).join("\n");
   const msgs = [{role:"system",content:rules}];
   const start=groq?Math.max(save.contextStart,save.messages.length-32):save.contextStart;
@@ -1288,6 +1306,8 @@ function syncSettingsUI(){
   $("setCustomPrompt").value = settings.customPrompt || "";
   const sv = getSave(currentSaveId);
   $("saveWorldRow").classList.toggle("hidden", !sv);
+  $("setEra").value=sv?.era||"";
+  $("setStoryPrompt").value=sv?.storyPrompt||"";
   $("setSaveWorldNote").value = sv ? (sv.char.worldNote || "") : "";
   $("testResult").textContent = "";
   modelPicker.open();
@@ -1335,7 +1355,14 @@ function readSettingsUI(){
   settings.worldExtra = $("setWorldExtra").value;
   settings.customPrompt = $("setCustomPrompt").value;
   const sv = getSave(currentSaveId);
-  if(sv){ sv.char.worldNote = $("setSaveWorldNote").value; sv.updatedAt = Date.now(); putSave(sv); }
+  if(sv){
+    sv.era=$("setEra").value;
+    sv.storyPrompt=$("setStoryPrompt").value.trim();
+    sv.char.worldNote=$("setSaveWorldNote").value.trim();
+    if(sv.partner) sv.partner.char.worldNote=sv.char.worldNote;
+    sv.updatedAt=Date.now();
+    putSave(sv);
+  }
   applyMusicSettings();
   applyFont();
   applyMechVisibility();

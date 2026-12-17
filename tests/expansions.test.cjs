@@ -23,6 +23,21 @@ function game(){
   c.curSave=()=>s;
   return {c,s};
 }
+test("V2 era and party instructions respect custom worlds and survive undo",()=>{
+  const {c,s}=game();
+  assert.equal(c.worldInstructions(s,false),"");
+  c.saveTurnCheckpoint(s,{text:"Переход"});
+  s.era="victorian";
+  s.storyPrompt="Используй письма";
+  s.char.worldNote="Город на воде";
+  const restored=c.restoreTurn(s);
+  const notes=c.worldInstructions(restored,true);
+  assert.match(notes,/Викторианская эпоха/);
+  assert.match(notes,/Используй письма/);
+  assert.match(notes,/Город на воде/);
+  assert.doesNotMatch(c.genreSetting(restored),/средневековье/);
+  assert.equal(c.selectedEra("invalid"),null);
+});
 function house(c,s,age=18){
   const f=s.sheet.family=c.founder(s,"Речные",40);
   const heir=c.addRelative(s,{age,link:"daughter",relative:f.current},s.npcs[0]);

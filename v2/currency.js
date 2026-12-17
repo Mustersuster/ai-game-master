@@ -78,7 +78,8 @@ async function updateStartingCurrency(){
 }
 function genreCurrency(){
   if(manualCurrency) return;
-  const modern=["cyberpunk","adventure"].includes($("inGenre").value);
+  const era=$("inEra").value;
+  const modern=era?["future","modern","century20"].includes(era):["cyberpunk","adventure"].includes($("inGenre").value);
   $("inCurrency").value=campaign?.currency || (modern?"USD":"GOLD");
   updateStartingCurrency();
 }

@@ -7,7 +7,7 @@ function groqSystem(s,recall="",context=""){
     "Ты ведущий текстовой RPG. Язык "+(c.lang==="en"?"английский":"русский")+". Опиши последствия хода, соблюдай итог d20, не решай за игрока.",
     'Ответ строго JSON {"narration":"текст сцены","choices":[],"mood":"calm","state":{}}.',
     "В state только изменения: hp и gold — новые значения, addItem/removeItem — название, place, conflict:{name,goal,hp,danger}, после боя, мира или ухода conflict:null, threat:{name,consequence}, statsDelta. Не дублируй события интерфейса.",
-    "Герой "+c.name+", "+c.role+". "+clip(c.trait,90)+" "+traitNames(c)+". Мир "+clip(c.customWorld||GENRE_TEXT[c.genre],320)+". Тон "+c.tone+", сложность "+c.difficulty+".",
+    "Герой "+c.name+", "+c.role+". "+clip(c.trait,90)+" "+traitNames(c)+". Мир "+clip(c.customWorld||genreSetting(s),320)+". Тон "+c.tone+", сложность "+c.difficulty+".",
     languageRules(c.lang),
     context,
     narratorRules(),
@@ -16,7 +16,7 @@ function groqSystem(s,recall="",context=""){
     "Вещи "+clip(sh.inventory.join(", "),240)+". Надето "+clip(JSON.stringify(worn(s)),180)+". Навыки "+JSON.stringify(sh.stats),
     "Конфликт и угроза "+clip(JSON.stringify([s.conflict,s.threat]),330),
     recall,
-    clip(c.opening,160),clip(c.worldNote,200),clip(settings.worldExtra,200),clip(settings.customPrompt,350)
+    clip(c.opening,160),clip(settings.worldExtra,200),clip(settings.customPrompt,350)
   ];
   if(s.partner) rules.push("Напарник "+s.partner.char.name+" · "+s.partner.char.role);
   if(settings.mechQuests) rules.push("state.addQuest:{title,goal,reward} или updateQuest:{title,status}. Задания "+recent(s.quests.filter(q=>q.status==="active")));
