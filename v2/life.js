@@ -1,7 +1,17 @@
 // Personal records follow the character when control passes to a partner.
 const lifeOptions={energy:"Энергия и усталость",housing:"Жильё и недвижимость",agenda:"Расписание и напоминания",career:"Карьера",school:"Образование",hygiene:"Гигиена",mood:"Настроение",social:"Общение",fun:"Досуг",narrate:"Предложения ведущего"};
 const needsKeys=["hygiene","mood","social","fun"];
-const lifeOn=k=>settings.life?.[k]??!needsKeys.includes(k);
+Object.assign(lifeOptions,{
+  fatigue:"Штрафы за усталость",coffee:"Бодрость от кофе",comfort:"Комфорт жилья влияет на сон",
+  penalties:"Штраф к харизме за низкие потребности",rent:"Доход от аренды",stipend:"Стипендия",
+  reminders:"Напоминания и опоздания",absence:"Штраф за пропуск смены",
+  activity:"Ведущий определяет занятие героя",undo:"Отмена ходов",history:"Выбор хода для возврата"
+});
+let partyLife=null;
+const lifePrefs=()=>partyLife??settings.life??{};
+const lifeOn=k=>lifePrefs()[k]??!needsKeys.includes(k);
+const lifeSpeed=()=>[0.5,1,1.5,2].includes(lifePrefs().speed)?lifePrefs().speed:1;
+const reminderLead=()=>[5,15,30,60].includes(lifePrefs().lead)?lifePrefs().lead:15;
 const lifeKinds={other:"Дела",sleep:"Сон",rest:"Отдых",work:"Работа",study:"Занятие",exam:"Экзамен",exercise:"Тренировка",wash:"Душ",social:"Встреча",fun:"Досуг"};
 const lifeRepeats={once:"Один раз",day:"Ежедневно",weekdays:"По будням",week:"Еженедельно"};
 function lifeNow(s){return calendarDate(s.minutes,s.calendar).getTime()/60000;}
@@ -17,7 +27,7 @@ function prepareLife(sheet){
   return l;
 }
 function effectiveEnergy(l){
-  return Math.min(100,Math.round(l.energy)+(l.coffee>0?15:0));
+  return Math.min(100,Math.round(l.energy)+(lifeOn("coffee")&&l.coffee>0?15:0));
 }
 function energyLabel(n){
   return n>=80?"Бодрость":n>=60?"В норме":n>=40?"Усталость":n>=20?"Сильная усталость":n?"Истощение":"Нужен отдых";
@@ -29,15 +39,15 @@ function lifeCheck(s,key,add){
   const l=s.sheet.life;
   if(!l) return;
   const e=effectiveEnergy(l);
-  if(lifeOn("energy")&&e<40) add("Усталость",e<20?-2:-1);
-  if(key==="cha"&&needsKeys.some(k=>lifeOn(k)&&l[k]<20)) add("Самочувствие",-1);
+  if(lifeOn("energy")&&lifeOn("fatigue")&&e<40) add("Усталость",e<20?-2:-1);
+  if(key==="cha"&&lifeOn("penalties")&&needsKeys.some(k=>lifeOn(k)&&l[k]<20)) add("Самочувствие",-1);
 }
 function sceneActivity(plan,scene){
   const t=actionWords(plan.text);
   const answer=unquotedScene(scene.narration);
   const kind=scene.state?.life?.activity;
   if(/не (?:смог\S* |удалось |получилось )?(?:уснуть|заснуть|поспать|отдохнуть|поработать)|не спал|не сомкнул|так и не уснул/.test(answer)) return "other";
-  if(lifeOn("narrate")&&kind!=="other"&&Object.hasOwn(lifeKinds,kind)) return kind;
+  if(lifeOn("activity")&&kind!=="other"&&Object.hasOwn(lifeKinds,kind)) return kind;
   if(/^(?:хочу |не |если |думаю |планирую )/.test(t)||t.includes("?")) return "other";
   const rules=[
     ["sleep",/^(?:сплю|спать|посп|уснул|легла? спать|лег спать|ложусь спать|проспал|ночую|засыпаю|sleep|slept)/],
@@ -59,9 +69,9 @@ function lifeActivity(s,hero,minutes,kind,comfort){
   if(lifeOn("energy")){
     const before=effectiveEnergy(l);
     const h=lifeOn("housing")&&currentHome(l);
-    const quality=comfort??(h?Math.min(h.comfort,h.condition):50);
+    const quality=comfort??(h&&lifeOn("comfort")?Math.min(h.comfort,h.condition):50);
     const rate={sleep:9+quality*.07,rest:6,work:-6,study:-5,exam:-7,exercise:-12,fun:-2}[kind]??-3;
-    l.energy=lifeBound(l.energy+hours*rate);
+    l.energy=lifeBound(l.energy+hours*rate*(rate<0?lifeSpeed():1));
     l.coffee=Math.max(0,(l.coffee||0)-minutes);
     if(before>=20&&effectiveEnergy(l)<20) s.messages.push({r:"s",t:hero.char.name+" · Сил почти не осталось. Пора отдохнуть."});
   }
@@ -96,7 +106,7 @@ function agendaTick(s,hero,from,to,activity){
   for(const e of l.events){
     let missed=0,attended=0;
     let t=nextSlot(e,Math.max(from-e.duration+1,(e.done??-Infinity)+1));
-    while(t<=to+15 && t!==e.done){
+    while(t<=to+reminderLead() && t!==e.done){
       const end=t+e.duration;
       if(end>from && to>t && activity===e.kind && activity!=="other"){
         e.done=t;
@@ -104,7 +114,7 @@ function agendaTick(s,hero,from,to,activity){
       }else if(end>from&&end<=to){
         e.done=t;
         missed++;
-      }else if(end>to&&t<=to+15&&e.reminded!==t){
+      }else if(lifeOn("reminders")&&end>to&&t<=to+reminderLead()&&e.reminded!==t){
         e.reminded=t;
         s.messages.push({r:"s",t:hero.char.name+" · "+(to>t?"Опоздание":to===t?"Сейчас":"Скоро")+" · "+e.name+" · "+lifeStamp(s,t)});
       }
@@ -116,7 +126,7 @@ function agendaTick(s,hero,from,to,activity){
       l.school.attended+=attended;
       l.school.missed+=missed;
     }
-    if(lifeOn("career")&&e.kind==="work"&&l.career.status==="active") l.career.standing=lifeBound(l.career.standing-missed*5);
+    if(lifeOn("career")&&lifeOn("absence")&&e.kind==="work"&&l.career.status==="active") l.career.standing=lifeBound(l.career.standing-missed*5);
     s.messages.push({r:"s",t:hero.char.name+" · "+e.name+(attended?" · посещено "+attended:"")+(missed?" · пропущено "+missed:"")});
   }
   l.events=l.events.filter(e=>e.repeat!=="once"||e.done==null&&e.start+e.duration>to);
@@ -192,9 +202,9 @@ function lifeSummary(s,compact=false){
   if(lifeOn("school")&&u.name) parts.push("Учёба "+[u.name,u.major,u.graduated?"диплом":"курс "+u.year,u.subjects,"пропуски "+u.missed,u.grades.slice(-3).map(g=>g.subject+" "+g.score).join(", ")].filter(Boolean).join(" · "));
   if(lifeOn("school")&&u.diplomas?.length) parts.push("Дипломы "+u.diplomas.join(", "));
   if(!parts.length&&!lifeOn("agenda")) return "";
-  if(!lifeOn("narrate")) return "\n"+parts.join(". ").slice(0,compact?390:1650)+". Все платежи уже учтены.";
-  const rule=" За состоявшееся действие героя state.life.activity: sleep|rest|work|study|exam|exercise|wash|social|fun|other."+
-    (lifeOn("agenda")?" Для предложения встречи state.life.plan={name,inMinutes,duration}.":"")+
-    (lifeOn("housing")&&currentHome(l)?.term?" Если условие выезда точно выполнено, укажи state.life.endStay=true. Решение оставь герою.":"");
+  if(!lifeOn("narrate")&&!lifeOn("activity")) return "\n"+parts.join(". ").slice(0,compact?390:1650)+". Все платежи уже учтены.";
+  const rule=(lifeOn("activity")?" За состоявшееся действие героя state.life.activity: sleep|rest|work|study|exam|exercise|wash|social|fun|other.":"")+
+    (lifeOn("narrate")&&lifeOn("agenda")?" Для предложения встречи state.life.plan={name,inMinutes,duration}.":"")+
+    (lifeOn("narrate")&&lifeOn("housing")&&currentHome(l)?.term?" Если условие выезда точно выполнено, укажи state.life.endStay=true. Решение оставь герою.":"");
   return "\n"+parts.join(". ").slice(0,compact?390:1650)+". Платежи жилья, стипендию и аренду учтёт игра. Не дублируй их."+rule;
 }

@@ -82,3 +82,20 @@ test("A denied sleep is not rest and coffee temporarily raises available energy"
   c.passage(s,120);
   assert.equal(c.effectiveEnergy(l),14);
 });
+test("Party rules override defaults for reminders, fatigue and scholarship payments",()=>{
+  const {c,s,l}=game();
+  l.energy=25;
+  l.events.push({start:c.lifeNow(s)+90,duration:30,repeat:"once",kind:"work",name:"Смена"});
+  l.school.stipend={...c.incomeSource("Стипендия",10),enabled:true};
+  c.setCadence(s,l.school.stipend,"hour");
+  vm.runInContext("partyLife={lead:60,speed:2,fatigue:false,stipend:false}",c);
+  c.passage(s,60,"work");
+  assert.equal(l.energy,13);
+  assert.equal(s.sheet.gold,100);
+  assert.ok(s.messages.some(m=>m.t.includes("Скоро")));
+  c.lifeCheck(s,"cha",()=>assert.fail("Penalty disabled"));
+  vm.runInContext("partyLife=null",c);
+  c.passage(s,60,"work");
+  assert.equal(l.energy,7);
+  assert.equal(s.sheet.gold,110);
+});

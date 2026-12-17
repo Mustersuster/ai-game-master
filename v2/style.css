@@ -401,7 +401,15 @@ input.traitSearch{margin:10px 0;width:100%}
 
 /* Life dashboard */
 #btnLife,.pendingLife{color:var(--accent)!important;border-color:#956f42!important}
-#lifeSettings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:4px 14px}
+#lifeSettings{display:grid;gap:12px}
+.lifeGroups{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
+.lifeGroup{padding:12px 14px;border:1px solid var(--border);border-radius:14px;background:var(--panel2)}
+.lifeGroup strong{color:var(--accent)}
+.lifeGroup label.checkrow{display:flex;gap:10px;align-items:center;min-height:32px;margin:5px 0 0;cursor:pointer}
+.lifeGroup label:has(:disabled){opacity:.55}
+.lifeGroup select{width:100%;margin-top:5px}
+.lifeShortcuts{display:flex;gap:6px;flex-wrap:wrap}
+#lifeSettings .hint{margin:0}
 .lifeNav{display:flex;gap:5px;margin-bottom:12px;flex-wrap:wrap}
 .lifeTab{flex:1;padding:10px 7px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);font-size:14px;border-radius:10px}
 .lifeTab[aria-pressed=true]{color:#0a2018;background:var(--accent2);font-weight:700}

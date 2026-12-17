@@ -456,7 +456,7 @@
     <div class="panel">
       <h3>Жизнь · 2.7</h3>
       <div id="lifeSettings"></div>
-      <p class="hint">Дополнительные потребности по умолчанию отключены. Если выключить жильё или учёбу, их платежи и поступления приостановятся. Настройки действуют для всех партий в этом браузере.</p>
+      <p class="hint">Изменения сохраняются сразу. Отключение жилья или учёбы приостанавливает связанные платежи. Зарплата настраивается в финансах. Скрытие отмены не удаляет историю.</p>
     </div>
     <div class="panel">
       <h3>Живые персонажи · 2.3</h3>
@@ -818,6 +818,7 @@ function openSave(id){
   }
   currentSaveId = id;
   const s = getSave(id); if(!s) return;
+  partyLife=s.lifePreferences??null;
   ensureSheet(s);
   $("gameTitle").textContent = `${s.char.name} · ${genreLabel(s.char.genre)}`;
   activeMoney=s.currency;
@@ -828,7 +829,7 @@ function openSave(id){
   if(needsHabit(s)) showHabitChoice();
   startMusicIfEnabled();
 }
-$("btnGameBack").addEventListener("click", ()=>{ currentSaveId=null; renderHome(); showScreen("home"); });
+$("btnGameBack").addEventListener("click", ()=>{ currentSaveId=null; partyLife=null; renderHome(); showScreen("home"); });
 $("btnSettingsGame").addEventListener("click", ()=>openSettings("game"));
 
 function renderLog(save){
@@ -1210,6 +1211,7 @@ $("btnSettingsBack").addEventListener("click", ()=>{
 });
 
 function syncSettingsUI(){
+  lifeSettings();
   syncNarrator();
   $("setMechBills").checked=settings.mechBills;
   $("setAiBills").value=settings.aiBills;

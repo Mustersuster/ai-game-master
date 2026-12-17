@@ -12,7 +12,7 @@ function renderSheet(s){
   $("clock").title=storyDate(s)+" · Открыть календарь";
   renderDashboard(s,locked||dead);
   const next=lifeOn("agenda")&&agendaRows(sh.life,lifeNow(s))[0];
-  $("btnLife").textContent=lifeOn("agenda")&&sh.life.offer?"Жизнь · новое":next&&next.time-lifeNow(s)<=15?"Жизнь · скоро":"Жизнь";
+  $("btnLife").textContent=lifeOn("agenda")&&sh.life.offer?"Жизнь · новое":lifeOn("reminders")&&next&&next.time-lifeNow(s)<=reminderLead()?"Жизнь · скоро":"Жизнь";
   $("btnInvTab").textContent="Инвентарь · "+(sh.inventory.length+sh.gear.length);
   const offers=s.offer || settings.mechBills && settings.aiBills!=="off" && s.billOffers.length;
   $("btnFinance").textContent=offers?"Финансы · новое":s.accounts.length?"Финансы · "+s.accounts.length:"Финансы";
@@ -33,6 +33,8 @@ function renderSheet(s){
   $("btnRetry").textContent=s.pending?"Повторить запрос":"Начать историю";
   $("btnUndo").disabled=busy||!(s.pending||s.undo);
   $("btnUndo").textContent=s.pending?"Отменить запрос":"↶ Отменить ход";
+  $("btnUndo").hidden=!s.pending&&!lifeOn("undo");
+  $("btnHistory").hidden=!lifeOn("undo")||!lifeOn("history");
   $("btnHistory").disabled=locked||!s.undo;
   $("btnRegen").disabled=locked||!s.undo||s.undo.end!==s.messages.length;
   $("btnGameBack").disabled=busy;
@@ -43,7 +45,7 @@ function renderSheet(s){
   $("btnBook").disabled=busy;
   $("btnStats").disabled=busy;
   $("defeat").hidden=!dead;
-  $("btnRecover").hidden=s.char.difficulty==="hard" && !!s.undo;
+  $("btnRecover").hidden=s.char.difficulty==="hard" && !!s.undo && lifeOn("undo");
   $("defeatText").textContent=$("btnRecover").hidden?"Путь героя окончен":"Герой без сознания";
   $("btnMenu").disabled=false;
   $("btnRecover").disabled=locked;
@@ -300,7 +302,7 @@ function initPanels(){
   $("sheetbar").addEventListener("click",e=>{
     if(e.target.closest("button")&&e.target.id!=="btnMenu") $("sheetbar").classList.remove("expanded");
   });
-  lifeSettings();
+
   $("btnLife").onclick=()=>openLife();
   $("btnHero").onclick=showHero;
   $("btnStress").onclick=openStress;

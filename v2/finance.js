@@ -149,6 +149,7 @@ function accrue(save, minutes){
   }
   const passive=[save,save.partner].filter(h=>h?.sheet.life).flatMap(h=>
     lifeIncome(h).map(row=>({...row,sheet:h.sheet})));
+  const enabledFlow=(flow,key)=>flow.enabled&&lifeOn(key)&&lifeOn(key==="housing"?"rent":"stipend");
   const charges=new Map(), proceeds=new Map();
   if(!settings.mechBills){
     for(const bill of active) bill.next+=minutes;
@@ -166,7 +167,7 @@ function accrue(save, minutes){
       if(paused) frozen.push(source);
       else span=Math.min(span,Math.max(1,source.next-save.minutes));
     }
-    for(const {flow,key} of passive) schedule(flow,!flow.enabled||!lifeOn(key));
+    for(const {flow,key} of passive) schedule(flow,!enabledFlow(flow,key));
     for(const sh of [save.sheet,save.partner?.sheet]) schedule(sh?.job,!sh?.job?.enabled||sh.hp<=0);
     for(const a of save.accounts){
       schedule(a.sales,a.earning===false);
@@ -185,7 +186,7 @@ function accrue(save, minutes){
       save.stats.goldEarned+=earned;
     }
     for(const {flow,key,sheet} of passive){
-      if(!flow.enabled||!lifeOn(key)) continue;
+      if(!enabledFlow(flow,key)) continue;
       const earned=accrueSource(flow,span,save);
       sheet.gold=precise(sheet.gold+earned);
       save.stats.goldEarned=precise(save.stats.goldEarned+earned);

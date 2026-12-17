@@ -1,19 +1,90 @@
 const lifeTabs={energy:"Состояние",housing:"Жильё",agenda:"Планы",career:"Карьера",school:"Учёба"};
 function lifeSettings(){
   const root=$("lifeSettings");
-  for(const [key,label] of Object.entries(lifeOptions)){
-    const el=document.createElement("label");
-    el.className="checkrow";
-    const check=document.createElement("input");
-    check.type="checkbox";check.id="life-"+key;check.checked=lifeOn(key);
-    check.onchange=()=>{
-      settings.life??={};
-      settings.life[key]=check.checked;
+  root.replaceChildren();
+  function storePrefs(value){
+    if(partyLife){
+      const s=curSave();
+      s.lifePreferences=value;
+      putSave(s);
+      partyLife=value;
+    }else{
+      settings.life=value;
       persistSettings();
-    };
-    el.append(check,label);
-    root.append(el);
+    }
   }
+  if(currentSaveId&&settingsReturn==="game"){
+    const label=document.createElement("label");
+    label.className="checkrow";
+    const own=document.createElement("input");
+    own.type="checkbox";own.id="lifeOwn";own.checked=!!partyLife;
+    own.onchange=()=>{
+      if(!own.checked&&!confirm("Сбросить индивидуальные настройки этой партии и использовать общие?")){
+        own.checked=true;
+        return;
+      }
+      const s=curSave();
+      if(own.checked) s.lifePreferences={...settings.life};
+      else delete s.lifePreferences;
+      putSave(s);
+      partyLife=s.lifePreferences??null;
+      lifeSettings();
+    };
+    label.append(own,"Только для этой партии");
+    root.append(label);
+  }
+  const note=document.createElement("p");
+  note.className="hint";
+  note.textContent=partyLife?"Правила сохраняются вместе с героем и переносятся в JSON.":"Общие правила для всех партий в этом браузере без индивидуальных настроек.";
+  const actions=document.createElement("div"),groups=document.createElement("div");
+  actions.className="lifeShortcuts";groups.className="lifeGroups";
+  root.append(note,actions,groups);
+  for(const [label,flag] of [["Включить всё",true],["Выключить всё",false],["По умолчанию",null]]){
+    makeButton(actions,label,()=>{
+      storePrefs(flag===null?{}:{...lifePrefs(),...Object.fromEntries(Object.keys(lifeOptions).map(k=>[k,flag]))});
+      lifeSettings();
+    });
+  }
+  const deps={fatigue:["energy"],coffee:["energy"],comfort:["energy","housing"],rent:["housing"],stipend:["school"],reminders:["agenda"],absence:["agenda","career"],history:["undo"],speed:["energy"],lead:["agenda","reminders"]};
+  function update(){
+    for(const [key,parents] of Object.entries(deps)) $("life-"+key).disabled=!parents.every(lifeOn);
+  }
+  for(const [title,keys] of [
+    ["Самочувствие",["energy","fatigue","coffee","speed"]],
+    ["Потребности",["hygiene","mood","social","fun","penalties"]],
+    ["Дом и имущество",["housing","comfort","rent"]],
+    ["Работа и учёба",["career","absence","school","stipend"]],
+    ["Планы",["agenda","reminders","lead"]],
+    ["Ведущий и история",["activity","narrate","undo","history"]]
+  ]){
+    const box=document.createElement("div");
+    box.className="lifeGroup";
+    const heading=document.createElement("strong");
+    heading.textContent=title;
+    box.append(heading);groups.append(box);
+    for(const key of keys){
+      const label=document.createElement("label");
+      const speed=key==="speed",select=speed||key==="lead";
+      const field=document.createElement(select?"select":"input");
+      field.id="life-"+key;
+      if(select){
+        label.textContent=speed?"Расход энергии":"Напомнить за";
+        for(const n of speed?[0.5,1,1.5,2]:[5,15,30,60]) field.add(new Option(speed?n+" ×":n+" мин",n));
+        field.value=String(speed?lifeSpeed():reminderLead());
+        label.append(field);
+      }else{
+        label.className="checkrow";
+        field.type="checkbox";field.checked=lifeOn(key);
+        label.append(field,lifeOptions[key]);
+      }
+      field.onchange=()=>{
+        storePrefs({...lifePrefs(),[key]:select?Number(field.value):field.checked});
+        update();
+      };
+      box.append(label);
+    }
+  }
+  update();
 }
 function lifeSave(s,text,tab){
   recordEvent(s,text);
@@ -82,6 +153,11 @@ function openLife(tab="energy"){
     const b=makeButton(body.firstElementChild,label,()=>openLife(key),"lifeTab");
     b.setAttribute("aria-pressed",key===tab);
   }
+  makeButton(body,"⚙ Настроить механики",()=>{
+    closeOverlay();
+    openSettings("game");
+    $("lifeSettings").parentElement.scrollIntoView({block:"start"});
+  });
   if(!lifeOn(tab)&&!(tab==="energy"&&needsKeys.some(lifeOn))){
     lifeCard(body,"Механика отключена","Её можно включить в настройках в разделе «Жизнь».");
     return;
@@ -100,7 +176,7 @@ function spendTime(s,minutes,kind,label,tab){
 }
 function wellbeing(body,s,l){
   const energy=effectiveEnergy(l);
-  const card=lifeCard(body,lifeOn("energy")?energyLabel(energy):"Потребности",lifeOn("energy")&&l.coffee?"Кофе · +15 энергии ещё "+durationLabel(l.coffee):"");
+  const card=lifeCard(body,lifeOn("energy")?energyLabel(energy):"Потребности",lifeOn("energy")&&lifeOn("coffee")&&l.coffee?"Кофе · +15 энергии ещё "+durationLabel(l.coffee):"");
   for(const key of ["energy",...needsKeys]){
     if(!lifeOn(key)) continue;
     const value=key==="energy"?energy:Math.round(l[key]);
@@ -117,7 +193,8 @@ function wellbeing(body,s,l){
   }
   const next=lifeOn("agenda")&&agendaRows(l,lifeNow(s))[0];
   if(next) makeButton(body,"Ближайшее · "+next.event.name+" · "+lifeStamp(s,next.time),()=>openLife("agenda"),"accountLine");
-  body.insertAdjacentHTML("beforeend",'<p class="hint">Энергия ниже 40 даёт −1 к проверкам, ниже 20 даёт −2. Низкие дополнительные потребности дают общий штраф −1 к харизме. Настроить их можно в ⚙.</p>');
+  if(lifeOn("energy")&&lifeOn("fatigue")) body.insertAdjacentHTML("beforeend",'<p class="hint">Энергия ниже 40 даёт −1 к проверкам, ниже 20 даёт −2.</p>');
+  if(lifeOn("penalties")&&needsKeys.some(lifeOn)) body.insertAdjacentHTML("beforeend",'<p class="hint">Низкие потребности дают общий штраф −1 к харизме.</p>');
 }
 function localDateValue(s,minutes){
   const d=calendarDate(minutes,s.calendar);
@@ -137,7 +214,7 @@ function agendaPanel(body,s,l){
     makeButton(offer,"Отклонить",()=>{delete l.offer;putSave(s);openLife("agenda");});
   }
   const rows=agendaRows(l,now);
-  if(!rows.length) lifeCard(body,"Свободный день","Добавь встречу, смену или занятие. Напоминание появится за 15 игровых минут.");
+  if(!rows.length) lifeCard(body,"Свободный день","Добавь встречу, смену или занятие. "+(lifeOn("reminders")?"Напоминание за "+reminderLead()+" мин.":"Напоминания отключены.")+"");
   for(const {event:e,time} of rows){
     const delay=time-now;
     const box=lifeCard(body,e.name,lifeStamp(s,time)+" · "+durationLabel(e.duration)+"\n"+lifeKinds[e.kind]+" · "+lifeRepeats[e.repeat]+(delay<0?" · опоздание "+durationLabel(-delay):delay===0?" · сейчас":""));
@@ -193,7 +270,7 @@ function homesPanel(body,s,l){
       "Стоимость "+coins(h.value),!h.ended&&"Содержание "+coins(h.cost)+" · "+periods[h.period]+" · оплачивает "+payer,
       !h.ended&&"Из кошелька героя · "+coins(personal),
       h.temporary&&[h.reason,h.until!=null?"До "+clockLabel(h.until,s.calendar):h.term||"Без срока"].filter(Boolean).join(" · "),
-      h.rent?.enabled&&"Доход от аренды · "+rateLabel(h.rent,s)].filter(Boolean).join("\n"));
+      h.rent?.enabled&&(lifeOn("rent")?"Доход от аренды · ":"Аренда на паузе · ")+rateLabel(h.rent,s)].filter(Boolean).join("\n"));
     if(!h.ended&&!h.temporary&&!h.rent?.enabled&&l.main!==h.id) makeButton(card,"Сделать основным",()=>{
       l.main=h.id;
       lifeSave(s,"Основное жильё · "+h.name,"housing");
@@ -361,12 +438,12 @@ function careerPanel(body,s,l){
       lifeSave(s,"Повышение · уровень "+c.rank+" · "+rateLabel(job),"career");
     }).disabled=c.minutes<target*60||c.standing<60;
   }
-  body.insertAdjacentHTML("beforeend",'<p class="hint">Доход общий с разделом «Финансы». Оплата идёт по выбранному периоду, в том числе в отпуске. График — описание для ведущего. Добавь смены в планы для напоминаний. Пропуск смены снижает отношения на 5.</p>');
+  body.insertAdjacentHTML("beforeend",'<p class="hint">Доход общий с разделом «Финансы». Оплата идёт по выбранному периоду, в том числе в отпуске. График — описание для ведущего. Добавь смены в планы для напоминаний. При включённом штрафе пропуск смены снижает отношения на 5.</p>');
 }
 function schoolPanel(body,s,l){
   const u=l.school;
   const mean=u.grades.length?(u.grades.reduce((n,g)=>n+g.score,0)/u.grades.length).toFixed(1):"—";
-  const card=lifeCard(body,u.name||"Учебное заведение не указано",[u.major,u.graduated?"Диплом получен":u.year&&"Курс "+u.year,u.subjects,u.stipend?.enabled&&"Стипендия · "+rateLabel(u.stipend,s),
+  const card=lifeCard(body,u.name||"Учебное заведение не указано",[u.major,u.graduated?"Диплом получен":u.year&&"Курс "+u.year,u.subjects,u.stipend?.enabled&&(lifeOn("stipend")?"Стипендия · ":"Стипендия на паузе · ")+rateLabel(u.stipend,s),
     "Посещено "+u.attended+" · пропущено "+u.missed+" · средний балл "+mean,"Время учёбы · "+durationLabel(u.minutes)].filter(Boolean).join("\n"));
   makeButton(card,"Настроить учёбу",()=>{
     const form=lifeForm("Образование","school");

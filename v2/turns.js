@@ -1,6 +1,6 @@
 // Only the request is saved before the network call. Commit the world and the answer together.
 function checkpoint(s,plan){
-  const {messages,undo,pastTurns,pending,sheetBefore,...state}=s;
+  const {messages,undo,pastTurns,lifePreferences,pending,sheetBefore,...state}=s;
   return {state:structuredClone(state),length:messages.length,plan};
 }
 // Only the newest checkpoint needs a full world. Older ones store reverse
@@ -60,6 +60,7 @@ function restoreTurn(s,count=1){
   const {state,length}=target;
   const copy=structuredClone(state);
   copy.id=s.id;
+  if(s.lifePreferences) copy.lifePreferences=s.lifePreferences;
   copy.char.worldNote=s.char.worldNote;
   copy.messages=s.messages.slice(0,length);
   if(previous) copy.undo=previous;
@@ -233,7 +234,7 @@ function undoTurn(){
     refreshGame(s);
     return;
   }
-  if(!s.undo) return;
+  if(!s.undo||!lifeOn("undo")) return;
   if(s.messages.length>s.undo.end && !confirm("Откатить также покупки, переводы и другие действия после этого хода?")) return;
   rewindTo(s,1);
 }
@@ -254,7 +255,7 @@ function rewindTo(s,count){
 }
 function showTurnHistory(){
   const s=curSave();
-  if(!s?.undo||busy||s.pending) return;
+  if(!s?.undo||busy||s.pending||!lifeOn("undo")||!lifeOn("history")) return;
   const turns=[s.undo,...(s.pastTurns||[]).slice().reverse()];
   openOverlay("Вернуться к ходу");
   const body=$("ovBody");

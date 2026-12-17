@@ -56,7 +56,7 @@ function consumableFor(name){
 }
 function consumeEffects(sh,c,applyHp=true){
   const parts=replenishNeeds(sh,c.sat,c.thirst);
-  if(c.id==="coffee"&&sh.life&&lifeOn("energy")){
+  if(c.id==="coffee"&&sh.life&&lifeOn("energy")&&lifeOn("coffee")){
     sh.life.coffee=120;
     parts.push("Бодрость на 2 ч");
   }
