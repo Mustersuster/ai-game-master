@@ -28,7 +28,7 @@ function initCloud(clientId){
     login.disabled=backup.disabled=reload.disabled=value;
     list.querySelectorAll("button").forEach(b=>b.disabled=value);
   }
-  function reset(message="Войди, чтобы скопировать партии на Google Диск или восстановить их на этом устройстве."){
+  function reset(message="Вход для тестировщиков. Можно играть без аккаунта."){
     epoch++;
     clearTimeout(expiry);
     session?.abort.abort();

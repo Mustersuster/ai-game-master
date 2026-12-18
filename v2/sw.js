@@ -1,5 +1,5 @@
 // Кэшируем только оболочку (html/manifest/icon). API-вызовы и localStorage не трогаем.
-const CACHE = "master-istoriy-v2-27";
+const CACHE = "master-istoriy-v2-28";
 const SHELL = ["./", "./index.html", "../settings-help.js", "../settings-help.css", "../model-picker.js?keys=3", "./ratings.js", "./manifest.webmanifest", "../icon.svg", "./narrator.js", "./models.js", "./memory.js", "./voice.js", "./stream.js", "./currency.js", "./calendar.js", "./time.js", "./world.js", "./people.js", "./contacts.js", "./intake.js", "./turns.js", "./finance.js", "./bills.js", "./personality.js", "./dashboard.js", "./attendance.js", "./life.js", "./living.js", "./trials.js", "./dynasty.js", "./panels.js", "./style.css", "./valley.png"];
 
 SHELL.push("./google-config.js","./cloud.js");
