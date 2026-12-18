@@ -248,7 +248,7 @@ input[type=text],input[type=password],input[type=number],input[type=url],select,
 }
 @media(max-width:540px){
   .cover{min-height:390px;background-image:linear-gradient(0deg,#061513f7 0%,#061513aa 32%,transparent 75%),url("valley.png");background-position:73% center;justify-content:flex-end;padding:24px}
-  .cover h1{font-size:53px}
+  .cover h1{font-size:clamp(40px,14vw,53px)}
   .cover p{margin:10px 0 16px}
   .cover .btn{width:100%}
   #overlay{align-items:flex-end;padding:0}

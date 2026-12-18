@@ -1,10 +1,10 @@
-# Подключение Google Диска к «Мастеру Историй» V2
+# Подключение Google Диска к «Everstory of Life» V2
 
 Для входа на сайте достаточно одного публичного идентификатора веб-приложения. Настройку выполняет владелец проекта один раз. Игроки будут входить со своими аккаунтами. До заполнения идентификатора кнопка скрыта, сайт не загружает библиотеку входа.
 
 ## Настройка для владельца
 
-1. В [Google Cloud](https://console.cloud.google.com/projectcreate) создай проект, например «Мастер Историй», или выбери существующий. Во всех следующих окнах используй тот же проект.
+1. В [Google Cloud](https://console.cloud.google.com/projectcreate) создай проект, например «Everstory of Life», или выбери существующий. Во всех следующих окнах используй тот же проект.
 2. Открой [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) и нажми **Enable** («Включить»).
 3. В [Google Auth Platform → Branding](https://console.cloud.google.com/auth/branding) нажми **Get started**, если настройка ещё не пройдена. Введи название игры, почту поддержки и контактный адрес. Для личных аккаунтов выбери **External**.
 4. В [Audience](https://console.cloud.google.com/auth/audience) оставь **Testing** для первой проверки. В **Test users → Add users** добавь свой адрес Google и адреса тестировщиков.

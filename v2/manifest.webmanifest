@@ -1,6 +1,6 @@
 {
-  "name": "Мастер Историй II — AI текстовая RPG",
-  "short_name": "Мастер Историй II",
+  "name": "Everstory of Life",
+  "short_name": "Everstory of Life",
   "description": "Текстовая RPG, где ведёт игру ИИ. Модель и API-ключ выбирает игрок.",
   "lang": "ru",
   "start_url": "./index.html",
