@@ -5,6 +5,16 @@ const {join}=require("node:path");
 const vm=require("node:vm");
 const context=vm.createContext({TextEncoder});
 vm.runInContext(readFileSync(join(__dirname,"../model-picker.js"),"utf8"),context);
+vm.runInContext(readFileSync(join(__dirname,"../v2/ratings.js"),"utf8"),context);
+
+test("V2 ranks valid scenes first and reports median successful latency separately from throttling",()=>{
+  const samples=[[1,"429","429"],[],[12,11,9],[6,4,1],[3,2,"format"]];
+  const stats=samples.map(s=>context.ratingSummary(s)).sort(context.compareRatings);
+  assert.deepEqual(stats.map(s=>s.seconds),[4,11,2.5,Infinity,1]);
+  assert.match(stats[2].label,/2\/3.*нет сцены/);
+  assert.equal(stats[3].label,"Нет замеров");
+  assert.match(stats[4].label,/лимит 429/);
+});
 
 test("Free suggestions require text chat and known zero pricing, even with a free suffix",()=>{
   const pricing={prompt:0,completion:"0"};

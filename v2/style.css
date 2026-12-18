@@ -63,6 +63,11 @@ input[type=text],input[type=password],input[type=number],input[type=url],select,
 .checkrow input{flex-shrink:0}
 #screen-settings .wrap{padding-bottom:72px}
 #recommendedModels button{font-size:14px;min-height:40px;padding:8px 12px;border-radius:12px}
+#recommendedModels small{display:block;font-size:12px;line-height:1.45;color:var(--muted);margin-top:3px}
+#recommendedModels small.good{color:var(--accent2)}
+#recommendedModels small.warn{color:#ffbf85}
+#modelCheck{padding:4px 0 12px}
+#ratingProgress{display:block;overflow-wrap:anywhere;margin-top:5px}
 #recommendedModels button[aria-pressed=true]{background:#234337;border-color:var(--accent2);color:var(--accent2)}
 #catalogRow{border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
 .catalogControls{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}

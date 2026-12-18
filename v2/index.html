@@ -410,6 +410,11 @@
 
       <div id="recommendedModels" class="presetrow" role="group" aria-label="Модели с бесплатным доступом или квотой"></div>
       <p id="providerQuota" class="hint" hidden>Бесплатная квота зависит от тарифа и лимитов твоего аккаунта.</p>
+      <div id="modelCheck" hidden>
+        <p class="hint" id="ratingHelp"></p>
+        <button type="button" id="testModels" class="iconbtn">Проверить модели</button>
+        <span id="ratingProgress" role="status" class="hint"></span>
+      </div>
       <div id="catalogRow">
         <div class="catalogControls">
           <label for="catalogSelect" id="catalogLabel">Бесплатные модели OpenRouter</label>
@@ -585,7 +590,8 @@
 
 <script src="../settings-help.js"></script>
 <script src="narrator.js"></script>
-<script src="../model-picker.js?keys=2"></script>
+<script src="../model-picker.js?keys=3"></script>
+<script src="ratings.js"></script>
 <script src="models.js"></script>
 <script src="memory.js"></script>
 <script src="voice.js"></script>
@@ -1070,32 +1076,33 @@ async function fetchOrThrow(url, opts){
   return res;
 }
 
-async function callOpenAICompat(prov,system,history,onDelta,wait,retry){
-  const base = settings.provider==="custom" ? (settings.customUrl||"").replace(/\/$/,"") : prov.base;
+async function callOpenAICompat(prov,system,history,onDelta,wait,retry,config=settings){
+  const base = config.provider==="custom" ? (config.customUrl||"").replace(/\/$/,"") : prov.base;
   if(!base) throw new Error("Укажи базовый URL своего эндпоинта в настройках.");
-  const headers = {"Content-Type":"application/json", "Authorization":"Bearer " + settings.apiKey};
-  if(settings.provider==="openrouter"){
+  const headers = {"Content-Type":"application/json", "Authorization":"Bearer " + config.apiKey};
+  if(config.provider==="openrouter"){
     headers["HTTP-Referer"] = location.href;
     headers["X-Title"] = "Master Istoriy";
   }
-  const body = {model:settings.model, stream:true, stream_options:{include_usage:true},
+  const body = {model:config.model, stream:true, stream_options:{include_usage:true},
     messages:[{role:"system",content:system}, ...history]};
-  if(settings.provider==="groq"){
+  if(config.provider==="groq"){
     delete body.stream_options;
-    if(settings.model==="qwen/qwen3.8-27b") body.reasoning_format="hidden";
-    if(settings.quickReason!==false){
-      if(settings.model==="qwen/qwen3.8-27b") body.reasoning_effort="none";
-      if(["openai/gpt-oss-20b","openai/gpt-oss-120b"].includes(settings.model)) body.reasoning_effort="low";
+    if(config.model==="qwen/qwen3.8-27b") body.reasoning_format="hidden";
+    if(config.quickReason!==false){
+      if(config.model==="qwen/qwen3.8-27b") body.reasoning_effort="none";
+      if(["openai/gpt-oss-20b","openai/gpt-oss-120b"].includes(config.model)) body.reasoning_effort="low";
     }
   }
-  if(settings.provider==="cohere") delete body.stream_options;
+  if(config.probe) body.max_tokens=900;
+  if(config.provider==="cohere") delete body.stream_options;
   const send=()=>fetchOrThrow(base + "/chat/completions", {method:"POST", headers, body:JSON.stringify(body),signal:wait.signal});
   let res;
-  if(settings.provider==="groq"){
+  if(config.provider==="groq"){
     try{
       res=await send();
     }catch(error){
-      if(error.status!==413) throw error;
+      if(!retry||error.status!==413) throw error;
       wait.retry();
       body.messages=retry();
       res=await send();
@@ -1128,13 +1135,13 @@ async function callAnthropic(system,history,onDelta,signal){
   return {text, usage};
 }
 
-async function callGemini(system,history,onDelta,signal){
-  const model = encodeURIComponent(settings.model).replace(/%2F/g,"/");
+async function callGemini(system,history,onDelta,signal,config=settings){
+  const model = encodeURIComponent(config.model).replace(/%2F/g,"/");
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`;
-  const headers = {"Content-Type":"application/json", "x-goog-api-key":settings.apiKey};
+  const headers = {"Content-Type":"application/json", "x-goog-api-key":config.apiKey};
   const contents = history.map(m=>({role: m.role==="assistant" ? "model" : "user", parts:[{text:m.content}]}));
   const mkBody = jsonMode => ({systemInstruction:{parts:[{text:system}]}, contents,
-    generationConfig:{...(model.startsWith("gemma-4-")?{thinkingConfig:{thinkingLevel:"minimal"}}:{}),maxOutputTokens:narratorValue("length")==="long"?3000:2000, ...(jsonMode?{responseMimeType:"application/json"}:{})}});
+    generationConfig:{...(model.startsWith("gemma-4-")?{thinkingConfig:{thinkingLevel:"minimal"}}:{}),maxOutputTokens:config.probe?900:narratorValue("length")==="long"?3000:2000, ...(jsonMode?{responseMimeType:"application/json"}:{})}});
   let res = await fetchOrThrow(url, {method:"POST", headers, body:JSON.stringify(mkBody(true)),signal});
   let text = "", usage = {};
   const absorb = j => {
@@ -1289,7 +1296,8 @@ function readSettingsUI(){
   applyFont();
   applyMechVisibility();
 }
-const modelPicker=setupModelPicker();
+const modelRatings=createModelRatings();
+const modelPicker=setupModelPicker(modelRatings);
 $("setShowKey").addEventListener("change", e=>{ $("setKey").type = e.target.checked ? "text" : "password"; });
 $("btnSaveSettings").addEventListener("click", ()=>{
   readSettingsUI(); persistSettings();

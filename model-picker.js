@@ -86,7 +86,7 @@ function routerCatalog(data){
   return [...models.values()].sort((a,b)=>a.name.localeCompare(b.name));
 }
 
-function setupModelPicker(){
+function setupModelPicker(ratings){
   const cacheKey="aigm_v2_router_free"; // Only public metadata is shared.
   const provider=$("setProvider"), input=$("setModel"), select=$("catalogSelect");
   const refresh=$("btnLoadCatalog"), showPaid=$("showPaid"), hint=$("catalogHint");
@@ -136,15 +136,19 @@ function setupModelPicker(){
     recommended.replaceChildren();
     const ids=new Set();
     const picks=recommendedModels[active]||[];
+    if(ratings) ratings.prepare(active,free,full&&!failed&&!loading,picks,render);
     // Surface new releases even before the static shortcuts are updated.
     const extras=free.filter(m=>!m.id.startsWith("~")&&!picks.some(p=>p.id===m.id));
-    for(const item of [...picks,...extras.slice(0,4)]){
+    const shortcuts=[...picks,...extras.slice(0,4)];
+    if(ratings) ratings.sort(shortcuts);
+    for(const item of shortcuts){
       if(router&&catalog&&!free.some(m=>m.id===item.id)) continue;
       const b=document.createElement("button");
       b.type="button";
       b.value=item.id;
       b.title=item.id;
       b.textContent=item.name.replace(/\s*\(free\)$/i,"");
+      if(ratings) ratings.annotate(b,item.id);
       b.onclick=()=>choose(item.id);
       recommended.append(b);
       ids.add(item.id);
@@ -162,7 +166,7 @@ function setupModelPicker(){
         if(!items.length) return;
         const group=document.createElement("optgroup");
         group.label=title+" ("+items.length+")";
-        for(const m of items) group.append(new Option(m.label||m.name,m.id));
+        for(const m of items) group.append(new Option((m.label||m.name)+(ratings&&m.free?" · "+ratings.label(m.id):""),m.id));
         select.append(group);
       }
       addGroup("Бесплатные",free);
