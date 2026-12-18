@@ -167,6 +167,21 @@
       <p>Текстовая RPG с ИИ-ведущим</p>
       <button class="btn warn" id="btnNew">＋ Новая игра</button>
     </div>
+    <section id="cloudPanel" hidden aria-label="Сохранения в Google">
+      <div class="libraryNav">
+        <strong id="cloudAccount">Google Диск</strong>
+        <button class="iconbtn" id="googleLogin">Войти через Google</button>
+        <button class="iconbtn" id="googleLogout" hidden>Выйти</button>
+      </div>
+      <p class="hint" id="cloudStatus" role="status"></p>
+      <details id="cloudLibrary" hidden>
+        <summary>Копии на Google Диске</summary>
+        <p class="hint">Копирование вручную. На общем устройстве местные партии доступны и после выхода. Ключи ИИ и настройки браузера остаются здесь.</p>
+        <button class="btn small" id="cloudBackup">Скопировать партии</button>
+        <button class="iconbtn" id="cloudReload">Обновить список</button>
+        <div id="cloudFiles"></div>
+      </details>
+    </section>
     <div class="libraryNav">
       <h2>Твои приключения</h2>
       <label for="importFile" class="iconbtn">↑ Импорт JSON</label>
@@ -175,7 +190,7 @@
     <div id="savesList"></div>
     <p class="hint" id="noSaves">Создай героя или загрузи сохранённое приключение.</p>
 
-    <p class="hint" style="margin-top:18px">Сохранения хранятся в этом браузере. Для переноса на другое устройство скачай JSON в игре.</p>
+    <p class="hint" style="margin-top:18px">Партии сохраняются в этом браузере. Для переноса можно скачать JSON в игре.</p>
   </div>
 </section>
 
@@ -592,6 +607,8 @@
 <script src="narrator.js"></script>
 <script src="../model-picker.js?keys=3"></script>
 <script src="ratings.js"></script>
+<script src="google-config.js"></script>
+<script src="cloud.js"></script>
 <script src="models.js"></script>
 <script src="memory.js"></script>
 <script src="voice.js"></script>
@@ -728,7 +745,7 @@ function renderHome(){
     const del = document.createElement("button"); del.className="iconbtn"; del.textContent="🗑";
     del.title = "Удалить сейв";
     del.addEventListener("click", ()=>{
-      if(confirm("Удалить это приключение навсегда?")){
+      if(confirm("Удалить это приключение из браузера? Отдельные резервные копии сохранятся.")){
         const all = loadAllSaves(); delete all[s.id]; persistSaves(all); renderHome();
       }
     });
@@ -2385,6 +2402,7 @@ initPanels();
 initCurrency();
 initCalendar();
 renderHome();
+if(typeof initCloud==="function"&&typeof GOOGLE_CLIENT_ID==="string"&&GOOGLE_CLIENT_ID) initCloud(GOOGLE_CLIENT_ID);
 if("serviceWorker" in navigator && location.protocol.startsWith("http")){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
 }

@@ -1,3 +1,8 @@
+#cloudPanel{padding:12px 14px;margin:16px 0;border:1px solid var(--line);background:var(--panel);border-radius:16px;overflow-wrap:anywhere}
+#cloudPanel .libraryNav{margin:0;flex-wrap:wrap;gap:10px}
+#cloudPanel summary{cursor:pointer;color:var(--accent2);padding:8px 0}
+#cloudPanel button{margin:4px 0;min-height:40px}
+#cloudFiles article{border-top:1px solid var(--line);margin-top:12px;padding:10px 0;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 :root {
   color-scheme: dark;
   --bg:#0b1616;
