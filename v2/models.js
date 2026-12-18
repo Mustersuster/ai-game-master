@@ -99,6 +99,11 @@ function turnInstructions(s,action,lead,budget,limit,timing,events){
   }
   const lang=c.lang==="en"?"английском":"русском";
   add('Веди RPG на '+lang+'. Только JSON, начни с прозы {"narration":"…","choices":[],"mood":"calm","state":{}}. Не решай за героя. Учитывай год и итог броска. Без команд, примеси других языков и разглашения тайн.');
+  if(settings.censorship==="full"){
+    add("Во всех видимых текстах исключи ругань, сексуальные намёки и описания жестокости. Пропускай интимные сцены. О конфликтах сообщай только итог без описания травм.");
+  }else if(settings.censorship==="partial"){
+    add("Во всех видимых текстах заменяй мат мягкими словами. Подробности насилия и интимных сцен оставляй за кадром. Сохраняй смысл и последствия событий.");
+  }
   add(sceneCore(s))||add("Герой "+excerpt(c.name,50));
   add(timing);
   const focus=memorySelection(s,action,small,lead);
@@ -185,7 +190,8 @@ function apiMessages(s,action="",lead=null,plan=null,strict=false){
   const current=plan?.start?plan.text:index>=0?playerLine(s.messages[index]):action;
   const events=index>=0&&!plan?.start?s.messages.slice(index+1).filter(m=>m.r==="s").map(m=>m.t).join(" | "):"";
   const available=budget.limit-budget.cost(current)-24;
-  if(available<650) throw Error("Действие слишком длинное для лимита этой модели. Оно сохранено целиком. Сократи текст или смени модель.");
+  const minimum=["full","partial"].includes(settings.censorship)?1000:650;
+  if(available<minimum) throw Error("Действие слишком длинное для лимита этой модели. Оно сохранено целиком. Сократи текст или смени модель.");
   const prev=plan?s.undo.state:s;
   let timing=plan?timeInstruction(plan,clockLabel(prev.minutes,prev.calendar)):"";
   if(timing&&budget.small) timing=plan.minutes==null?"Верни elapsedMinutes по факту, не за обещание.":"Уже прошло "+plan.minutes+" мин.";

@@ -25,6 +25,23 @@ function game(){
   c.curSave=()=>s;
   return {c,s};
 }
+test("Both censorship levels survive all prompt budgets and switching off restores legacy prompts",()=>{
+  const {c,s}=game();
+  for(const mode of ["fast","balanced","full"]){
+    c.settings.storyMode=mode;
+    for(const strict of [false,true]){
+      delete c.settings.censorship;
+      const prompt=()=>c.apiMessages(s,"Осматриваюсь",null,null,strict)[0].content;
+      const original=prompt();
+      c.settings.censorship="full";
+      assert.match(prompt(),/исключи ругань.*Пропускай интимные сцены/);
+      c.settings.censorship="partial";
+      assert.match(prompt(),/заменяй мат.*насилия и интимных сцен/);
+      c.settings.censorship="off";
+      assert.equal(prompt(),original);
+    }
+  }
+});
 test("V2.9 budgets preserve the last action and roll even after a cascade of payments",()=>{
   const {c,s}=game();
   s.storyNotes=[{key:"promise",text:"Мира принесёт договор"}];

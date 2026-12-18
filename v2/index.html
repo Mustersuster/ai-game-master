@@ -455,6 +455,13 @@
 
     <div class="panel">
       <h3>Ведущий · 2.9</h3>
+      <label for="censorship">Цензура</label>
+      <select id="censorship" aria-describedby="censorshipHint">
+        <option value="full">Цензура</option>
+        <option value="partial">Частичная цензура</option>
+        <option value="off" selected>Без цензуры</option>
+      </select>
+      <p id="censorshipHint" class="hint">С цензурой ведущий пропускает интимные сцены, исключает ругань и описания жестокости. При частичной цензуре допускаются мягкая ругань и упоминания без подробностей. Без цензуры игра не добавляет ограничений. Это инструкция для ИИ во всех партиях со следующего ответа. Правила модели сохраняются.</p>
       <label for="storyMode">Объём запроса</label>
       <select id="storyMode" aria-describedby="modeHint"></select>
       <p id="modeHint" class="hint"></p>
@@ -1206,6 +1213,7 @@ function syncSettingsUI(){
   lifeSettings();
   syncNarrator();
   syncVoice();
+  $("censorship").value=["full","partial"].includes(settings.censorship)?settings.censorship:"off";
   $("quickReason").checked=settings.quickReason!==false;
   $("setMechBills").checked=settings.mechBills;
   $("setAiBills").value=settings.aiBills;
@@ -1266,6 +1274,7 @@ function syncSettingsUI(){
 function readSettingsUI(){
   readNarrator();
   settings.storyMode=$("storyMode").value;
+  settings.censorship=$("censorship").value;
   settings.quickReason=$("quickReason").checked;
   settings.mechBills=$("setMechBills").checked;
   settings.aiBills=$("setAiBills").value;
